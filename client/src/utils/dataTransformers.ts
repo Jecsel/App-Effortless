@@ -45,19 +45,16 @@ function transformSectionToCamelCase(sectionData: any, sectionName: SectionName)
     const transformed: any = {};
     
     // Debug log to see what we're transforming
-    console.log(`Transforming section ${sectionName}:`, Object.keys(sectionData));
     
     for (const [apiFieldName, fieldData] of Object.entries(sectionData)) {
       const camelCaseFieldName = getCamelCaseFieldName(apiFieldName, sectionName);
       
       // Debug log the transformation
-      console.log(`  ${apiFieldName} -> ${camelCaseFieldName}`);
       
       // Preserve the full field structure including metadata and sourceQuotes
       transformed[camelCaseFieldName] = fieldData;
     }
     
-    console.log(`Transformed keys for ${sectionName}:`, Object.keys(transformed));
     return transformed;
   }
 

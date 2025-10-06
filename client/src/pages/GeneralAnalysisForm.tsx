@@ -447,14 +447,9 @@ export default function GeneralAnalysisForm({ submissionId: propSubmissionId, me
       const transformedData = transformApiToCamelCase(analysis);
       
       // Debug logging to verify transformation
-      console.log('=== Data Transformation Debug ===');
-      console.log('Original API data (personalDetails):', analysis.personal_details);
-      console.log('Transformed data (personalDetails):', transformedData.personalDetails);
       
       // Check specific field transformation
       if (transformedData.personalDetails) {
-        console.log('Full Name field (should be camelCase):', transformedData.personalDetails.fullName);
-        console.log('All personal detail keys:', Object.keys(transformedData.personalDetails));
       }
       
       const submissionData = transformedData.analysis || transformedData;
@@ -491,12 +486,10 @@ export default function GeneralAnalysisForm({ submissionId: propSubmissionId, me
           if (data) {
             setFetchedPrompt(data.prompt || data.promptTemplate);
           } else {
-            console.log('No prompt found for field:', currentField.fieldName);
             setFetchedPrompt(null);
           }
         } catch (error) {
           // If the fetch fails, it's likely the prompt doesn't exist
-          console.log('No prompt found for field:', currentField.fieldName);
           setFetchedPrompt(null);
         }
       }
@@ -520,27 +513,18 @@ export default function GeneralAnalysisForm({ submissionId: propSubmissionId, me
     }
     
     // Debug logging
-    console.log('=== Getting Field Value ===');
-    console.log('Current field:', currentField);
-    console.log('Field name (camelCase):', currentField.fieldName);
     
     // Get field data from the correct detail object based on step
     let field;
     if (formData.personalDetails || formData.businessDetails || formData.operationDetails) {
       switch (currentField.step) {
         case 1:
-          console.log('Looking in personalDetails for:', currentField.fieldName);
-          console.log('Available keys in personalDetails:', formData.personalDetails ? Object.keys(formData.personalDetails) : 'No personalDetails');
           field = formData.personalDetails?.[currentField.fieldName];
           break;
         case 2:
-          console.log('Looking in businessDetails for:', currentField.fieldName);
-          console.log('Available keys in businessDetails:', formData.businessDetails ? Object.keys(formData.businessDetails) : 'No businessDetails');
           field = formData.businessDetails?.[currentField.fieldName];
           break;
         case 3:
-          console.log('Looking in operationDetails for:', currentField.fieldName);
-          console.log('Available keys in operationDetails:', formData.operationDetails ? Object.keys(formData.operationDetails) : 'No operationDetails');
           field = formData.operationDetails?.[currentField.fieldName];
           break;
         default:
@@ -549,7 +533,6 @@ export default function GeneralAnalysisForm({ submissionId: propSubmissionId, me
           field = step?.fields?.[currentField.fieldName];
       }
       
-      console.log('Found field data:', field);
     } else {
       // Fallback to old structure for backward compatibility
       const step = formData.steps?.find(s => s.step === currentField.step);
