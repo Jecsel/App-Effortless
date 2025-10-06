@@ -34,6 +34,11 @@ import { GeneralAnalysisStructure } from '@shared/types/generalAnalysisStructure
 import { StandardFieldStructure, isValidFieldStructure } from '@shared/types/analysisFieldStructure';
 import { FieldAnalysisModal } from '@/components/FieldAnalysisModal';
 import { SearchableMultiSelect } from '@/components/SearchableMultiSelect';
+import { 
+  transformApiToCamelCase, 
+  transformFieldDefinitionsToCamelCase,
+  transformFieldForSave 
+} from '@/utils/dataTransformers';
 
 // Step titles for the progress indicator
 const STEP_TITLES = [
@@ -285,9 +290,14 @@ export default function GeneralAnalysisForm() {
   const { data: fieldDefinitionsResponse, isLoading: isLoadingFields, error: fieldError } = useQuery({
     queryKey: ['/api/general-analysis/field-definitions'],
     queryFn: async () => {
-      return apiRequest('/api/general-analysis/field-definitions', {
+      const response = await apiRequest('/api/general-analysis/field-definitions', {
         method: 'GET'
       });
+      // Transform field definitions to use camelCase field names
+      if (response?.fields) {
+        response.fields = transformFieldDefinitionsToCamelCase(response.fields);
+      }
+      return response;
     }
   });
 
@@ -330,12 +340,19 @@ export default function GeneralAnalysisForm() {
         throw new Error('No submission ID available');
       }
 
+      // Transform field name back to API format before saving
+      const { fieldName: apiFieldName, value: transformedValue } = transformFieldForSave(
+        stepNumber,
+        fieldName,
+        value
+      );
+
       return apiRequest(`/api/general-analysis/submission/${submissionId}/field`, {
         method: 'PATCH',
         data: { 
           step: stepNumber,
-          fieldName: fieldName,
-          value: value
+          fieldName: apiFieldName,
+          value: transformedValue
         }
       });
     },
@@ -356,19 +373,19 @@ export default function GeneralAnalysisForm() {
 
   useEffect(() => {
     if (analysis) {
-      // The analysis data should already have the correct structure
-      // with steps and fields from the analysis_submissions table
-      const submissionData = analysis.analysis || analysis;
+      // Transform the API data to use camelCase field names
+      const transformedData = transformApiToCamelCase(analysis);
+      const submissionData = transformedData.analysis || transformedData;
       
       // Ensure we have the expected structure with 5 steps
-      // Map from snake_case database columns to the expected structure
+      // Now using the transformed camelCase property names
       if (!submissionData.steps) {
         submissionData.steps = [
-          { step: 1, title: 'Personal Details', fields: submissionData.personal_details || {} },
-          { step: 2, title: 'Business Details', fields: submissionData.business_details || {} },
-          { step: 3, title: 'Operation Details', fields: submissionData.operation_details || {} },
-          { step: 4, title: 'Core Role Objectives', fields: submissionData.core_role_objectives || {} },
-          { step: 5, title: 'Key Tasks', fields: submissionData.key_tasks || {} }
+          { step: 1, title: 'Personal Details', fields: submissionData.personalDetails || {} },
+          { step: 2, title: 'Business Details', fields: submissionData.businessDetails || {} },
+          { step: 3, title: 'Operation Details', fields: submissionData.operationDetails || {} },
+          { step: 4, title: 'Core Role Objectives', fields: submissionData.coreRoleObjectives || {} },
+          { step: 5, title: 'Key Tasks', fields: submissionData.keyTasks || {} }
         ];
       }
       
