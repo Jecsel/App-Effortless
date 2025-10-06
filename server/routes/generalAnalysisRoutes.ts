@@ -131,36 +131,30 @@ router.get('/api/general-analysis/meeting/:meetingId', generalAnalysisRateLimite
       return res.status(404).json({ error: 'No analysis found for this meeting' });
     }
     
-    // Parse the general analysis if it exists
-    if (submission.generalAnalysis) {
+    // Helper function to safely parse JSON fields
+    const safeJsonParse = (data: any) => {
+      if (!data) return null;
+      if (typeof data === 'object') return data; // Already parsed
       try {
-        const parsedAnalysis = JSON.parse(submission.generalAnalysis);
-        
-        if (parsedAnalysis) {
-          return res.json({
-            submissionId: submission.id,
-            analysis: parsedAnalysis,
-            createdAt: submission.createdAt,
-            updatedAt: submission.updatedAt
-          });
-        }
+        return JSON.parse(data);
       } catch (e) {
-        console.error('Error parsing general analysis:', e);
+        console.error('Error parsing JSON field:', e);
+        return null;
       }
-    }
+    };
     
-    // Return raw submission data if no general_analysis
+    // Return structured data - general_analysis is plain text, details are JSON with sourceQuotes
     res.json({
       submissionId: submission.id,
-      analysis: null,
-      personalDetails: submission.personalDetails ? 
-        (typeof submission.personalDetails === 'string' ? JSON.parse(submission.personalDetails) : submission.personalDetails) : null,
-      businessDetails: submission.businessDetails ? 
-        (typeof submission.businessDetails === 'string' ? JSON.parse(submission.businessDetails) : submission.businessDetails) : null,
-      operationDetails: submission.operationDetails ? 
-        (typeof submission.operationDetails === 'string' ? JSON.parse(submission.operationDetails) : submission.operationDetails) : null,
+      generalAnalysis: submission.generalAnalysis, // Plain text field, no parsing needed
+      personalDetails: safeJsonParse(submission.personalDetails), // Contains sourceQuotes metadata
+      businessDetails: safeJsonParse(submission.businessDetails), // Contains sourceQuotes metadata
+      operationDetails: safeJsonParse(submission.operationDetails), // Contains sourceQuotes metadata
       createdAt: submission.createdAt,
-      updatedAt: submission.updatedAt
+      updatedAt: submission.updatedAt,
+      shareToken: submission.shareToken,
+      // Legacy field for backward compatibility - null since we don't parse generalAnalysis as JSON anymore
+      analysis: null
     });
     
   } catch (error) {
