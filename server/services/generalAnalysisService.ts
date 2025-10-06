@@ -751,6 +751,11 @@ Return your analysis as a JSON object with this structure:
             break;
           case 'select':
             console.log('   Processing as select field...');
+            // If the value is an object with a 'value' property, extract just the value
+            if (processedValue && typeof processedValue === 'object' && 'value' in processedValue) {
+              console.log('   Extracting value from select option object...');
+              processedValue = processedValue.value;
+            }
             // Ensure value is one of the allowed options
             if (fieldConfig.options && !fieldConfig.options.includes(processedValue)) {
               console.log(`   ⚠️ Value not in options, using default: ${fieldConfig.options[0]}`);
