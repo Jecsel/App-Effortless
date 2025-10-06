@@ -42,12 +42,8 @@ function transformSectionToCamelCase(sectionData: any, sectionName: SectionName)
     for (const [apiFieldName, fieldData] of Object.entries(sectionData)) {
       const camelCaseFieldName = getCamelCaseFieldName(apiFieldName, sectionName);
       
-      // If fieldData is an object with a 'value' property, extract it
-      if (fieldData && typeof fieldData === 'object' && 'value' in fieldData) {
-        transformed[camelCaseFieldName] = (fieldData as any).value;
-      } else {
-        transformed[camelCaseFieldName] = fieldData;
-      }
+      // Preserve the full field structure including metadata and sourceQuotes
+      transformed[camelCaseFieldName] = fieldData;
     }
     
     return transformed;

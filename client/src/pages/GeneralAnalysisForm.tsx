@@ -424,36 +424,14 @@ export default function GeneralAnalysisForm() {
       const submissionData = transformedData.analysis || transformedData;
       
       // Ensure we have the expected structure with 5 steps
-      // Now using the transformed camelCase property names
+      // The transformApiToCamelCase already handles field name transformations
       if (!submissionData.steps) {
-        // Transform the fields to have camelCase keys but preserve full structure including metadata
-        const transformFields = (fields: any) => {
-          if (!fields) return {};
-          const transformed: any = {};
-          for (const [key, fieldData] of Object.entries(fields)) {
-            // Convert Title Case to camelCase
-            const camelKey = key
-              .split(' ')
-              .map((word, index) => {
-                if (index === 0) {
-                  return word.toLowerCase();
-                }
-                return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
-              })
-              .join('');
-            
-            // Keep the full field structure including metadata
-            transformed[camelKey] = fieldData;
-          }
-          return transformed;
-        };
-        
         submissionData.steps = [
-          { step: 1, title: 'Personal Details', fields: transformFields(submissionData.personalDetails) },
-          { step: 2, title: 'Business Details', fields: transformFields(submissionData.businessDetails) },
-          { step: 3, title: 'Operation Details', fields: transformFields(submissionData.operationDetails) },
-          { step: 4, title: 'Core Role Objectives', fields: transformFields(submissionData.coreRoleObjectives) },
-          { step: 5, title: 'Key Tasks', fields: transformFields(submissionData.keyTasks) }
+          { step: 1, title: 'Personal Details', fields: submissionData.personalDetails || {} },
+          { step: 2, title: 'Business Details', fields: submissionData.businessDetails || {} },
+          { step: 3, title: 'Operation Details', fields: submissionData.operationDetails || {} },
+          { step: 4, title: 'Core Role Objectives', fields: submissionData.coreRoleObjectives || {} },
+          { step: 5, title: 'Key Tasks', fields: submissionData.keyTasks || {} }
         ];
       }
       
