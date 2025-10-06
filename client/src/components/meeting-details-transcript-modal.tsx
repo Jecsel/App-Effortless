@@ -471,11 +471,11 @@ export default function MeetingDetailsTranscriptModal({
                   </Card>
                 )}
 
-                {/* GHL Contact Selector */}
-                <GhlContactSelector 
+                {/* GHL Contact Selector - Hidden for now */}
+                {/* <GhlContactSelector 
                   meetingId={meeting.id} 
                   currentContactId={meeting.ghlContactId}
-                />
+                /> */}
               </div>
             </div>
           </TabsContent>
