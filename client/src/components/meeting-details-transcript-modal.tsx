@@ -387,8 +387,8 @@ export default function MeetingDetailsTranscriptModal({
                       </div>
                       
                       <div className="flex items-center space-x-2">
-                        {/* View Analysis Button */}
-                        <Button
+                        {/* View Analysis Button - Hidden for now */}
+                        {/* <Button
                           variant="outline"
                           size="sm"
                           onClick={() => {
@@ -399,7 +399,7 @@ export default function MeetingDetailsTranscriptModal({
                           <Brain className="h-4 w-4" />
                           <span>View Analysis</span>
                           <ExternalLink className="h-3 w-3" />
-                        </Button>
+                        </Button> */}
 
                         {/* EVA Share URL Button */}
                         {shareInfo?.shareToken && (
