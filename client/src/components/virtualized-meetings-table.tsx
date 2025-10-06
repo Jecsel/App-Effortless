@@ -486,7 +486,7 @@ export function VirtualizedMeetingsTable({
             method: 'GET'
           });
           
-          if (existingAnalysis && existingAnalysis.id) {
+          if (existingAnalysis && existingAnalysis.submissionId) {
             // Analysis exists, show modal with options
             setSelectedMeeting(meeting);
             setShowAnalysisModal(true);
@@ -589,9 +589,9 @@ export function VirtualizedMeetingsTable({
         method: 'GET'
       });
       
-      if (existingAnalysis && existingAnalysis.id) {
+      if (existingAnalysis && existingAnalysis.submissionId) {
         setShowAnalysisModal(false);
-        navigate(`/general-analysis/submission/${existingAnalysis.id}`);
+        navigate(`/general-analysis/submission/${existingAnalysis.submissionId}`);
       }
     } catch (error) {
       console.error('Error fetching existing analysis:', error);
