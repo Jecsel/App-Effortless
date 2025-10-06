@@ -249,6 +249,8 @@ export class GeneralAnalysisService {
 
       // Step 3.5: Fetch GHL contact data for known fields
       let ghlContactData: any = null;
+      let clientName: string = '';  // Store the client's name to use in prompts
+      
       try {
         // First check if meeting already has a linked GHL contact
         if (meeting.ghlContactId) {
@@ -266,6 +268,21 @@ export class GeneralAnalysisService {
               lastName: ghlContactData.lastName,
               phone: ghlContactData.phone
             });
+            
+            // Extract the client name with proper capitalization
+            if (ghlContactData.firstName || ghlContactData.lastName) {
+              const firstName = ghlContactData.firstName ? 
+                ghlContactData.firstName.charAt(0).toUpperCase() + ghlContactData.firstName.slice(1).toLowerCase() : '';
+              const lastName = ghlContactData.lastName ? 
+                ghlContactData.lastName.charAt(0).toUpperCase() + ghlContactData.lastName.slice(1).toLowerCase() : '';
+              clientName = `${firstName} ${lastName}`.trim();
+              
+              // If we have a full name, we might also use just the first name for more natural references
+              if (firstName) {
+                console.log('✅ Client name extracted from GHL:', clientName);
+                console.log('   First name for natural references:', firstName);
+              }
+            }
           } else {
             console.log('⚠️ GHL contact ID exists but contact not found:', meeting.ghlContactId);
           }
@@ -294,6 +311,16 @@ export class GeneralAnalysisService {
                     lastName: ghlContactData.lastName,
                     phone: ghlContactData.phone
                   });
+                  
+                  // Extract the client name with proper capitalization
+                  if (ghlContactData.firstName || ghlContactData.lastName) {
+                    const firstName = ghlContactData.firstName ? 
+                      ghlContactData.firstName.charAt(0).toUpperCase() + ghlContactData.firstName.slice(1).toLowerCase() : '';
+                    const lastName = ghlContactData.lastName ? 
+                      ghlContactData.lastName.charAt(0).toUpperCase() + ghlContactData.lastName.slice(1).toLowerCase() : '';
+                    clientName = `${firstName} ${lastName}`.trim();
+                    console.log('✅ Client name extracted from GHL (via email):', clientName);
+                  }
                   break; // Found a match, stop searching
                 }
               }
@@ -304,9 +331,38 @@ export class GeneralAnalysisService {
             }
           }
         }
+        
+        // If still no name, try to extract from participants list as fallback
+        if (!clientName && meeting.participants) {
+          const participants = meeting.participants as Array<{name: string, email?: string}>;
+          // Look for a participant name that isn't a typical agent/company name
+          const clientParticipant = participants.find(p => 
+            p.name && 
+            !p.name.toLowerCase().includes('tradie') && 
+            !p.name.toLowerCase().includes('builder') &&
+            !p.name.toLowerCase().includes('va') &&
+            !p.name.toLowerCase().includes('virtual assistant')
+          );
+          
+          if (clientParticipant && clientParticipant.name) {
+            // Format the name properly
+            const nameParts = clientParticipant.name.split(' ');
+            clientName = nameParts.map(part => 
+              part.charAt(0).toUpperCase() + part.slice(1).toLowerCase()
+            ).join(' ');
+            console.log('✅ Client name extracted from participants:', clientName);
+          }
+        }
+        
+        // If still no name, use "the client" as fallback
+        if (!clientName) {
+          clientName = 'the client';
+          console.log('ℹ️ No client name found, using fallback: "the client"');
+        }
       } catch (error) {
         console.error('❌ Error fetching GHL contact:', error);
         SharedAnalysisLogger.error('Failed to fetch GHL contact data', error);
+        clientName = 'the client'; // Fallback on error
       }
 
       // Step 4: Process each analysis step
@@ -384,7 +440,8 @@ export class GeneralAnalysisService {
                   prompt,
                   clientOnlyTranscriptText,  // Use filtered client-only transcript
                   meeting.participants as Array<{name: string, email?: string}>,
-                  analysisSubmission
+                  analysisSubmission,
+                  clientName  // Pass the client name for natural language generation
                 );
               }
               
@@ -514,39 +571,57 @@ export class GeneralAnalysisService {
     prompt: AnalysisPrompt,
     transcript: string,
     participants: Array<{name: string, email?: string}>,
-    currentSubmission: any
+    currentSubmission: any,
+    clientName: string = 'the client'
   ): Promise<FieldAnalysisResult | null> {
     console.log(`\n🤖 === ANALYZING FIELD: ${prompt.fieldName} ===`);
     console.log(`   Prompt key: ${prompt.promptKey}`);
     console.log(`   Field type: ${prompt.fieldConfig?.type || 'unknown'}`);
     console.log(`   Transcript length: ${transcript.length} characters`);
     console.log(`   Participants: ${JSON.stringify(participants)}`);
+    console.log(`   Client name: ${clientName}`);
     
     try {
-      // Prepare the AI prompt with variables
+      // Extract first name for more natural references
+      const firstName = clientName !== 'the client' ? clientName.split(' ')[0] : 'the person';
+      
+      // Prepare the AI prompt with variables including client name
       console.log('📝 Preparing AI prompt with variables...');
       const promptInstance = promptService;
       let aiPrompt = await promptInstance.getPromptWithVariables(prompt.promptKey, {
         transcript,
         transcriptText: transcript,
         participants: JSON.stringify(participants),
-        previousData: JSON.stringify(currentSubmission)
+        previousData: JSON.stringify(currentSubmission),
+        clientName: clientName,
+        firstName: firstName
       });
 
       if (!aiPrompt) {
         console.log('⚠️ No prompt from promptService, using template directly');
-        aiPrompt = prompt.promptTemplate.replace(/\{\{transcript\}\}/g, transcript);
+        aiPrompt = prompt.promptTemplate
+          .replace(/\{\{transcript\}\}/g, transcript)
+          .replace(/\{\{clientName\}\}/g, clientName)
+          .replace(/\{\{firstName\}\}/g, firstName);
       }
       
       console.log(`📄 AI Prompt length: ${aiPrompt.length} characters`);
       console.log(`📄 AI Prompt preview: ${aiPrompt.substring(0, 300)}...`);
 
-      // Add JSON output format instruction
+      // Add JSON output format instruction with client name guidance
       const fullPrompt = `${aiPrompt}
+
+IMPORTANT: When generating the analysis, use the client's name "${clientName}" naturally in your response instead of generic terms like "the speaker", "the person", "the participant", or "the subject". Use their first name "${firstName}" when appropriate for a more conversational tone. 
+
+For example:
+- GOOD: "${firstName} is passionate about sustainable construction practices..."
+- BAD: "The speaker is passionate about sustainable construction practices..."
+- GOOD: "Based on the conversation, ${clientName} demonstrates strong leadership qualities..."
+- BAD: "The participant demonstrates strong leadership qualities..."
 
 Return your analysis as a JSON object with this structure:
 {
-  "value": <extracted value based on field type>,
+  "value": <extracted value based on field type - use the client's name naturally in the text>,
   "confidence": <confidence score 0-100>,
   "sourceQuotes": [
     {
@@ -565,7 +640,7 @@ Return your analysis as a JSON object with this structure:
         maxTokens: 2000,
         temperature: 0.3,
         responseFormat: 'json',
-        systemPrompt: 'You are an expert business analyst extracting structured data from meeting transcripts. Always return valid JSON.'
+        systemPrompt: `You are an expert business analyst extracting structured data from meeting transcripts. Always use the client's actual name "${clientName}" instead of generic terms like "the speaker", "the person", or "the participant". When appropriate, use their first name "${firstName}" for a more natural, conversational tone. Always return valid JSON.`
       });
 
       console.log('✅ AI Response received');
