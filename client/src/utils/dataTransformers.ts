@@ -93,12 +93,19 @@ export function transformApiToCamelCase(data: any): any {
   const transformed = { ...data };
 
   // Transform personal_details -> personalDetails with camelCase field names
+  // Handle both snake_case and camelCase from API
   if (data.personal_details) {
     transformed.personalDetails = transformSectionToCamelCase(
       data.personal_details, 
       'personalDetails'
     );
     delete transformed.personal_details;
+  } else if (data.personalDetails) {
+    // Backend might already send camelCase key but with Title Case field names
+    transformed.personalDetails = transformSectionToCamelCase(
+      data.personalDetails, 
+      'personalDetails'
+    );
   }
 
   // Transform business_details -> businessDetails with camelCase field names
@@ -108,6 +115,12 @@ export function transformApiToCamelCase(data: any): any {
       'businessDetails'
     );
     delete transformed.business_details;
+  } else if (data.businessDetails) {
+    // Backend might already send camelCase key but with Title Case field names
+    transformed.businessDetails = transformSectionToCamelCase(
+      data.businessDetails, 
+      'businessDetails'
+    );
   }
 
   // Transform operation_details -> operationDetails with camelCase field names
@@ -117,6 +130,12 @@ export function transformApiToCamelCase(data: any): any {
       'operationDetails'
     );
     delete transformed.operation_details;
+  } else if (data.operationDetails) {
+    // Backend might already send camelCase key but with Title Case field names
+    transformed.operationDetails = transformSectionToCamelCase(
+      data.operationDetails, 
+      'operationDetails'
+    );
   }
 
   // Transform core_role_objectives -> coreRoleObjectives
