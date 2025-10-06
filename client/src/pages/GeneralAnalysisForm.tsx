@@ -285,9 +285,9 @@ export default function GeneralAnalysisForm() {
   const { data: fieldDefinitionsResponse, isLoading: isLoadingFields, error: fieldError } = useQuery({
     queryKey: ['/api/general-analysis/field-definitions'],
     queryFn: async () => {
-      const response = await fetch('/api/general-analysis/field-definitions');
-      if (!response.ok) throw new Error('Failed to load field definitions');
-      return response.json();
+      return apiRequest('/api/general-analysis/field-definitions', {
+        method: 'GET'
+      });
     }
   });
 
@@ -315,9 +315,9 @@ export default function GeneralAnalysisForm() {
   const { data: analysis, isLoading, error } = useQuery({
     queryKey: ['/api/general-analysis/submission', submissionId],
     queryFn: async () => {
-      const response = await fetch(`/api/general-analysis/submission/${submissionId}`);
-      if (!response.ok) throw new Error('Failed to load analysis');
-      return response.json();
+      return apiRequest(`/api/general-analysis/submission/${submissionId}`, {
+        method: 'GET'
+      });
     },
     enabled: !!submissionId
   });
