@@ -319,9 +319,16 @@ function ImpactScoresInput({ value = {}, onChange }: ImpactScoresInputProps) {
   );
 }
 
-export default function GeneralAnalysisForm() {
+interface GeneralAnalysisFormProps {
+  submissionId?: number;
+  meetingId?: number;
+}
+
+export default function GeneralAnalysisForm({ submissionId: propSubmissionId, meetingId: propMeetingId }: GeneralAnalysisFormProps = {}) {
   const params = useParams();
-  const submissionId = params.submissionId;
+  // Use prop values if provided, otherwise fall back to params
+  const submissionId = propSubmissionId || (params.submissionId ? parseInt(params.submissionId) : undefined);
+  const meetingId = propMeetingId || (params.meetingId ? parseInt(params.meetingId) : undefined);
   const { toast } = useToast();
   
   const [currentFieldIndex, setCurrentFieldIndex] = useState(0);
@@ -367,22 +374,39 @@ export default function GeneralAnalysisForm() {
     return 'future';
   };
 
-  // Load analysis data from analysis submission
+  // Load analysis data from either submission ID or meeting ID
   const { data: analysis, isLoading, error } = useQuery({
-    queryKey: ['/api/general-analysis/submission', submissionId],
+    queryKey: submissionId 
+      ? ['/api/general-analysis/submission', submissionId]
+      : ['/api/general-analysis/meeting', meetingId],
     queryFn: async () => {
-      return apiRequest(`/api/general-analysis/submission/${submissionId}`, {
-        method: 'GET'
-      });
+      // If we have a submission ID, fetch by submission
+      if (submissionId) {
+        return apiRequest(`/api/general-analysis/submission/${submissionId}`, {
+          method: 'GET'
+        });
+      }
+      // Otherwise, fetch by meeting ID
+      else if (meetingId) {
+        const response = await apiRequest(`/api/general-analysis/meeting/${meetingId}`, {
+          method: 'GET'
+        });
+        // The meeting endpoint returns the full submission data with id field
+        // We use the id field as the submissionId for updates
+        return response;
+      }
+      throw new Error('Either submissionId or meetingId must be provided');
     },
-    enabled: !!submissionId
+    enabled: !!(submissionId || meetingId)
   });
 
 
   // Save mutation
   const saveMutation = useMutation({
     mutationFn: async ({ stepNumber, fieldName, value }: any) => {
-      if (!submissionId) {
+      // Use the submission ID from the analysis data (which could come from either endpoint)
+      const currentSubmissionId = analysis?.id || analysis?.submissionId || submissionId;
+      if (!currentSubmissionId) {
         throw new Error('No submission ID available');
       }
 
@@ -393,7 +417,7 @@ export default function GeneralAnalysisForm() {
         value
       );
 
-      return apiRequest(`/api/general-analysis/submission/${submissionId}/field`, {
+      return apiRequest(`/api/general-analysis/submission/${currentSubmissionId}/field`, {
         method: 'PATCH',
         data: { 
           step: stepNumber,

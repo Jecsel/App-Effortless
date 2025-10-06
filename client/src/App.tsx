@@ -113,6 +113,9 @@ function ProtectedRouter() {
       <Route path="/general-analysis/submission/:submissionId">
         {(params) => <GeneralAnalysisForm submissionId={params.submissionId ? parseInt(params.submissionId) : undefined} />}
       </Route>
+      <Route path="/general-analysis/:meetingId">
+        {(params) => <GeneralAnalysisForm meetingId={params.meetingId ? parseInt(params.meetingId) : undefined} />}
+      </Route>
       <Route path="/shared-analysis/:meetingId">
         {(params) => <SharedAnalysisPage meetingId={params.meetingId ? parseInt(params.meetingId) : undefined} />}
       </Route>
@@ -179,7 +182,7 @@ function App() {
             <Route path="/general-analysis/:meetingId">
               {(params) => (
                 <Suspense fallback={<LoadingOverlay message="Loading..." />}>
-                  <GeneralAnalysisForm />
+                  <GeneralAnalysisForm meetingId={params.meetingId ? parseInt(params.meetingId) : undefined} />
                 </Suspense>
               )}
             </Route>

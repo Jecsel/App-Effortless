@@ -167,13 +167,17 @@ router.get('/api/general-analysis/meeting/:meetingId', generalAnalysisRateLimite
       }
     }
     
-    // Return structured data - general_analysis is plain text, details are JSON with sourceQuotes
+    // Return complete data structure including all fields
     res.json({
-      submissionId: submission.id,
+      id: submission.id, // Include id field
+      submissionId: submission.id, // Keep for backward compatibility
+      meetingId: submission.meetingId, // Include meetingId
       generalAnalysis: submission.generalAnalysis, // Plain text field, no parsing needed
       personalDetails: personalDetails, // Contains sourceQuotes metadata
       businessDetails: businessDetails, // Contains sourceQuotes metadata
       operationDetails: operationDetails, // Contains sourceQuotes metadata
+      coreRoleObjectives: submission.coreRoleObjectives, // Include core role objectives
+      keyTasks: submission.keyTasks, // Include key tasks
       createdAt: submission.createdAt,
       updatedAt: submission.updatedAt,
       shareToken: submission.shareToken,
