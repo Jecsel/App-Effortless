@@ -622,9 +622,8 @@ router.get('/api/general-analysis/submission/:submissionId', requireAuth, async 
     }
     
     // Return complete submission data
-    res.json({
-      submission
-    });
+    // Frontend expects the data directly, not wrapped in submission object
+    res.json(submission);
     
   } catch (error) {
     console.error('Error fetching submission:', error);
