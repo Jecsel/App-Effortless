@@ -29,6 +29,7 @@ import { aiProvider } from './unifiedAIProvider';
 import { promptService } from './promptService';
 import { SharedAnalysisLogger } from '../utils/logger';
 import { automationDebugLogger } from './automationDebugLogger';
+import { speakerIdentificationService, TranscriptEntry } from './speakerIdentificationService';
 
 interface FieldAnalysisResult {
   value: any;
@@ -151,6 +152,63 @@ export class GeneralAnalysisService {
       const meeting = await storage.getMeetingById(meetingId);
       if (!meeting) {
         throw new Error(`Meeting ${meetingId} not found`);
+      }
+
+      // Step 2.5: Identify speakers in transcript (agent vs client)
+      let clientOnlyTranscriptText = transcript.rawText; // Default to full transcript
+      let speakerIdentification = null;
+      
+      try {
+        if (transcript.content && Array.isArray(transcript.content)) {
+          console.log('🎭 === SPEAKER IDENTIFICATION ===');
+          console.log(`   Analyzing ${transcript.content.length} transcript entries`);
+          
+          // Convert transcript content to format expected by speaker identification service
+          const transcriptEntries: TranscriptEntry[] = transcript.content.map(entry => ({
+            speaker: entry.speaker || 'Unknown',
+            text: entry.text || '',
+            timestamp: entry.timestamp,
+            duration: entry.duration
+          }));
+          
+          // Identify speakers
+          speakerIdentification = await speakerIdentificationService.identifySpeakers(transcriptEntries);
+          
+          console.log('🎭 Speaker identification results:');
+          console.log(`   Mappings: ${JSON.stringify(speakerIdentification.speakerMappings)}`);
+          console.log(`   Confidence: ${JSON.stringify(speakerIdentification.confidence)}`);
+          console.log(`   Reasoning: ${speakerIdentification.analysisDetails.reasoning}`);
+          
+          // Extract only client utterances for analysis
+          const clientUtterances = speakerIdentificationService.extractClientUtterances(
+            transcriptEntries, 
+            speakerIdentification
+          );
+          
+          // Create a new transcript text with only client responses
+          clientOnlyTranscriptText = clientUtterances
+            .map(entry => `${entry.text}`)
+            .join('\n\n');
+          
+          console.log(`✅ Filtered transcript to client-only responses`);
+          console.log(`   Original entries: ${transcript.content.length}`);
+          console.log(`   Client entries: ${clientUtterances.length}`);
+          console.log(`   Text reduction: ${Math.round((1 - clientOnlyTranscriptText.length / transcript.rawText.length) * 100)}%`);
+          
+          SharedAnalysisLogger.info('Speaker identification complete', {
+            meetingId,
+            originalEntries: transcript.content.length,
+            clientEntries: clientUtterances.length,
+            speakerMappings: speakerIdentification.speakerMappings
+          });
+        } else {
+          console.log('⚠️ Transcript does not have structured content, using full text');
+          SharedAnalysisLogger.warn('No structured transcript content, skipping speaker identification', { meetingId });
+        }
+      } catch (error) {
+        console.error('❌ Speaker identification failed, using full transcript:', error);
+        SharedAnalysisLogger.error('Speaker identification failed', error);
+        // Continue with full transcript if speaker identification fails
       }
 
       // Step 3: Load field definitions from database
@@ -324,7 +382,7 @@ export class GeneralAnalysisService {
               if (!fieldResult) {
                 fieldResult = await this.analyzeField(
                   prompt,
-                  transcript.rawText,
+                  clientOnlyTranscriptText,  // Use filtered client-only transcript
                   meeting.participants as Array<{name: string, email?: string}>,
                   analysisSubmission
                 );
@@ -376,7 +434,7 @@ export class GeneralAnalysisService {
       // Step 5: Generate general analysis summary
       console.log('\n📝 Generating general analysis summary...');
       analysisSubmission.generalAnalysis = await this.generateSummary(
-        transcript.rawText,
+        clientOnlyTranscriptText,  // Use filtered client-only transcript
         analysisSubmission
       );
       console.log(`✅ General analysis summary generated, length: ${analysisSubmission.generalAnalysis.length} chars`);
