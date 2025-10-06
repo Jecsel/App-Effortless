@@ -2426,16 +2426,57 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       // Save final section
       await saveCurrentSection();
       
-      // Mark all steps 2-5 as complete if they haven't been marked yet
-      console.log('Marking all steps as complete before workflow completion...');
-      const stepsToComplete = [2, 3, 4, 5];
+      // CRITICAL: Ensure Step 5 is marked as complete before proceeding
+      console.log('Validating Step 5 completion status...');
+      const maxRetries = 3;
+      let step5Marked = false;
+      
+      for (let retry = 0; retry < maxRetries; retry++) {
+        if (completedSteps.has(5)) {
+          console.log('Step 5 already marked as complete');
+          step5Marked = true;
+          break;
+        }
+        
+        console.log(`Attempt ${retry + 1} to mark Step 5 as complete...`);
+        try {
+          await markStepComplete(5);
+          setCompletedSteps(prev => {
+            const newSet = new Set(prev);
+            newSet.add(5);
+            return newSet;
+          });
+          console.log('Step 5 successfully marked as complete');
+          step5Marked = true;
+          
+          // Wait a bit for the backend to process
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          break;
+        } catch (error) {
+          console.error(`Attempt ${retry + 1} failed to mark Step 5:`, error);
+          if (retry === maxRetries - 1) {
+            // Last retry failed
+            throw new Error('Step 5 (Key Tasks) must be approved before completing the workflow. Please ensure you have reviewed and approved the tasks.');
+          }
+          // Wait before retry
+          await new Promise(resolve => setTimeout(resolve, 500));
+        }
+      }
+      
+      // If Step 5 wasn't successfully marked, don't proceed
+      if (!step5Marked) {
+        throw new Error('Unable to complete Step 5. Please review and approve the Key Tasks before finishing.');
+      }
+      
+      // Now mark other steps as complete
+      console.log('Marking all other steps as complete...');
+      const stepsToComplete = [2, 3, 4]; // Step 5 already handled above
       for (const stepNumber of stepsToComplete) {
         // Check if step has required fields filled
         const isStepComplete = checkStepCompletion(stepNumber, responses);
         
-        // For Step 5 (Key Tasks), always mark as complete since it's auto-generated
-        // and doesn't have required fields in the questions array
-        if (stepNumber === 5 || stepNumber === 4) {
+        // For Step 4 (Objectives), always mark as complete since it's auto-generated
+        if (stepNumber === 4) {
           console.log(`Marking step ${stepNumber} as complete (auto-generated step)`);
           if (!completedSteps.has(stepNumber)) {
             try {
@@ -2448,7 +2489,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
               console.log(`Step ${stepNumber} successfully marked as complete`);
             } catch (error) {
               console.error(`Failed to mark step ${stepNumber} as complete:`, error);
-              throw new Error(`Step ${stepNumber} must be marked as complete before finishing the workflow`);
+              // Don't throw for step 4, just log the error
             }
           }
         } else if (isStepComplete) {
@@ -2458,10 +2499,16 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         }
       }
       
-      // Wait a moment for the step completion to process
-      await new Promise(resolve => setTimeout(resolve, 500));
+      // Final verification that Step 5 is marked (use the flag, not the state which may be stale)
+      if (!step5Marked) {
+        throw new Error('Step 5 verification failed. The workflow cannot be completed until Key Tasks are approved.');
+      }
+      
+      // Wait a moment for all step completions to process
+      await new Promise(resolve => setTimeout(resolve, 1000));
       
       // Complete workflow
+      console.log('All steps verified, completing workflow...');
       await completeWorkflow();
       
       // Clear localStorage backup on successful completion
