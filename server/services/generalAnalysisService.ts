@@ -516,6 +516,20 @@ export class GeneralAnalysisService {
       console.log(`   Steps completed: ${analysisSubmission.analysisMetadata.stepsCompleted.join(', ')}`);
       console.log(`   Errors: ${analysisSubmission.analysisMetadata.errors.length > 0 ? analysisSubmission.analysisMetadata.errors.join(', ') : 'None'}`);
       
+      // Log sample field with metadata to verify structure is preserved
+      if (analysisSubmission.personalDetails && Object.keys(analysisSubmission.personalDetails).length > 0) {
+        const firstFieldKey = Object.keys(analysisSubmission.personalDetails)[0];
+        const firstField = analysisSubmission.personalDetails[firstFieldKey];
+        console.log('\n📊 Sample field structure being saved:');
+        console.log(`   Field: personalDetails.${firstFieldKey}`);
+        console.log(`   Structure: ${JSON.stringify(firstField, null, 2).substring(0, 500)}...`);
+        if (firstField && typeof firstField === 'object' && 'metadata' in firstField) {
+          console.log(`   Has metadata: ✅`);
+          console.log(`   Has sourceQuotes: ${firstField.metadata?.sourceQuotes ? '✅' : '❌'}`);
+          console.log(`   SourceQuotes count: ${firstField.metadata?.sourceQuotes?.length || 0}`);
+        }
+      }
+      
       const { analysisMetadata, status, ...dbSubmission } = analysisSubmission;
       
       let savedAnalysis: AnalysisSubmission;
@@ -849,11 +863,13 @@ Return your analysis as a JSON object with this structure:
       console.log(`   Converting field: ${fieldName}`);
       console.log(`     Value type: ${typeof result.value}`);
       console.log(`     Value: ${JSON.stringify(result.value).substring(0, 100)}...`);
+      console.log(`     SourceQuotes count: ${result.sourceQuotes?.length || 0}`);
       
       // Determine the data source based on aiProvider
       const dataSource = result.aiProvider === 'ghl_crm' ? 'ghl_crm' : 'ai_analysis';
       
       // Store in the complete structured format as per prompt configuration
+      // IMPORTANT: Preserve the full metadata structure including sourceQuotes
       formatted[fieldName] = {
         value: result.value,
         dataSource: dataSource,
@@ -861,7 +877,7 @@ Return your analysis as a JSON object with this structure:
         summary: result.summary || (dataSource === 'ghl_crm' ? 'Retrieved from GoHighLevel CRM' : 'AI analysis completed'),
         metadata: {
           analysisPrompt: dataSource === 'ghl_crm' ? 'Data from GoHighLevel CRM' : 'The prompt used if AI-generated',
-          sourceQuotes: result.sourceQuotes || [],
+          sourceQuotes: result.sourceQuotes || [],  // Preserve sourceQuotes array
           aiModel: result.aiModel || 'unknown',
           aiProvider: result.aiProvider || 'unknown',
           analysisTimestamp: result.timestamp || new Date().toISOString(),
@@ -876,10 +892,24 @@ Return your analysis as a JSON object with this structure:
       
       console.log(`   Formatted field ${fieldName} with structured data`);
       console.log(`   Data source: ${dataSource}`);
+      console.log(`   Preserved sourceQuotes: ${formatted[fieldName].metadata.sourceQuotes.length} quotes`);
     }
     
     console.log(`   Output formatted keys: ${Object.keys(formatted).join(', ')}`);
     console.log(`   Total fields: ${Object.keys(formatted).length}`);
+    
+    // Log sample field to verify sourceQuotes are preserved
+    if (Object.keys(formatted).length > 0) {
+      const sampleKey = Object.keys(formatted)[0];
+      console.log(`\n   📊 Sample formatted field (${sampleKey}):`);
+      console.log(`     Has metadata: ${formatted[sampleKey].metadata ? '✅' : '❌'}`);
+      console.log(`     Has sourceQuotes: ${formatted[sampleKey].metadata?.sourceQuotes ? '✅' : '❌'}`);
+      console.log(`     SourceQuotes count: ${formatted[sampleKey].metadata?.sourceQuotes?.length || 0}`);
+      if (formatted[sampleKey].metadata?.sourceQuotes?.length > 0) {
+        console.log(`     First quote: ${JSON.stringify(formatted[sampleKey].metadata.sourceQuotes[0]).substring(0, 200)}...`);
+      }
+    }
+    
     console.log('   === END CONVERSION ===\n');
     
     return formatted;

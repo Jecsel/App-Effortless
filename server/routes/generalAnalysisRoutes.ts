@@ -143,13 +143,37 @@ router.get('/api/general-analysis/meeting/:meetingId', generalAnalysisRateLimite
       }
     };
     
+    // Parse the JSON fields 
+    const personalDetails = safeJsonParse(submission.personalDetails);
+    const businessDetails = safeJsonParse(submission.businessDetails);
+    const operationDetails = safeJsonParse(submission.operationDetails);
+    
+    // Log to verify sourceQuotes are preserved during retrieval
+    console.log('🔍 GET /api/general-analysis/meeting - Retrieving submission:');
+    console.log(`   Meeting ID: ${meetingId}`);
+    console.log(`   Submission ID: ${submission.id}`);
+    
+    if (personalDetails && Object.keys(personalDetails).length > 0) {
+      const firstFieldKey = Object.keys(personalDetails)[0];
+      const firstField = personalDetails[firstFieldKey];
+      console.log(`   Sample field (personalDetails.${firstFieldKey}):`);
+      if (firstField && typeof firstField === 'object' && 'metadata' in firstField) {
+        console.log(`     Has metadata: ✅`);
+        console.log(`     Has sourceQuotes: ${firstField.metadata?.sourceQuotes ? '✅' : '❌'}`);
+        console.log(`     SourceQuotes count: ${firstField.metadata?.sourceQuotes?.length || 0}`);
+      } else {
+        console.log(`     Field structure: ${typeof firstField === 'object' ? 'object' : 'simple value'}`);
+        console.log(`     Has metadata: ❌`);
+      }
+    }
+    
     // Return structured data - general_analysis is plain text, details are JSON with sourceQuotes
     res.json({
       submissionId: submission.id,
       generalAnalysis: submission.generalAnalysis, // Plain text field, no parsing needed
-      personalDetails: safeJsonParse(submission.personalDetails), // Contains sourceQuotes metadata
-      businessDetails: safeJsonParse(submission.businessDetails), // Contains sourceQuotes metadata
-      operationDetails: safeJsonParse(submission.operationDetails), // Contains sourceQuotes metadata
+      personalDetails: personalDetails, // Contains sourceQuotes metadata
+      businessDetails: businessDetails, // Contains sourceQuotes metadata
+      operationDetails: operationDetails, // Contains sourceQuotes metadata
       createdAt: submission.createdAt,
       updatedAt: submission.updatedAt,
       shareToken: submission.shareToken,
