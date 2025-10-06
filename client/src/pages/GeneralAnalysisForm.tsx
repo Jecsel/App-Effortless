@@ -622,6 +622,17 @@ export default function GeneralAnalysisForm() {
     const step = formData?.steps?.find(s => s.step === currentStep);
     const field = step?.fields?.[fieldName];
     
+    // Debug logging
+    console.log('🔍 getFieldAnalysisData Debug:', {
+      fieldName,
+      currentStep,
+      stepFound: !!step,
+      fieldData: field,
+      isValidField: isValidFieldStructure(field),
+      metadata: isValidFieldStructure(field) ? (field as any).metadata : null,
+      sourceQuotes: isValidFieldStructure(field) ? (field as any).metadata?.sourceQuotes : null
+    });
+    
     // Check for pending changes
     const pendingKey = `${currentStep}-${fieldName}`;
     const hasPendingChanges = pendingChanges[pendingKey] !== undefined;
