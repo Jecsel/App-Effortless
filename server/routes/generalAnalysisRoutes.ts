@@ -679,6 +679,83 @@ router.get('/api/general-analysis/share/:shareToken', publicApiRateLimiter, asyn
 });
 
 /**
+ * Get analysis prompt for a specific field
+ * PUBLIC ROUTE with rate limiting
+ */
+router.get('/api/general-analysis/prompts/:category/:fieldName', generalAnalysisRateLimiter, async (req: any, res: any) => {
+  try {
+    const { category, fieldName } = req.params;
+    
+    // Fetch the prompt from the database
+    const prompt = await db.select()
+      .from(analysisPrompts)
+      .where(
+        and(
+          eq(analysisPrompts.category, category),
+          eq(analysisPrompts.fieldName, fieldName),
+          eq(analysisPrompts.isActive, true)
+        )
+      )
+      .limit(1);
+    
+    if (prompt.length === 0) {
+      // Try with just category if no exact field match
+      const categoryPrompts = await db.select()
+        .from(analysisPrompts)
+        .where(
+          and(
+            eq(analysisPrompts.category, category),
+            eq(analysisPrompts.isActive, true)
+          )
+        );
+      
+      // Look for a matching field in fieldConfig
+      const matchingPrompt = categoryPrompts.find(p => {
+        if (p.fieldConfig) {
+          const config = typeof p.fieldConfig === 'string' 
+            ? JSON.parse(p.fieldConfig) 
+            : p.fieldConfig;
+          return config.fieldName === fieldName;
+        }
+        return false;
+      });
+      
+      if (matchingPrompt) {
+        return res.json({
+          prompt: matchingPrompt.promptTemplate,
+          promptQuestion: matchingPrompt.promptQuestion,
+          description: matchingPrompt.description,
+          fieldName: matchingPrompt.fieldName,
+          category: matchingPrompt.category
+        });
+      }
+      
+      return res.status(404).json({ 
+        error: 'Analysis prompt not found',
+        category,
+        fieldName 
+      });
+    }
+    
+    res.json({
+      prompt: prompt[0].promptTemplate,
+      promptQuestion: prompt[0].promptQuestion,
+      description: prompt[0].description,
+      fieldName: prompt[0].fieldName,
+      category: prompt[0].category
+    });
+    
+  } catch (error) {
+    console.error('Error fetching analysis prompt:', error);
+    Sentry.captureException(error);
+    res.status(500).json({ 
+      error: 'Failed to fetch analysis prompt',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
+/**
  * PATCH endpoint to update specific fields in a submission
  * Requires authentication
  */

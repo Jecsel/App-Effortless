@@ -329,6 +329,7 @@ export default function GeneralAnalysisForm() {
   const [selectedAnalysisField, setSelectedAnalysisField] = useState<string | null>(null);
   const [analysisModalOpen, setAnalysisModalOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [fetchedPrompt, setFetchedPrompt] = useState<string | null>(null);
 
   // Fetch field definitions from API
   const { data: fieldDefinitionsResponse, isLoading: isLoadingFields, error: fieldError } = useQuery({
@@ -463,6 +464,34 @@ export default function GeneralAnalysisForm() {
       setFormData(submissionData);
     }
   }, [analysis]);
+
+  // Fetch the actual analysis prompt when modal opens
+  useEffect(() => {
+    const fetchPrompt = async () => {
+      if (analysisModalOpen && selectedAnalysisField && currentField) {
+        try {
+          // Determine the category based on the step
+          const category = `step${currentField.step}`;
+          
+          // Fetch the prompt from the database
+          const response = await fetch(`/api/general-analysis/prompts/${category}/${currentField.fieldName}`);
+          
+          if (response.ok) {
+            const data = await response.json();
+            setFetchedPrompt(data.prompt || data.promptTemplate);
+          } else {
+            console.log('No prompt found for field:', currentField.fieldName);
+            setFetchedPrompt(null);
+          }
+        } catch (error) {
+          console.error('Error fetching prompt:', error);
+          setFetchedPrompt(null);
+        }
+      }
+    };
+    
+    fetchPrompt();
+  }, [analysisModalOpen, selectedAnalysisField, currentField]);
 
   const getFieldValue = () => {
     if (!currentField) return null;
@@ -655,15 +684,10 @@ export default function GeneralAnalysisForm() {
           reason: quote.reason
         })) || [];
         
-        // If no value was extracted, check for empty reason
-        if (!standardField.value && standardField.summary) {
-          sourceEvidence.push({
-            quote: standardField.summary,
-            speaker: 'AI Analysis',
-            timestamp: metadata.analysisTimestamp || '',
-            confidence: 0,
-            reason: 'No relevant information found in transcript'
-          });
+        // Don't add placeholder if we have actual sourceQuotes
+        // Only show a message if truly no evidence was found
+        if (sourceEvidence.length === 0 && !standardField.value && !metadata.sourceQuotes) {
+          // Leave empty - no misleading placeholders
         }
         
         return {
@@ -673,7 +697,7 @@ export default function GeneralAnalysisForm() {
             confidence: confidence
           },
           analysisPrompt: {
-            prompt: metadata.analysisPrompt || `Extract ${fieldLabel} from the transcript.`,
+            prompt: fetchedPrompt || metadata.analysisPrompt || `Extract ${fieldLabel} from the transcript.`,
             variables: {
               fieldName: fieldName,
               model: metadata.aiModel || 'Unknown',
@@ -760,7 +784,7 @@ export default function GeneralAnalysisForm() {
             confidence: confidence
           },
           analysisPrompt: {
-            prompt: metadata.analysisPrompt || `Extracted ${fieldLabel} from sales analysis.`,
+            prompt: fetchedPrompt || metadata.analysisPrompt || `Extracted ${fieldLabel} from sales analysis.`,
             variables: {
               fieldName: fieldName,
               model: metadata.aiModel || metadata.analysisDetails?.model || 'Sales Analysis Model',
@@ -865,7 +889,7 @@ export default function GeneralAnalysisForm() {
         confidence: 100
       },
       analysisPrompt: {
-        prompt: `Field value stored directly without metadata.`,
+        prompt: `This field was stored directly. No analysis prompt available.`,
         variables: {
           fieldName: fieldName,
           fieldType: currentField?.type || 'Unknown'
