@@ -359,10 +359,10 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       id: 'coreCompanyValues',
       section: 'Business Profile',
       fieldPath: 'step2.coreCompanyValues',
-      question: 'What are your core company values?',
+      question: 'Do you have any Company value or Core Decision-making Drivers?',
       type: 'textarea',
       required: false,
-      placeholder: 'Enter your core company values',
+      placeholder: 'Enter your company values or core decision-making drivers',
       aiAnalysisField: 'coreCompanyValues'
     },
     {
