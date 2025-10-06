@@ -1480,9 +1480,36 @@ export class WorkflowStepManager {
         // Mirror prefilled data at top level for easier access
         prefilledFrom: submission.aiConfidenceScores?.prefilledFrom || submission.prefilledFrom,
         prefilledFields: submission.aiConfidenceScores?.prefilledFields || submission.prefilledFields || [],
+        // Step 1 - Personal Profile fields
         fullName: submission.fullName,
         email: submission.email,
-        mobile: submission.mobile
+        mobile: submission.mobile,
+        birthday: submission.birthday,
+        passions: submission.passions,
+        personality: submission.personality,
+        techComfortLevel: submission.techComfortLevel,
+        freeTimeActivities: submission.freeTimeActivities,
+        currentReading: submission.currentReading,
+        // Step 2 - Business Core fields
+        website: submission.website,
+        socialPages: submission.socialPages,
+        industryType: submission.industryType,
+        businessDescription: submission.businessDescription,
+        primaryClientTypes: submission.primaryClientTypes,
+        coreCompanyValues: submission.coreCompanyValues,
+        businessRunningLength: submission.businessRunningLength,
+        currentSoftwareTools: submission.currentSoftwareTools,
+        // Step 3 - Operational Insights fields
+        currentChallenges: submission.currentChallenges,
+        busyImpactData: submission.busyImpactData,
+        timeAllocationData: submission.timeAllocationData,
+        teamStructureData: submission.teamStructureData,
+        goals12Months: submission.goals12Months,
+        // Step 4 & 5 - Core Objectives and Key Tasks
+        coreObjectives: submission.coreObjectives,
+        keyTasks: submission.keyTasks,
+        talentWorkHours: submission.talentWorkHours,
+        talentWorkTimezone: submission.talentWorkTimezone
       }
     };
   }
