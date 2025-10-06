@@ -55,6 +55,71 @@ interface StepAnalysisResult {
 export class GeneralAnalysisService {
 
   /**
+   * Helper function to extract text values from objects in arrays
+   */
+  private static extractTextFromValue(value: any, depth: number = 0): string {
+    // Prevent infinite recursion
+    if (depth > 5) {
+      return JSON.stringify(value);
+    }
+    
+    if (value === null || value === undefined) {
+      return '';
+    }
+    
+    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+      return String(value);
+    }
+    
+    if (typeof value === 'object') {
+      // Try different common property names for text values
+      // If any of these properties exist, recursively extract from them
+      if (value.name) return this.extractTextFromValue(value.name, depth + 1);
+      if (value.passion) return this.extractTextFromValue(value.passion, depth + 1);
+      if (value.value) return this.extractTextFromValue(value.value, depth + 1);
+      if (value.label) return this.extractTextFromValue(value.label, depth + 1);
+      if (value.text) return this.extractTextFromValue(value.text, depth + 1);
+      if (value.title) return this.extractTextFromValue(value.title, depth + 1);
+      if (value.data) return this.extractTextFromValue(value.data, depth + 1);
+      
+      // If it's an array, format it
+      if (Array.isArray(value)) {
+        return value.map(item => this.extractTextFromValue(item, depth + 1)).join(', ');
+      }
+      
+      // Try to get the first string value from object values
+      const values = Object.values(value);
+      for (const val of values) {
+        if (typeof val === 'string') {
+          return String(val);
+        }
+      }
+      
+      // Try recursively on the first non-null value
+      for (const val of values) {
+        if (val !== null && val !== undefined) {
+          const extracted = this.extractTextFromValue(val, depth + 1);
+          if (extracted && extracted !== '{}' && extracted !== '[]') {
+            return extracted;
+          }
+        }
+      }
+      
+      // Last resort: stringify the object
+      return JSON.stringify(value);
+    }
+    
+    return String(value);
+  }
+
+  /**
+   * Helper function to format arrays for display
+   */
+  private static formatArrayForDisplay(arr: any[]): string {
+    return arr.map(item => this.extractTextFromValue(item)).join(', ');
+  }
+
+  /**
    * Generate secure share token for the analysis
    */
   private static generateSecureToken(): string {
@@ -496,14 +561,14 @@ Return your analysis as a JSON object with this structure:
             // Convert complex objects to simple strings
             if (typeof processedValue === 'object' && processedValue !== null) {
               console.log('   Converting object to string...');
-              // If it's an array, join with commas
+              // If it's an array, use the helper to properly format
               if (Array.isArray(processedValue)) {
-                processedValue = processedValue.join(', ');
+                processedValue = this.formatArrayForDisplay(processedValue);
               } else {
                 // If it's an object, try to extract meaningful text
                 // Check for common patterns like {passions: [...]} or complex nested objects
                 if (processedValue.passions && Array.isArray(processedValue.passions)) {
-                  processedValue = processedValue.passions.join(', ');
+                  processedValue = this.formatArrayForDisplay(processedValue.passions);
                 } else if (processedValue.value) {
                   processedValue = String(processedValue.value);
                 } else {
@@ -513,7 +578,7 @@ Return your analysis as a JSON object with this structure:
                     if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
                       textParts.push(String(val));
                     } else if (Array.isArray(val)) {
-                      textParts.push(val.join(', '));
+                      textParts.push(this.formatArrayForDisplay(val));
                     }
                   }
                   processedValue = textParts.join('. ');
@@ -571,7 +636,7 @@ Return your analysis as a JSON object with this structure:
                 fieldConfig.type !== 'object' && fieldConfig.type !== 'json') {
               console.log('   Converting non-text object to string...');
               if (Array.isArray(processedValue)) {
-                processedValue = processedValue.join(', ');
+                processedValue = this.formatArrayForDisplay(processedValue);
               } else {
                 processedValue = JSON.stringify(processedValue);
               }
@@ -588,9 +653,9 @@ Return your analysis as a JSON object with this structure:
         } else if (typeof processedValue === 'object') {
           console.log('   Converting object to string (no field config)...');
           if (Array.isArray(processedValue)) {
-            processedValue = processedValue.join(', ');
+            processedValue = this.formatArrayForDisplay(processedValue);
           } else if (processedValue.passions && Array.isArray(processedValue.passions)) {
-            processedValue = processedValue.passions.join(', ');
+            processedValue = this.formatArrayForDisplay(processedValue.passions);
           } else if (processedValue.value) {
             processedValue = processedValue.value === null ? null : String(processedValue.value);
           } else {
@@ -600,7 +665,7 @@ Return your analysis as a JSON object with this structure:
               if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
                 textParts.push(String(val));
               } else if (Array.isArray(val)) {
-                textParts.push(val.join(', '));
+                textParts.push(this.formatArrayForDisplay(val));
               }
             }
             processedValue = textParts.join('. ') || JSON.stringify(processedValue);
