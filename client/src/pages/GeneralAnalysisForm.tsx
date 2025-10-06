@@ -39,6 +39,7 @@ import {
   transformFieldDefinitionsToCamelCase,
   transformFieldForSave 
 } from '@/utils/dataTransformers';
+import { getApiFieldName } from '@/utils/fieldNameMappings';
 
 // Step titles for the progress indicator
 const STEP_TITLES = [
@@ -613,6 +614,31 @@ export default function GeneralAnalysisForm() {
     // Get the current step's field data
     const currentStep = currentField?.step || 1;
     
+    // Determine the section name based on the step number
+    let sectionName: 'personalDetails' | 'businessDetails' | 'operationDetails' | 'coreRoleObjectives' | 'keyTasks';
+    switch (currentStep) {
+      case 1:
+        sectionName = 'personalDetails';
+        break;
+      case 2:
+        sectionName = 'businessDetails';
+        break;
+      case 3:
+        sectionName = 'operationDetails';
+        break;
+      case 4:
+        sectionName = 'coreRoleObjectives';
+        break;
+      case 5:
+        sectionName = 'keyTasks';
+        break;
+      default:
+        sectionName = 'personalDetails';
+    }
+    
+    // Convert camelCase fieldName to Title Case for backend data lookup
+    const apiFieldName = getApiFieldName(fieldName, sectionName);
+    
     // Get field data from the correct detail object based on step
     let field;
     if (formData) {
@@ -620,23 +646,23 @@ export default function GeneralAnalysisForm() {
       if (formData.personalDetails || formData.businessDetails || formData.operationDetails) {
         switch (currentStep) {
           case 1:
-            field = formData.personalDetails?.[fieldName];
+            field = formData.personalDetails?.[apiFieldName];
             break;
           case 2:
-            field = formData.businessDetails?.[fieldName];
+            field = formData.businessDetails?.[apiFieldName];
             break;
           case 3:
-            field = formData.operationDetails?.[fieldName];
+            field = formData.operationDetails?.[apiFieldName];
             break;
           default:
             // For steps 4 and 5, try to find in steps array
             const step = formData.steps?.find(s => s.step === currentStep);
-            field = step?.fields?.[fieldName];
+            field = step?.fields?.[apiFieldName];
         }
       } else {
         // Fallback to old structure for backward compatibility
         const step = formData.steps?.find(s => s.step === currentStep);
-        field = step?.fields?.[fieldName];
+        field = step?.fields?.[apiFieldName];
       }
     }
     
