@@ -473,18 +473,20 @@ export default function GeneralAnalysisForm() {
           // Determine the category based on the step
           const category = `step${currentField.step}`;
           
-          // Fetch the prompt from the database
-          const response = await fetch(`/api/general-analysis/prompts/${category}/${currentField.fieldName}`);
+          // Fetch the prompt from the database using apiRequest for proper authentication
+          const data = await apiRequest(`/api/general-analysis/prompts/${category}/${currentField.fieldName}`, {
+            method: 'GET'
+          });
           
-          if (response.ok) {
-            const data = await response.json();
+          if (data) {
             setFetchedPrompt(data.prompt || data.promptTemplate);
           } else {
             console.log('No prompt found for field:', currentField.fieldName);
             setFetchedPrompt(null);
           }
         } catch (error) {
-          console.error('Error fetching prompt:', error);
+          // If the fetch fails, it's likely the prompt doesn't exist
+          console.log('No prompt found for field:', currentField.fieldName);
           setFetchedPrompt(null);
         }
       }
@@ -735,13 +737,13 @@ export default function GeneralAnalysisForm() {
               syncedAt: ghlData?.syncedAt || metadata.lastModified?.timestamp || ''
             }
           },
-          sourceEvidence: [
-            {
-              quote: `Synced value: "${standardField.value || 'No value'}"`,
-              speaker: 'GoHighLevel CRM',
-              timestamp: ghlData?.syncedAt || metadata.lastModified?.timestamp || ''
-            }
-          ],
+          sourceEvidence: metadata.sourceQuotes?.map(quote => ({
+            quote: quote.quote,
+            speaker: quote.speaker || 'GoHighLevel CRM',
+            timestamp: quote.timestamp || ghlData?.syncedAt || metadata.lastModified?.timestamp || '',
+            confidence: quote.confidence,
+            reason: quote.reason
+          })) || [],
           aiModelDetails: {
             model: 'N/A - CRM Integration',
             provider: 'GoHighLevel',
@@ -792,15 +794,7 @@ export default function GeneralAnalysisForm() {
               analysisTimestamp: metadata.analysisTimestamp || metadata.analysisDetails?.timestamp || ''
             }
           },
-          sourceEvidence: sourceEvidence.length > 0 ? sourceEvidence : [
-            {
-              quote: standardField.value ? `Extracted value: "${standardField.value}"` : 'No specific evidence found',
-              speaker: 'Sales Analysis',
-              timestamp: metadata.analysisTimestamp || metadata.analysisDetails?.timestamp || '',
-              confidence: confidence,
-              reason: 'Automated extraction from transcript'
-            }
-          ],
+          sourceEvidence: sourceEvidence,
           aiModelDetails: {
             model: metadata.aiModel || metadata.analysisDetails?.model || 'Sales Analysis',
             provider: metadata.aiProvider || metadata.analysisDetails?.provider || 'Internal System',
@@ -828,13 +822,13 @@ export default function GeneralAnalysisForm() {
               changeReason: metadata.lastModified?.changeReason || 'Manual entry'
             }
           },
-          sourceEvidence: [
-            {
-              quote: `Value: "${standardField.value || 'Empty'}"`,
-              speaker: metadata.lastModified?.modifiedBy || 'User',
-              timestamp: metadata.lastModified?.timestamp || ''
-            }
-          ],
+          sourceEvidence: metadata.sourceQuotes?.map(quote => ({
+            quote: quote.quote,
+            speaker: quote.speaker || metadata.lastModified?.modifiedBy || 'User',
+            timestamp: quote.timestamp || metadata.lastModified?.timestamp || '',
+            confidence: quote.confidence,
+            reason: quote.reason
+          })) || [],
           aiModelDetails: {
             model: 'N/A - Manual Entry',
             provider: 'User Input',
@@ -895,13 +889,7 @@ export default function GeneralAnalysisForm() {
           fieldType: currentField?.type || 'Unknown'
         }
       },
-      sourceEvidence: [
-        {
-          quote: `Current value: "${fieldValue || 'No value'}"`,
-          speaker: 'System',
-          timestamp: new Date().toISOString()
-        }
-      ],
+      sourceEvidence: [],
       aiModelDetails: {
         model: 'N/A',
         provider: 'Direct Storage',
