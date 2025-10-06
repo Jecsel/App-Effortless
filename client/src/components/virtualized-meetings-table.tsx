@@ -14,6 +14,7 @@ import { TestModal } from "./test-modal";
 import { AIAnalysisModal } from "./ai-analysis-modal";
 import MeetingDetailsTranscriptModal from "./meeting-details-transcript-modal";
 import { AnalysisVersionModal } from "./shared-analysis/AnalysisVersionModal";
+import { AnalysisOptionsModal } from "./analysis-options-modal";
 import type { Meeting, AnalysisVersion } from "@shared/schema";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -1866,32 +1867,17 @@ export function VirtualizedMeetingsTable({
         </div>
       )}
 
-      {/* AI Analysis Modal - Disabled in favor of Analysis Options Modal */}
-      {false && (
-        <AIAnalysisModal
-          isOpen={showAnalysisModal && !!selectedMeeting}
-          meetingTitle={selectedMeeting?.title || 'No title'}
-          meetingId={selectedMeeting?.id || 0}
-          onClose={() => {
-
-            setShowAnalysisModal(false);
-            setSelectedMeeting(null);
-          }}
-        />
-      )}
-      
-
-
-      {/* Analysis Modal - Backup */}
-      {false && selectedMeeting && showAnalysisModal && (
-        <SimpleAnalysisModal
-          meetingId={selectedMeeting?.id || 0}
-          meetingTitle={selectedMeeting?.title || 'No title'}
+      {/* Analysis Options Modal - Shows when clicking Analyze on meeting with existing analysis */}
+      {selectedMeeting && showAnalysisModal && (
+        <AnalysisOptionsModal
           isOpen={showAnalysisModal}
+          meetingTitle={selectedMeeting.title || 'No title'}
           onClose={() => {
             setShowAnalysisModal(false);
             setSelectedMeeting(null);
           }}
+          onViewAnalysis={handleViewExistingAnalysis}
+          onClearAndReanalyze={handleClearAndReanalyze}
         />
       )}
 
