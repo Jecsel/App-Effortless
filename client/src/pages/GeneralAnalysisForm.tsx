@@ -302,6 +302,8 @@ export default function GeneralAnalysisForm() {
   });
 
   const fieldDefinitions: FieldDefinition[] = fieldDefinitionsResponse?.fields || [];
+  console.log('🔍 DEBUG: Field definitions loaded:', fieldDefinitions.slice(0, 5)); // Show first 5 fields
+  console.log('🔍 DEBUG: Field names:', fieldDefinitions.slice(0, 5).map(f => f.fieldName)); // Show field names
   const currentField = fieldDefinitions[currentFieldIndex];
   const totalFields = fieldDefinitions.length;
   
@@ -373,9 +375,14 @@ export default function GeneralAnalysisForm() {
 
   useEffect(() => {
     if (analysis) {
+      console.log('🔍 DEBUG: Raw API response:', analysis);
+      
       // Transform the API data to use camelCase field names
       const transformedData = transformApiToCamelCase(analysis);
+      console.log('🔍 DEBUG: After transformApiToCamelCase:', transformedData);
+      
       const submissionData = transformedData.analysis || transformedData;
+      console.log('🔍 DEBUG: submissionData before steps creation:', submissionData);
       
       // Ensure we have the expected structure with 5 steps
       // Now using the transformed camelCase property names
@@ -387,6 +394,8 @@ export default function GeneralAnalysisForm() {
           { step: 4, title: 'Core Role Objectives', fields: submissionData.coreRoleObjectives || {} },
           { step: 5, title: 'Key Tasks', fields: submissionData.keyTasks || {} }
         ];
+        console.log('🔍 DEBUG: Created steps structure:', submissionData.steps);
+        console.log('🔍 DEBUG: Step 1 fields:', submissionData.steps[0].fields);
       }
       
       setFormData(submissionData);
@@ -396,25 +405,38 @@ export default function GeneralAnalysisForm() {
   const getFieldValue = () => {
     if (!currentField) return null;
     
+    console.log('🔍 DEBUG getFieldValue: currentField:', currentField);
+    
     // Check if we have pending changes for this field FIRST
     const pendingKey = `${currentField.step}-${currentField.fieldName}`;
     if (pendingChanges[pendingKey] !== undefined) {
+      console.log('🔍 DEBUG getFieldValue: returning pending change:', pendingChanges[pendingKey]);
       return pendingChanges[pendingKey];
     }
     
     // If no formData yet (new form), return null
-    if (!formData) return null;
+    if (!formData) {
+      console.log('🔍 DEBUG getFieldValue: No formData yet');
+      return null;
+    }
     
     const step = formData.steps.find(s => s.step === currentField.step);
+    console.log('🔍 DEBUG getFieldValue: step found:', step);
     if (!step) return null;
     
+    console.log('🔍 DEBUG getFieldValue: Looking for field:', currentField.fieldName);
+    console.log('🔍 DEBUG getFieldValue: Available fields in step:', Object.keys(step.fields || {}));
+    
     const field = step.fields[currentField.fieldName];
+    console.log('🔍 DEBUG getFieldValue: field value found:', field);
     
     // Handle StandardFieldStructure
     if (field && typeof field === 'object' && 'value' in field) {
+      console.log('🔍 DEBUG getFieldValue: returning field.value:', (field as StandardFieldStructure).value);
       return (field as StandardFieldStructure).value;
     }
     
+    console.log('🔍 DEBUG getFieldValue: returning field directly:', field);
     return field;
   };
 
