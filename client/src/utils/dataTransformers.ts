@@ -27,8 +27,13 @@ function transformSectionToCamelCase(sectionData: any, sectionName: SectionName)
       if (fieldObj && typeof fieldObj === 'object' && fieldObj.fieldName) {
         // Convert field name to camelCase and use as key
         const camelCaseFieldName = getCamelCaseFieldName(fieldObj.fieldName, sectionName);
-        // Extract just the value from the field object
-        transformed[camelCaseFieldName] = fieldObj.value !== undefined ? fieldObj.value : fieldObj;
+        
+        // Preserve the entire field object structure (excluding fieldName since it becomes the key)
+        const { fieldName, ...fieldDataWithoutName } = fieldObj;
+        
+        // If the field object has nested structure (value, dataSource, confidence, metadata, etc.)
+        // preserve it all. If it's just a simple value, keep that structure too.
+        transformed[camelCaseFieldName] = fieldDataWithoutName;
       }
     }
     
