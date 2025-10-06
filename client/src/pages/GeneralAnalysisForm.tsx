@@ -49,15 +49,33 @@ const STEP_TITLES = [
   'Key Tasks'
 ];
 
+// Option types for select fields
+interface SelectOption {
+  value: string;
+  label: string;
+  description?: string;
+  category?: string;
+  badge?: string;
+  recommended?: boolean;
+}
+
+interface CategoryOption {
+  category: string;
+  items: SelectOption[];
+}
+
 // Type definition for field structure
 interface FieldDefinition {
   step: number;
   fieldName: string;
   label: string;
-  type: string;
+  type: 'text' | 'email' | 'tel' | 'date' | 'url' | 'textarea' | 'select' | 
+        'list' | 'allocation' | 'impact' | 'multiSelect' | 'impactScores' | 
+        'multi-select-searchable';
   placeholder?: string;
   helper?: string;
-  options?: string[];
+  searchPlaceholder?: string;
+  options?: string[] | SelectOption[] | CategoryOption[];
   required?: boolean;
   validation?: {
     min?: number;
@@ -144,20 +162,27 @@ function DynamicListInput({ value = [], onChange, placeholder }: DynamicListInpu
   );
 }
 
+interface TimeAllocationData {
+  adminWork?: number;
+  clientWork?: number;
+  businessDevelopment?: number;
+  other?: number;
+}
+
 interface TimeAllocationInputProps {
-  value: any;
-  onChange: (value: any) => void;
+  value: TimeAllocationData;
+  onChange: (value: TimeAllocationData) => void;
 }
 
 function TimeAllocationInput({ value = {}, onChange }: TimeAllocationInputProps) {
-  const categories = [
+  const categories: Array<{ key: keyof TimeAllocationData; label: string }> = [
     { key: 'adminWork', label: 'Admin Work' },
     { key: 'clientWork', label: 'Client Work' },
     { key: 'businessDevelopment', label: 'Business Development' },
     { key: 'other', label: 'Other' }
   ];
 
-  const handleChange = (key: string, newValue: string) => {
+  const handleChange = (key: keyof TimeAllocationData, newValue: string) => {
     const numValue = parseInt(newValue) || 0;
     onChange({
       ...value,
@@ -200,13 +225,32 @@ function TimeAllocationInput({ value = {}, onChange }: TimeAllocationInputProps)
   );
 }
 
+interface ImpactScoresData {
+  quoteResponseScore?: number;
+  jobUpdateScore?: number;
+  communicationScore?: number;
+  projectCompletionScore?: number;
+  resourceUtilizationScore?: number;
+  customerSatisfactionScore?: number;
+  revenueImpactScore?: number;
+  teamStressScore?: number;
+  quoteResponseNotes?: string;
+  jobUpdateNotes?: string;
+  communicationNotes?: string;
+  projectCompletionNotes?: string;
+  resourceUtilizationNotes?: string;
+  customerSatisfactionNotes?: string;
+  revenueImpactNotes?: string;
+  teamStressNotes?: string;
+}
+
 interface ImpactScoresInputProps {
-  value: any;
-  onChange: (value: any) => void;
+  value: ImpactScoresData;
+  onChange: (value: ImpactScoresData) => void;
 }
 
 function ImpactScoresInput({ value = {}, onChange }: ImpactScoresInputProps) {
-  const metrics = [
+  const metrics: Array<{ key: keyof ImpactScoresData; label: string; notes: keyof ImpactScoresData }> = [
     { key: 'quoteResponseScore', label: 'Quote Response Speed', notes: 'quoteResponseNotes' },
     { key: 'jobUpdateScore', label: 'Job Updates', notes: 'jobUpdateNotes' },
     { key: 'communicationScore', label: 'Communication Quality', notes: 'communicationNotes' },
@@ -217,7 +261,7 @@ function ImpactScoresInput({ value = {}, onChange }: ImpactScoresInputProps) {
     { key: 'teamStressScore', label: 'Team Stress Level', notes: 'teamStressNotes' }
   ];
 
-  const handleScoreChange = (key: string, newValue: string) => {
+  const handleScoreChange = (key: keyof ImpactScoresData, newValue: string) => {
     const numValue = parseInt(newValue) || 0;
     onChange({
       ...value,
@@ -225,7 +269,7 @@ function ImpactScoresInput({ value = {}, onChange }: ImpactScoresInputProps) {
     });
   };
 
-  const handleNotesChange = (key: string, notes: string) => {
+  const handleNotesChange = (key: keyof ImpactScoresData, notes: string) => {
     onChange({
       ...value,
       [key]: notes
@@ -888,16 +932,25 @@ export default function GeneralAnalysisForm() {
               <SelectValue placeholder={currentField.placeholder || "Select an option..."} />
             </SelectTrigger>
             <SelectContent>
-              {currentField.options?.map((option: string | {label: string; value: string}) => {
-                const optionValue = typeof option === 'string' ? option : option.value;
-                const optionLabel = typeof option === 'string' 
-                  ? option.charAt(0).toUpperCase() + option.slice(1)
-                  : option.label;
-                return (
-                  <SelectItem key={optionValue} value={optionValue}>
-                    {optionLabel}
-                  </SelectItem>
-                );
+              {currentField.options?.map((option) => {
+                if (typeof option === 'string') {
+                  return (
+                    <SelectItem key={option} value={option}>
+                      {option.charAt(0).toUpperCase() + option.slice(1)}
+                    </SelectItem>
+                  );
+                } else if ('value' in option && 'label' in option) {
+                  // It's a SelectOption
+                  const selectOpt = option as SelectOption;
+                  return (
+                    <SelectItem key={selectOpt.value} value={selectOpt.value}>
+                      {selectOpt.label}
+                    </SelectItem>
+                  );
+                } else {
+                  // It's a CategoryOption - shouldn't happen in select, but handle gracefully
+                  return null;
+                }
               })}
             </SelectContent>
           </Select>
@@ -907,14 +960,20 @@ export default function GeneralAnalysisForm() {
         const searchableValues = Array.isArray(value) ? value : value ? [value] : [];
         
         // Handle both flat array and categorized structure
-        let searchableOptions = [];
+        let searchableOptions: SelectOption[] = [];
         
         if (Array.isArray(currentField.options)) {
+          // Type guard to check if it's a CategoryOption
+          const isCategoryOption = (opt: any): opt is CategoryOption => {
+            return typeof opt === 'object' && 'category' in opt && 'items' in opt;
+          };
+          
           // Check if it's a categorized structure (array of category objects)
-          if (currentField.options[0]?.category && currentField.options[0]?.items) {
+          const firstOption = currentField.options[0];
+          if (firstOption && isCategoryOption(firstOption)) {
             // Flatten categorized structure
-            searchableOptions = currentField.options.flatMap((categoryGroup: any) => 
-              categoryGroup.items.map((item: any) => ({
+            searchableOptions = (currentField.options as CategoryOption[]).flatMap((categoryGroup) => 
+              categoryGroup.items.map((item) => ({
                 value: item.value,
                 label: item.label,
                 description: item.description,
@@ -924,15 +983,26 @@ export default function GeneralAnalysisForm() {
               }))
             );
           } else {
-            // Handle flat array structure
-            searchableOptions = currentField.options.map((opt: any) => ({
-              value: typeof opt === 'string' ? opt : opt.value,
-              label: typeof opt === 'string' ? opt.charAt(0).toUpperCase() + opt.slice(1) : opt.label,
-              description: typeof opt === 'object' ? opt.description : undefined,
-              category: typeof opt === 'object' ? opt.category : undefined,
-              badge: typeof opt === 'object' ? opt.badge : undefined,
-              recommended: typeof opt === 'object' ? opt.recommended : undefined
-            }));
+            // Handle flat array structure (strings or SelectOption objects)
+            searchableOptions = currentField.options.map((opt) => {
+              if (typeof opt === 'string') {
+                return {
+                  value: opt,
+                  label: opt.charAt(0).toUpperCase() + opt.slice(1)
+                };
+              } else {
+                // It's already a SelectOption
+                const selectOpt = opt as SelectOption;
+                return {
+                  value: selectOpt.value,
+                  label: selectOpt.label,
+                  description: selectOpt.description,
+                  category: selectOpt.category,
+                  badge: selectOpt.badge,
+                  recommended: selectOpt.recommended
+                };
+              }
+            });
           }
         }
         
