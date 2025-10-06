@@ -532,11 +532,18 @@ export default function GeneralAnalysisForm({ submissionId: propSubmissionId, me
       field = step?.fields?.[currentField.fieldName];
     }
     
-    // Handle StandardFieldStructure
-    if (field && typeof field === 'object' && 'value' in field) {
-      return (field as StandardFieldStructure).value;
+    // Handle both StandardFieldStructure and direct values for backward compatibility
+    // First check if it's a valid StandardFieldStructure
+    if (isValidFieldStructure(field)) {
+      return field.value;
     }
     
+    // Also handle partial structures that have 'value' property but might not be fully valid
+    if (field && typeof field === 'object' && field !== null && 'value' in field) {
+      return field.value;
+    }
+    
+    // Return the field directly if it's a direct value (backward compatibility)
     return field;
   };
 
@@ -562,20 +569,88 @@ export default function GeneralAnalysisForm({ submissionId: propSubmissionId, me
     
     // Update local state
     const updatedData = { ...formData };
-    const stepIndex = updatedData.steps.findIndex(s => s.step === currentField.step);
     
-    if (stepIndex >= 0) {
-      const existingField = updatedData.steps[stepIndex].fields[currentField.fieldName];
-      
-      if (existingField && typeof existingField === 'object' && 'value' in existingField) {
-        updatedData.steps[stepIndex].fields[currentField.fieldName] = {
-          ...(existingField as StandardFieldStructure),
-          value: pendingValue,
-          dataSource: 'form_input',
-          lastModified: new Date().toISOString()
-        };
-      } else {
-        updatedData.steps[stepIndex].fields[currentField.fieldName] = pendingValue;
+    // Get the existing field to preserve its structure
+    let existingField;
+    if (formData.personalDetails || formData.businessDetails || formData.operationDetails) {
+      switch (currentField.step) {
+        case 1:
+          existingField = formData.personalDetails?.[currentField.fieldName];
+          break;
+        case 2:
+          existingField = formData.businessDetails?.[currentField.fieldName];
+          break;
+        case 3:
+          existingField = formData.operationDetails?.[currentField.fieldName];
+          break;
+        default:
+          // For steps 4 and 5, get from steps array
+          const step = formData.steps?.find(s => s.step === currentField.step);
+          existingField = step?.fields?.[currentField.fieldName];
+      }
+    } else {
+      // Old structure fallback
+      const step = formData.steps?.find(s => s.step === currentField.step);
+      existingField = step?.fields?.[currentField.fieldName];
+    }
+    
+    // Create updated field preserving structure if it exists
+    let updatedField;
+    if (isValidFieldStructure(existingField)) {
+      // Preserve the full StandardFieldStructure and just update the value
+      updatedField = {
+        ...existingField,
+        value: pendingValue,
+        dataSource: 'form_input' as const,
+        metadata: {
+          ...existingField.metadata,
+          lastModified: {
+            timestamp: new Date().toISOString(),
+            modifiedBy: 'user',
+            changeReason: 'Manual edit' as const
+          }
+        }
+      };
+    } else if (existingField && typeof existingField === 'object' && 'value' in existingField) {
+      // Partial structure - preserve what we have
+      updatedField = {
+        ...existingField,
+        value: pendingValue,
+        dataSource: 'form_input',
+        lastModified: new Date().toISOString()
+      };
+    } else {
+      // No existing structure - just save the value
+      updatedField = pendingValue;
+    }
+    
+    // Update the field in the appropriate location
+    if (updatedData.personalDetails || updatedData.businessDetails || updatedData.operationDetails) {
+      switch (currentField.step) {
+        case 1:
+          if (!updatedData.personalDetails) updatedData.personalDetails = {};
+          updatedData.personalDetails[currentField.fieldName] = updatedField;
+          break;
+        case 2:
+          if (!updatedData.businessDetails) updatedData.businessDetails = {};
+          updatedData.businessDetails[currentField.fieldName] = updatedField;
+          break;
+        case 3:
+          if (!updatedData.operationDetails) updatedData.operationDetails = {};
+          updatedData.operationDetails[currentField.fieldName] = updatedField;
+          break;
+        default:
+          // For steps 4 and 5, update in steps array
+          const stepIndex = updatedData.steps.findIndex(s => s.step === currentField.step);
+          if (stepIndex >= 0) {
+            updatedData.steps[stepIndex].fields[currentField.fieldName] = updatedField;
+          }
+      }
+    } else {
+      // Old structure fallback
+      const stepIndex = updatedData.steps.findIndex(s => s.step === currentField.step);
+      if (stepIndex >= 0) {
+        updatedData.steps[stepIndex].fields[currentField.fieldName] = updatedField;
       }
     }
     
