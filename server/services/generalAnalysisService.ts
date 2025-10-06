@@ -739,10 +739,11 @@ Return your analysis as a JSON object with this structure:
               // Ensure non-null values are strings
               processedValue = String(processedValue);
               
-              // If the text field is empty or just whitespace, provide a meaningful default
+              // If the text field is empty or just whitespace, set to null
+              // The explanation will be in the summary field, not the value
               if (!processedValue || !processedValue.trim()) {
-                console.log('   ⚠️ Text field is empty, using default value');
-                processedValue = 'Unable to extract from transcript - insufficient information available';
+                console.log('   ⚠️ Text field is empty, setting to null');
+                processedValue = null;
               }
             }
             
