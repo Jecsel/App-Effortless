@@ -361,13 +361,14 @@ export default function GeneralAnalysisForm() {
       const submissionData = analysis.analysis || analysis;
       
       // Ensure we have the expected structure with 5 steps
+      // Map from snake_case database columns to the expected structure
       if (!submissionData.steps) {
         submissionData.steps = [
-          { step: 1, title: 'Personal Details', fields: submissionData.personalDetails || {} },
-          { step: 2, title: 'Business Details', fields: submissionData.businessDetails || {} },
-          { step: 3, title: 'Operation Details', fields: submissionData.operationDetails || {} },
-          { step: 4, title: 'Core Role Objectives', fields: submissionData.coreRoleObjectives || {} },
-          { step: 5, title: 'Key Tasks', fields: submissionData.keyTasks || {} }
+          { step: 1, title: 'Personal Details', fields: submissionData.personal_details || {} },
+          { step: 2, title: 'Business Details', fields: submissionData.business_details || {} },
+          { step: 3, title: 'Operation Details', fields: submissionData.operation_details || {} },
+          { step: 4, title: 'Core Role Objectives', fields: submissionData.core_role_objectives || {} },
+          { step: 5, title: 'Key Tasks', fields: submissionData.key_tasks || {} }
         ];
       }
       
