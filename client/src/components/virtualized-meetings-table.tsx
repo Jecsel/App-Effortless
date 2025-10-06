@@ -185,7 +185,8 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
               </Button>
             )}
             
-            <Button
+            {/* Analyze button temporarily hidden */}
+            {/* <Button
               variant="outline"
               size="sm"
               onClick={(e) => {
@@ -227,7 +228,7 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
                   Analyze
                 </>
               )}
-            </Button>
+            </Button> */}
             
             <Button
               variant="outline"
