@@ -71,7 +71,7 @@ export class PersonalityAnalysisService {
       });
 
       // Parse the response
-      const result = this.parseAnalysisResponse(response.content);
+      const result = this.parseAnalysisResponse(response.content, participantName);
       
       // Add AI model information and prompt to the result
       result.analysisPrompt = prompt;
@@ -256,13 +256,17 @@ CRITICAL INSTRUCTIONS:
 Remember: Just pure JSON, no other text. If evidence is limited, keep confidence low.`;
   }
 
-  private convertJsonToNaturalText(jsonData: any): string {
+  private convertJsonToNaturalText(jsonData: any, participantName?: string): string {
+    // Use participant name or default to "They"
+    const subject = participantName || 'They';
+    const verbForm = participantName ? 's' : ''; // Add 's' for named person, not for 'They'
+    
     // Handle various JSON formats that might slip through
     if (typeof jsonData === 'string') {
       // Try to parse if it's a JSON string
       try {
         const parsed = JSON.parse(jsonData);
-        return this.convertJsonToNaturalText(parsed);
+        return this.convertJsonToNaturalText(parsed, participantName);
       } catch {
         // If it's already a string, return it
         return jsonData;
@@ -276,15 +280,17 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
       // Convert common personality JSON fields to natural language
       if (jsonData.tone) {
         const tone = jsonData.tone.toLowerCase();
-        parts.push(`I communicate in a ${tone} manner`);
+        parts.push(`${subject} communicate${verbForm} in a ${tone} manner`);
       }
       if (jsonData.language) {
         let lang = jsonData.language;
         // Fix common patterns
         if (lang.toLowerCase().startsWith('uses ')) {
-          lang = `I ${lang.toLowerCase()}`;
-        } else if (!lang.toLowerCase().startsWith('i ')) {
-          lang = `I ${lang.toLowerCase()}`;
+          lang = `${subject} ${lang.toLowerCase()}`;
+        } else if (lang.toLowerCase().startsWith('i ')) {
+          lang = lang.replace(/^i /i, `${subject} `);
+        } else {
+          lang = `${subject} ${lang.toLowerCase()}`;
         }
         parts.push(lang);
       }
@@ -292,9 +298,11 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
         let eng = jsonData.engagement;
         // Fix common patterns
         if (eng.toLowerCase().startsWith('actively ') || eng.toLowerCase().startsWith('highly ')) {
-          eng = `I'm ${eng.toLowerCase()}`;
-        } else if (!eng.toLowerCase().startsWith('i ')) {
-          eng = `I ${eng.toLowerCase()}`;
+          eng = `${subject} ${participantName ? 'is' : 'are'} ${eng.toLowerCase()}`;
+        } else if (eng.toLowerCase().startsWith('i\'m ') || eng.toLowerCase().startsWith('i am ')) {
+          eng = eng.replace(/^i\'m |^i am /i, `${subject} ${participantName ? 'is' : 'are'} `);
+        } else if (!eng.toLowerCase().startsWith(subject.toLowerCase())) {
+          eng = `${subject} ${eng.toLowerCase()}`;
         }
         parts.push(eng);
       }
@@ -313,7 +321,7 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
     return String(jsonData);
   }
 
-  private parseAnalysisResponse(content: any): PersonalityAnalysisResult {
+  private parseAnalysisResponse(content: any, participantName?: string): PersonalityAnalysisResult {
     try {
       let textContent = '';
       
@@ -500,8 +508,10 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
         try {
           // Try to parse as JSON
           const jsonParsed = JSON.parse(personality);
-          personality = this.convertJsonToNaturalText(jsonParsed);
-          SharedAnalysisLogger.info('Converted JSON personality to natural text');
+          personality = this.convertJsonToNaturalText(jsonParsed, participantName);
+          SharedAnalysisLogger.info('Converted JSON personality to natural text', {
+            participantName: participantName || 'Unknown'
+          });
         } catch (e) {
           // Not JSON or failed to parse, keep as is
           SharedAnalysisLogger.debug('Personality field is not JSON, keeping as is');
