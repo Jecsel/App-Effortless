@@ -116,12 +116,20 @@ export class PersonalityAnalysisService {
     
     // Use hardcoded prompt
     return `
-Hey there! I need you to dig into this conversation and figure out what ${targetSpeaker} is really like as a person. What makes them tick? How do they communicate?
+Hey there! I need you to dig into this conversation and figure out what the CLIENT/BUSINESS OWNER is really like as a person. What makes them tick? How do they communicate?
+
+CRITICAL: Analyze ONLY the person being interviewed (the client/business owner), NOT the interviewer/consultant asking the questions. The client is typically:
+- The person answering questions about their business, challenges, and needs
+- The person describing their company operations and goals
+- Often has less polished/formal speech than the interviewer
+- Usually NOT named Ed, Brady, or similar consultant names
+
+Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing the CLIENT's personality traits and communication style. Include: (1) how they communicate (direct vs indirect, formal vs casual), (2) their decision-making approach (impulsive vs deliberate), (3) their emotional openness and self-awareness, (4) their engagement style in conversation, and (5) key personality indicators revealed through their responses. Use specific quotes or behavioral examples from the transcript to support your analysis.
+
+Focus on the CLIENT's actual words and responses, not what the interviewer says about them.
 
 Here's what we're working with:
 ${transcript}
-
-Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing the client's personality traits and communication style. Include: (1) how they communicate (direct vs indirect, formal vs casual), (2) their decision-making approach (impulsive vs deliberate), (3) their emotional openness and self-awareness, (4) their engagement style in conversation, and (5) key personality indicators revealed through their responses. Use specific quotes or behavioral examples from the transcript to support your analysis.
 
 CRITICAL INSTRUCTIONS:
 1. Respond ONLY with valid JSON - no explanations, no text before or after
