@@ -332,8 +332,26 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
       let sourceQuotes = [];
       let summary = '';
       
-      // Check for nested personality_analysis structure first (Claude's common response format)
-      if (parsed.personality_analysis) {
+      // Check for nested personalityAnalysis structure (Claude's new response format)
+      if (parsed.personalityAnalysis) {
+        const analysis = parsed.personalityAnalysis;
+        
+        // Handle bradyProfile or other named profiles
+        if (analysis.bradyProfile?.description) {
+          personality = analysis.bradyProfile.description;
+        } else if (analysis.clientProfile?.description) {
+          personality = analysis.clientProfile.description;
+        } else if (analysis.description) {
+          personality = analysis.description;
+        }
+        
+        // Extract other fields if available
+        confidence = analysis.confidence || analysis.bradyProfile?.confidence || (personality ? 0.8 : 0.5);
+        sourceQuotes = analysis.sourceQuotes || analysis.bradyProfile?.sourceQuotes || [];
+        summary = analysis.summary || analysis.bradyProfile?.summary || '';
+        
+      } else if (parsed.personality_analysis) {
+        // Check for nested personality_analysis structure (alternate naming)
         const analysis = parsed.personality_analysis;
         
         // Build personality from all available fields in the nested structure
