@@ -133,47 +133,34 @@ export class PassionAnalysisService {
 
 ${participantContext}
 
-Here's what I'm after:
-1. What do they actually love doing? Not just work stuff - the real personal interests
-2. Listen for:
-   - What they do for fun
-   - Hobbies and interests they mention
-   - What gets them excited
-   - Family stuff they enjoy
-   - Sports, creative things, learning
-   - What they're genuinely passionate about in business (not just making money)
-   - What really matters to them
-
-3. Give me the actual quotes where they talk about this stuff
-4. How sure are you about each one?
-5. Focus on the human side - we want to know who they are, not just what they do
+Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing the client's personality traits and communication style. Include: (1) how they communicate (direct vs indirect, formal vs casual), (2) their decision-making approach (impulsive vs deliberate), (3) their emotional openness and self-awareness, (4) their engagement style in conversation, and (5) key personality indicators revealed through their responses. Use specific quotes or behavioral examples from the transcript to support your analysis.
 
 TRANSCRIPT:
 ${transcript}
 
-Just give me clean JSON - no chatter:
+Respond in JSON format:
 
 {
-  "passions": "What they're really into (keep it simple and clear)",
+  "passions": "A single paragraph (max 7 sentences) describing their personality traits and communication style based on the criteria above",
   "confidence": 0.85,
   "sourceQuotes": [
     {
-      "quote": "exactly what they said",
+      "quote": "exactly what they said that reveals personality",
       "speaker": "who said it",
       "timestamp": "when they said it",
-      "reason": "why this shows what they're passionate about",
+      "reason": "what this reveals about their personality/communication style",
       "confidence": 0.9
     }
   ],
-  "summary": "What really drives them as a person"
+  "summary": "Brief summary of their core personality traits"
 }
 
 Keep it clean:
 - Just JSON, nothing else
-- Use their exact words
+- Use their exact words in quotes
 - Make sure it's properly formatted
 
-If you can't find much about their passions, keep confidence low (under 0.3) and tell me what's missing.`;
+If you can't find enough evidence, keep confidence low (under 0.3) and tell me what's missing.`;
   }
 
   private parseAnalysisResponse(content: any): PassionAnalysisResult {
