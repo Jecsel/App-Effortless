@@ -133,7 +133,7 @@ export class PassionAnalysisService {
 
 ${participantContext}
 
-Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing the client's personality traits and communication style. Include: (1) how they communicate (direct vs indirect, formal vs casual), (2) their decision-making approach (impulsive vs deliberate), (3) their emotional openness and self-awareness, (4) their engagement style in conversation, and (5) key personality indicators revealed through their responses. Use specific quotes or behavioral examples from the transcript to support your analysis.
+Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing what the client is passionate about and interested in outside of their work. Include: (1) hobbies or recreational activities mentioned, (2) personal interests or topics they get excited about, (3) activities they do for fun or relaxation, (4) things they care deeply about (family, causes, sports teams, etc.), and (5) any dreams, goals, or aspirations beyond their business. Look for moments where they light up, speak enthusiastically, or share personal anecdotes. If no personal interests are explicitly mentioned, note what can be inferred from their values and priorities.
 
 TRANSCRIPT:
 ${transcript}
@@ -141,18 +141,18 @@ ${transcript}
 Respond in JSON format:
 
 {
-  "passions": "A single paragraph (max 7 sentences) describing their personality traits and communication style based on the criteria above",
+  "passions": "A single paragraph (max 7 sentences) describing their personal passions, hobbies, and interests outside of work based on the criteria above",
   "confidence": 0.85,
   "sourceQuotes": [
     {
-      "quote": "exactly what they said that reveals personality",
+      "quote": "exactly what they said that reveals their interests",
       "speaker": "who said it",
       "timestamp": "when they said it",
-      "reason": "what this reveals about their personality/communication style",
+      "reason": "what this reveals about their passions and personal interests",
       "confidence": 0.9
     }
   ],
-  "summary": "Brief summary of their core personality traits"
+  "summary": "Brief summary of their core passions and interests"
 }
 
 Keep it clean:
