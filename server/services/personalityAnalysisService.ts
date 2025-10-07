@@ -223,9 +223,9 @@ Before writing your analysis, confirm:
 
 Now analyze ONLY ${participantName || 'the business owner'}'s personality and communication style.
 
-Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing ${participantName || 'the business owner'}'s personality traits and communication style. Include: (1) how they communicate (direct vs indirect, formal vs casual), (2) their decision-making approach (impulsive vs deliberate), (3) their emotional openness and self-awareness, (4) their engagement style in conversation, and (5) key personality indicators revealed through their responses.
+Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing ${participantName || 'the business owner'}'s personality traits and communication style AS IF YOU ARE THAT PERSON describing yourself. Write in FIRST PERSON using "I" statements. Include: (1) how they communicate (direct vs indirect, formal vs casual), (2) their decision-making approach (impulsive vs deliberate), (3) their emotional openness and self-awareness, (4) their engagement style in conversation, and (5) key personality indicators revealed through their responses.
 
-Your first sentence MUST start with "${participantName || 'The business owner'} demonstrates..."
+Write naturally as if answering "How would you describe your personality and communication style?" - Start with phrases like "I tend to..." or "I'm someone who..." or "I communicate..."
 
 Here's what we're working with:
 ${transcript}
@@ -234,10 +234,12 @@ CRITICAL INSTRUCTIONS:
 1. Respond ONLY with valid JSON - no explanations, no text before or after
 2. Start your response with { and end with }
 3. Do not include any markdown formatting or code blocks
-4. Return ONLY the JSON object below, nothing else
+4. The "personality" field MUST be a NORMAL PARAGRAPH OF TEXT - NOT JSON or structured data
+5. Write the personality as if you ARE the person describing yourself (use "I" statements)
+6. Return ONLY the JSON object below, nothing else
 
 {
-  "personality": "Your single paragraph analysis here (7 sentences max)",
+  "personality": "Write a natural paragraph here (7 sentences max) as if answering 'How would you describe your personality and communication style?' - Use 'I' statements like 'I communicate directly and casually' or 'I tend to be methodical in my approach'. DO NOT include JSON, labels, or structured data here - just normal sentences.",
   "confidence": 0.75,
   "sourceQuotes": [
     {
