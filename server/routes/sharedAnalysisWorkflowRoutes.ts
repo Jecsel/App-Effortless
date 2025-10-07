@@ -3371,6 +3371,16 @@ router.get("/:token/step/:stepNumber/data", async (req, res) => {
                   await AIWorkflowAnalyzer.analyzePersonalProfile(context);
 
                 if (analysisResult?.data) {
+                  // Log what we're about to save
+                  SharedAnalysisLogger.info('[Background Analysis] Preparing to save analysis results', {
+                    token,
+                    hasPersonality: !!analysisResult.data.personality,
+                    personalityLength: analysisResult.data.personality?.length || 0,
+                    personalityPreview: analysisResult.data.personality?.substring(0, 100) || 'EMPTY',
+                    hasPassions: !!analysisResult.data.passions,
+                    participantName
+                  });
+                  
                   // Save the analysis to database
                   await db
                     .update(sharedAnalysisWorkflowSubmissions)
@@ -3412,10 +3422,14 @@ router.get("/:token/step/:stepNumber/data", async (req, res) => {
                     );
 
                   SharedAnalysisLogger.info(
-                    "Background AI analysis completed and saved",
+                    "[Background Analysis] AI analysis completed and saved successfully",
                     {
                       token,
                       confidence: analysisResult.overallConfidence,
+                      personalitySaved: !!analysisResult.data.personality,
+                      passionsSaved: !!analysisResult.data.passions,
+                      techComfortSaved: !!analysisResult.data.techComfortLevel,
+                      participantName
                     },
                   );
                 }
