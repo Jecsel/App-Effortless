@@ -1201,10 +1201,15 @@ router.post("/:token/step/:stepNumber/analyze", async (req, res) => {
 
     // Perform AI analysis based on step
     if (step === 1) {
-      // Get participant name from submission if available
-      const participantName = submission.length > 0 && submission[0].full_name 
-        ? submission[0].full_name 
-        : undefined;
+      // Get participant name from GHL contact data linked to the meeting
+      const ghlContactService = new GHLContactPrefillingService();
+      const linkedContact = await ghlContactService.getLinkedContactForMeeting(meeting[0].id);
+      
+      // Use GHL contact name if available, otherwise check submission
+      const participantName = linkedContact?.fullName || 
+        (submission.length > 0 && submission[0].full_name ? submission[0].full_name : undefined);
+      
+      console.log(`[Personality Analysis] Using participant name: ${participantName || 'Not found - will use generic prompt'}`);
       
       // Add participant name to context
       const contextWithName = {
