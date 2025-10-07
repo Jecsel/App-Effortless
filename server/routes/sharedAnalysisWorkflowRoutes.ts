@@ -3342,13 +3342,29 @@ router.get("/:token/step/:stepNumber/data", async (req, res) => {
                 .limit(1);
 
               if (transcript.length > 0 && transcript[0].rawText) {
-                // Run AI passion analysis
+                // Get participant name from existing data or GHL
+                let participantName = data.fullName || data.full_name;
+                
+                // If no name in submission, try to get from GHL
+                if (!participantName) {
+                  const linkedContact = await GHLContactPrefillingService.getContactDataForMeeting(shareLink[0].meetingId);
+                  participantName = linkedContact?.fullName;
+                }
+                
+                SharedAnalysisLogger.info('Background analysis: Using participant name', {
+                  token,
+                  participantName: participantName || 'Not found'
+                });
+                
+                // Run AI passion analysis with participant name for personality
                 const context = {
                   meetingId: shareLink[0].meetingId,
                   meetingTranscript: transcript[0].rawText,
+                  meetingTranscriptStructured: transcript[0].content, // Include structured transcript for speaker filtering
                   participantEmails: data.email ? [data.email] : [],
                   meetingDuration: 60, // Default duration
                   confidenceThreshold: 0.7,
+                  participantName: participantName // Include participant name for personality analysis
                 };
 
                 const analysisResult =
