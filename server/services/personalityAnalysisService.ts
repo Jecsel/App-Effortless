@@ -482,7 +482,7 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
             // Build proper sentences from individual fields
             const sentences = [];
             
-            // Convert directness to a proper sentence
+            // Convert directness to a proper sentence (if present)
             if (cs.directness) {
               const directnessText = cs.directness.trim();
               if (directnessText.toLowerCase().includes('direct')) {
@@ -495,7 +495,16 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
             // Convert tone to a proper sentence  
             if (cs.tone) {
               const toneText = cs.tone.trim();
-              sentences.push(`Their communication style is ${toneText.toLowerCase()}`);
+              const pronoun = participantName ? `${participantName}'s` : 'Their';
+              sentences.push(`${pronoun} communication style is ${toneText.toLowerCase()}`);
+            }
+            
+            // Handle language field (AI sometimes returns this instead of directness)
+            if (cs.language) {
+              const languageText = cs.language.trim();
+              const pronoun = participantName || 'They';
+              const verb = participantName ? 'uses' : 'use';
+              sentences.push(`${pronoun} ${verb} ${languageText.toLowerCase()}`);
             }
             
             // Convert engagement to a proper sentence
@@ -601,7 +610,7 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
         // Default to high confidence since we're explicitly instructing who to analyze
         confidence = analysis.confidence || analysis.overall_confidence || (personality ? 0.8 : 0.5);
         sourceQuotes = analysis.sourceQuotes || analysis.source_quotes || analysis.quotes || [];
-        summary = analysis.summary || analysis.overall_summary || '';
+        summary = analysis.summary || analysis.overall_summary || personality || ''; // Fall back to personality if no summary
         
       } else {
         // Fall back to flat structure (expected response format)
