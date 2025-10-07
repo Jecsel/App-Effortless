@@ -1182,6 +1182,7 @@ router.post("/:token/step/:stepNumber/analyze", async (req, res) => {
       context = {
         meetingId: meeting[0].id,
         meetingTranscript: transcript[0].rawText,
+        meetingTranscriptStructured: transcript[0].content, // Add structured transcript for speaker filtering
         participantEmails: meeting[0].participants
           .map((p) => p.email)
           .filter(Boolean) as string[],

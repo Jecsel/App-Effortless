@@ -63,8 +63,10 @@ export class AIWorkflowAnalyzer {
         });
         
         // Use enhanced AI analysis that includes passion analysis with source quotes
+        // Pass structured transcript if available for better speaker filtering
+        const transcriptToUse = (context as any).meetingTranscriptStructured || context.meetingTranscript;
         const analysis = await this.extractPersonalProfileFromTranscript(
-          context.meetingTranscript,
+          transcriptToUse,
           (context as any).participantName
         );
         
@@ -1300,7 +1302,7 @@ export class AIWorkflowAnalyzer {
   }
 
   // Enhanced AI extraction methods using real AI services
-  private static async extractPersonalProfileFromTranscript(transcript: string, participantName?: string): Promise<{
+  private static async extractPersonalProfileFromTranscript(transcript: string | any[], participantName?: string): Promise<{
     data: Partial<PersonalProfile>;
     overallConfidence: number;
     metadata?: {

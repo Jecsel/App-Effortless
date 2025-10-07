@@ -43,10 +43,21 @@ export class PersonalityAnalysisService {
         participantName
       });
 
+      // Filter transcript to only include client's speaking parts if structured
+      let filteredTranscript = transcript;
+      if (Array.isArray(transcript) && participantName) {
+        filteredTranscript = this.filterClientTranscript(transcript, participantName);
+        SharedAnalysisLogger.info('Transcript filtered for client analysis', {
+          originalEntries: transcript.length,
+          filteredEntries: filteredTranscript.length,
+          participantName
+        });
+      }
+
       // Convert transcript to text if it's an array
-      const transcriptText = Array.isArray(transcript) 
-        ? this.formatTranscriptEntries(transcript)
-        : transcript;
+      const transcriptText = Array.isArray(filteredTranscript) 
+        ? this.formatTranscriptEntries(filteredTranscript)
+        : filteredTranscript;
 
       // Create AI analysis prompt
       const prompt = await this.buildPersonalityAnalysisPrompt(transcriptText, participantName);
@@ -83,6 +94,68 @@ export class PersonalityAnalysisService {
       SharedAnalysisLogger.error('Personality analysis failed', { error: error instanceof Error ? error.message : String(error) });
       throw new Error(`Personality analysis failed: ${error instanceof Error ? error.message : String(error)}`);
     }
+  }
+
+  /**
+   * Filter transcript to only include client/interviewee speaking parts
+   * Removes interviewer (Ed, etc.) dialogue to focus AI analysis on the correct person
+   */
+  private filterClientTranscript(entries: TranscriptEntry[], participantName: string): TranscriptEntry[] {
+    // Common interviewer names/patterns to exclude
+    const interviewerPatterns = [
+      /^ed\b/i,
+      /dimachkie/i,
+      /interviewer/i,
+      /consultant/i,
+      /^tradieva\b/i,
+      /^host\b/i,
+      /^moderator\b/i
+    ];
+
+    // Filter out interviewer entries
+    const filtered = entries.filter(entry => {
+      const speaker = entry.speaker.toLowerCase();
+      
+      // Exclude if speaker matches any interviewer pattern
+      const isInterviewer = interviewerPatterns.some(pattern => pattern.test(speaker));
+      if (isInterviewer) {
+        return false;
+      }
+
+      // Include if speaker contains participant name (case insensitive)
+      if (participantName) {
+        const nameToMatch = participantName.toLowerCase();
+        // Check if speaker contains any part of the participant's name
+        const nameParts = nameToMatch.split(/\s+/);
+        const matchesParticipant = nameParts.some(part => 
+          part.length > 2 && speaker.includes(part)
+        );
+        if (matchesParticipant) {
+          return true;
+        }
+      }
+
+      // Include all non-interviewer speakers (clients, business owners, etc.)
+      return true;
+    });
+
+    // Log filtering results for transparency
+    SharedAnalysisLogger.info('Transcript filtering results', {
+      totalEntries: entries.length,
+      filteredEntries: filtered.length,
+      removedEntries: entries.length - filtered.length,
+      participantName,
+      uniqueSpeakersOriginal: [...new Set(entries.map(e => e.speaker))],
+      uniqueSpeakersFiltered: [...new Set(filtered.map(e => e.speaker))]
+    });
+
+    // If we filtered out everything, return original (safety fallback)
+    if (filtered.length === 0) {
+      SharedAnalysisLogger.warn('Filtering removed all entries, returning original transcript');
+      return entries;
+    }
+
+    return filtered;
   }
 
   private formatTranscriptEntries(entries: TranscriptEntry[]): string {
