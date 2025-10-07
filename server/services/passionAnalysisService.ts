@@ -138,7 +138,11 @@ Analyze the transcript and provide a single paragraph (maximum 7 sentences) desc
 TRANSCRIPT:
 ${transcript}
 
-Respond in JSON format:
+CRITICAL INSTRUCTIONS:
+1. Respond ONLY with valid JSON - no explanations, no text before or after
+2. Start your response with { and end with }
+3. Do not include any markdown formatting or code blocks
+4. Return ONLY the JSON object below, nothing else
 
 {
   "passions": "A single paragraph (max 7 sentences) describing their personal passions, hobbies, and interests outside of work based on the criteria above",
@@ -155,12 +159,7 @@ Respond in JSON format:
   "summary": "Brief summary of their core passions and interests"
 }
 
-Keep it clean:
-- Just JSON, nothing else
-- Use their exact words in quotes
-- Make sure it's properly formatted
-
-If you can't find enough evidence, keep confidence low (under 0.3) and tell me what's missing.`;
+Remember: Just pure JSON, no other text. If you can't find enough evidence, keep confidence low (under 0.3).`;
   }
 
   private parseAnalysisResponse(content: any): PassionAnalysisResult {
@@ -175,34 +174,94 @@ If you can't find enough evidence, keep confidence low (under 0.3) and tell me w
         throw new Error('Unexpected response format');
       }
 
-      // Extract JSON from response (in case there's extra text)
-      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) {
-        throw new Error('No valid JSON found in response');
-      }
+      // Log the raw response for debugging
+      SharedAnalysisLogger.info('Raw Claude response for passions', {
+        responseType: typeof responseText,
+        responseLength: responseText.length,
+        responsePreview: responseText.substring(0, 200)
+      });
 
-      const parsed = this.parseJSONWithRecovery(jsonMatch[0]);
+      let parsed = null;
       
-      // Validate required fields
-      if (!parsed.passions || typeof parsed.confidence !== 'number') {
-        throw new Error('Invalid response structure');
+      // Strategy 1: Look for JSON in code blocks
+      const codeBlockMatch = responseText.match(/```(?:json)?\s*(\{[\s\S]*?\})\s*```/);
+      if (codeBlockMatch) {
+        try {
+          parsed = this.parseJSONWithRecovery(codeBlockMatch[1]);
+          SharedAnalysisLogger.info('Successfully parsed JSON from code block');
+        } catch (e) {
+          SharedAnalysisLogger.warn('Failed to parse JSON from code block', e);
+        }
+      }
+      
+      // Strategy 2: Find complete JSON object (improved regex)
+      if (!parsed) {
+        const jsonMatch = responseText.match(/\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/);
+        if (jsonMatch) {
+          try {
+            parsed = this.parseJSONWithRecovery(jsonMatch[0]);
+            SharedAnalysisLogger.info('Successfully parsed standalone JSON object');
+          } catch (e) {
+            SharedAnalysisLogger.warn('Failed to parse standalone JSON', e);
+          }
+        }
+      }
+      
+      // Strategy 3: Extract from end of response (AI often puts JSON at end)
+      if (!parsed) {
+        const lastBrace = responseText.lastIndexOf('{');
+        if (lastBrace !== -1) {
+          const possibleJson = responseText.substring(lastBrace);
+          try {
+            parsed = this.parseJSONWithRecovery(possibleJson);
+            SharedAnalysisLogger.info('Successfully parsed JSON from end of response');
+          } catch (e) {
+            SharedAnalysisLogger.warn('Failed to parse JSON from end', e);
+          }
+        }
+      }
+      
+      // Strategy 4: Try the entire response as JSON (in case it's pure JSON)
+      if (!parsed) {
+        try {
+          parsed = this.parseJSONWithRecovery(responseText);
+          SharedAnalysisLogger.info('Successfully parsed entire response as JSON');
+        } catch (e) {
+          SharedAnalysisLogger.error('All JSON extraction strategies failed');
+          throw new Error('No valid JSON found in response');
+        }
+      }
+      
+      // Handle field name variations
+      const passions = parsed.passions || parsed.passion || parsed.interests || '';
+      const confidence = parsed.confidence || parsed.confidence_score || parsed.score || 0;
+      const sourceQuotes = parsed.sourceQuotes || parsed.source_quotes || parsed.quotes || [];
+      const summary = parsed.summary || parsed.passions || passions || '';
+      
+      // Validate we have at least some content
+      if (!passions && !summary) {
+        throw new Error('No passion content found in parsed response');
       }
 
       return {
-        passions: parsed.passions || '',
-        confidence: Math.min(Math.max(parsed.confidence || 0, 0), 1),
-        sourceQuotes: Array.isArray(parsed.sourceQuotes) ? parsed.sourceQuotes.map((quote: any) => ({
+        passions: passions,
+        confidence: Math.min(Math.max(confidence, 0), 1),
+        sourceQuotes: Array.isArray(sourceQuotes) ? sourceQuotes.map((quote: any) => ({
           quote: quote.quote || '',
           speaker: quote.speaker || 'Unknown',
           timestamp: quote.timestamp,
           reason: quote.reason || '',
           confidence: Math.min(Math.max(quote.confidence || 0, 0), 1)
         })) : [],
-        summary: parsed.summary || parsed.passions || ''
+        summary: summary
       };
 
     } catch (error) {
       SharedAnalysisLogger.error('Failed to parse AI response', error);
+      // Log the actual response for debugging
+      SharedAnalysisLogger.error('Raw response that failed to parse:', { 
+        response: typeof content === 'object' ? JSON.stringify(content).substring(0, 500) : String(content).substring(0, 500)
+      });
       throw new Error('Failed to parse AI analysis response');
     }
   }

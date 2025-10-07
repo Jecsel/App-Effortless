@@ -123,7 +123,11 @@ ${transcript}
 
 Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing the client's personality traits and communication style. Include: (1) how they communicate (direct vs indirect, formal vs casual), (2) their decision-making approach (impulsive vs deliberate), (3) their emotional openness and self-awareness, (4) their engagement style in conversation, and (5) key personality indicators revealed through their responses. Use specific quotes or behavioral examples from the transcript to support your analysis.
 
-Return your analysis as JSON with supporting evidence:
+CRITICAL INSTRUCTIONS:
+1. Respond ONLY with valid JSON - no explanations, no text before or after
+2. Start your response with { and end with }
+3. Do not include any markdown formatting or code blocks
+4. Return ONLY the JSON object below, nothing else
 
 {
   "personality": "Your single paragraph analysis here (7 sentences max)",
@@ -140,7 +144,7 @@ Return your analysis as JSON with supporting evidence:
   "summary": "One-sentence summary of their communication style"
 }
 
-Just give me clean JSON, nothing else.`;
+Remember: Just pure JSON, no other text. If evidence is limited, keep confidence low.`;
   }
 
   private parseAnalysisResponse(content: any): PersonalityAnalysisResult {
@@ -151,46 +155,151 @@ Just give me clean JSON, nothing else.`;
         textContent = content;
       } else if (content && content.text) {
         textContent = content.text;
+      } else if (content && content.type === 'text') {
+        textContent = content.text;
       } else {
         throw new Error('Invalid response format');
       }
 
-      // Extract JSON from the response
-      const jsonMatch = textContent.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) {
-        throw new Error('No JSON found in response');
+      // Log the raw response for debugging
+      SharedAnalysisLogger.info('Raw Claude response for personality', {
+        responseType: typeof textContent,
+        responseLength: textContent.length,
+        responsePreview: textContent.substring(0, 200)
+      });
+
+      let parsed = null;
+      
+      // Strategy 1: Look for JSON in code blocks
+      const codeBlockMatch = textContent.match(/```(?:json)?\s*(\{[\s\S]*?\})\s*```/);
+      if (codeBlockMatch) {
+        try {
+          parsed = this.parseJSONWithRecovery(codeBlockMatch[1]);
+          SharedAnalysisLogger.info('Successfully parsed JSON from code block');
+        } catch (e) {
+          SharedAnalysisLogger.warn('Failed to parse JSON from code block', e);
+        }
       }
-
-      const parsed = this.parseJSONWithRecovery(jsonMatch[0]);
-
-      // Validate response structure
-      if (!parsed.personality || !Array.isArray(parsed.sourceQuotes)) {
-        throw new Error('Invalid response structure');
+      
+      // Strategy 2: Find complete JSON object (improved regex)
+      if (!parsed) {
+        const jsonMatch = textContent.match(/\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/);
+        if (jsonMatch) {
+          try {
+            parsed = this.parseJSONWithRecovery(jsonMatch[0]);
+            SharedAnalysisLogger.info('Successfully parsed standalone JSON object');
+          } catch (e) {
+            SharedAnalysisLogger.warn('Failed to parse standalone JSON', e);
+          }
+        }
+      }
+      
+      // Strategy 3: Extract from end of response (AI often puts JSON at end)
+      if (!parsed) {
+        const lastBrace = textContent.lastIndexOf('{');
+        if (lastBrace !== -1) {
+          const possibleJson = textContent.substring(lastBrace);
+          try {
+            parsed = this.parseJSONWithRecovery(possibleJson);
+            SharedAnalysisLogger.info('Successfully parsed JSON from end of response');
+          } catch (e) {
+            SharedAnalysisLogger.warn('Failed to parse JSON from end', e);
+          }
+        }
+      }
+      
+      // Strategy 4: Try the entire response as JSON (in case it's pure JSON)
+      if (!parsed) {
+        try {
+          parsed = this.parseJSONWithRecovery(textContent);
+          SharedAnalysisLogger.info('Successfully parsed entire response as JSON');
+        } catch (e) {
+          SharedAnalysisLogger.error('All JSON extraction strategies failed');
+          throw new Error('No valid JSON found in response');
+        }
+      }
+      
+      // Handle field name variations and nested structures
+      let personality = '';
+      let confidence = 0;
+      let sourceQuotes = [];
+      let summary = '';
+      
+      // Check for nested personality_analysis structure first (Claude's common response format)
+      if (parsed.personality_analysis) {
+        const analysis = parsed.personality_analysis;
+        
+        // Build personality from all available fields in the nested structure
+        const descriptionParts = [];
+        
+        if (analysis.communication_style?.description) {
+          descriptionParts.push(analysis.communication_style.description);
+        }
+        if (analysis.decision_making?.description) {
+          descriptionParts.push(analysis.decision_making.description);
+        }
+        if (analysis.emotional_openness?.description) {
+          descriptionParts.push(analysis.emotional_openness.description);
+        }
+        if (analysis.engagement_style?.description) {
+          descriptionParts.push(analysis.engagement_style.description);
+        }
+        if (analysis.personality_indicators?.description) {
+          descriptionParts.push(analysis.personality_indicators.description);
+        }
+        if (analysis.personality && typeof analysis.personality === 'string') {
+          descriptionParts.push(analysis.personality);
+        }
+        
+        // Combine all parts into a single paragraph
+        personality = descriptionParts.join(' ').trim();
+        
+        // Extract other fields from nested structure
+        // If we have personality content from nested structure, default confidence to 0.5 if not provided
+        confidence = analysis.confidence || analysis.overall_confidence || (personality ? 0.5 : 0);
+        sourceQuotes = analysis.sourceQuotes || analysis.source_quotes || analysis.quotes || [];
+        summary = analysis.summary || analysis.overall_summary || '';
+        
+      } else {
+        // Fall back to flat structure (expected response format)
+        personality = parsed.personality || parsed.personality_traits || parsed.communication_style || '';
+        confidence = parsed.confidence || parsed.confidence_score || parsed.score || 0;
+        sourceQuotes = parsed.sourceQuotes || parsed.source_quotes || parsed.quotes || [];
+        summary = parsed.summary || parsed.personality || personality || '';
+      }
+      
+      // Validate we have at least some content
+      if (!personality && !summary) {
+        throw new Error('No personality content found in parsed response');
       }
 
       // Ensure all required fields exist with defaults
       return {
-        personality: parsed.personality || '',
-        confidence: Math.min(parsed.confidence || 0.5, 0.90), // Cap at 90%
-        sourceQuotes: (parsed.sourceQuotes || []).map((quote: any) => ({
+        personality: personality,
+        confidence: Math.min(Math.max(confidence, 0), 1),
+        sourceQuotes: Array.isArray(sourceQuotes) ? sourceQuotes.map((quote: any) => ({
           quote: quote.quote || '',
           speaker: quote.speaker || 'Unknown',
           timestamp: quote.timestamp || '',
           reason: quote.reason || '',
-          confidence: Math.min(quote.confidence || 0.5, 0.90) // Cap individual quotes at 90%
-        })),
-        summary: parsed.summary || ''
+          confidence: Math.min(Math.max(quote.confidence || 0, 0), 1)
+        })) : [],
+        summary: summary
       };
 
     } catch (error) {
       SharedAnalysisLogger.error('Failed to parse personality analysis response', { error: error instanceof Error ? error.message : String(error) });
+      // Log the actual response for debugging
+      SharedAnalysisLogger.error('Raw response that failed to parse:', { 
+        response: typeof content === 'object' ? JSON.stringify(content).substring(0, 500) : String(content).substring(0, 500)
+      });
       
-      // Return fallback result
+      // Return fallback result with confidence 0 to avoid persisting placeholder text
       return {
         personality: '',
-        confidence: 0.0,
+        confidence: 0,  // Set to 0 so it won't pass the 0.1 threshold
         sourceQuotes: [],
-        summary: 'Analysis could not be completed'
+        summary: ''
       };
     }
   }

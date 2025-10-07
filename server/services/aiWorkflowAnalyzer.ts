@@ -1363,7 +1363,7 @@ export class AIWorkflowAnalyzer {
       const passionAnalysisService = new PassionAnalysisService();
       const passionResult = await passionAnalysisService.analyzePassionsAndInterests(transcript);
       
-      if (passionResult.confidence > 0.3) {
+      if (passionResult.confidence > 0.1) {
         data.passions = passionResult.passions;
         metadata.passionAnalysis = {
           sourceQuotes: passionResult.sourceQuotes,
@@ -1435,7 +1435,7 @@ export class AIWorkflowAnalyzer {
       const personalityAnalysisService = new PersonalityAnalysisService();
       const personalityResult = await personalityAnalysisService.analyzePersonalityAndCommunication(transcript);
       
-      if (personalityResult.confidence > 0.3) {
+      if (personalityResult.confidence > 0.1) {
         data.personality = personalityResult.personality;
         metadata.personalityAnalysis = {
           sourceQuotes: personalityResult.sourceQuotes,
