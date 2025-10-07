@@ -404,6 +404,9 @@ app.use((req, res, next) => {
   }
 
   // Initialize BullMQ automation system for TradieVA workflows
+  // DISABLED: Redis/BullMQ not needed yet - using SimpleAutomation fallback instead
+  // Uncomment when Redis is available and background job processing is needed
+  /*
   try {
     const { automationManager } = await import('./services/automationManager');
     await automationManager.initialize();
@@ -423,6 +426,8 @@ app.use((req, res, next) => {
     console.error('⚠️  Continuing with standard auto-analysis only');
     // Don't throw - allow server to continue with old system
   }
+  */
+  console.log('ℹ️  Redis/BullMQ disabled - using synchronous automation fallback');
 
   // Initialize auto-analysis for all meetings with transcripts
   try {
