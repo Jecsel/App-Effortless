@@ -484,29 +484,27 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
             
             // Convert directness to a proper sentence
             if (cs.directness) {
-              const directnessText = cs.directness.toLowerCase();
-              if (directnessText.includes('direct')) {
-                sentences.push(`${participantName || 'They'} ${participantName ? 'is' : 'are'} a ${directnessText}`);
+              const directnessText = cs.directness.trim();
+              if (directnessText.toLowerCase().includes('direct')) {
+                sentences.push(`${participantName || 'They'} ${participantName ? 'is' : 'are'} a ${directnessText.toLowerCase()}`);
               } else {
-                sentences.push(`${participantName || 'They'} ${directnessText}`);
+                sentences.push(`${participantName || 'They'} ${directnessText.toLowerCase()}`);
               }
             }
             
-            // Convert tone to a proper sentence
+            // Convert tone to a proper sentence  
             if (cs.tone) {
-              const toneText = cs.tone.toLowerCase();
-              const pronoun = participantName ? 'Their' : 'Their';
-              sentences.push(`${pronoun} communication style is ${toneText}`);
+              const toneText = cs.tone.trim();
+              sentences.push(`Their communication style is ${toneText.toLowerCase()}`);
             }
             
             // Convert engagement to a proper sentence
             if (cs.engagement) {
-              const engagementText = cs.engagement.toLowerCase();
-              const pronoun = participantName ? 'They are' : 'They are';
-              if (engagementText.startsWith('highly') || engagementText.startsWith('very')) {
-                sentences.push(`${pronoun} ${engagementText}`);
+              const engagementText = cs.engagement.trim();
+              if (engagementText.toLowerCase().startsWith('highly') || engagementText.toLowerCase().startsWith('very')) {
+                sentences.push(`They are ${engagementText.toLowerCase()}`);
               } else {
-                sentences.push(`${pronoun} ${engagementText} in conversation`);
+                sentences.push(`They are ${engagementText.toLowerCase()} in conversation`);
               }
             }
             
@@ -531,12 +529,15 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
                   traitText.toLowerCase().includes('has') ||
                   traitText.toLowerCase().includes('is')) {
                 // If it's already a sentence about behavior, add the participant name
-                const pronoun = participantName ? `${participantName}` : 'They';
-                traitSentences.push(`${pronoun} ${traitText.toLowerCase()}`);
+                const pronoun = participantName ? participantName : 'They';
+                // Capitalize first letter of trait text
+                const formattedTrait = traitText.charAt(0).toLowerCase() + traitText.slice(1);
+                traitSentences.push(`${pronoun} ${formattedTrait}`);
               } else {
                 // If it's just a trait description, build a sentence
                 const pronoun = participantName ? `${participantName} demonstrates` : 'They demonstrate';
-                traitSentences.push(`${pronoun} ${traitText.toLowerCase()}`);
+                // Keep original casing for the trait
+                traitSentences.push(`${pronoun} ${traitText}`);
               }
             }
           }
@@ -580,11 +581,21 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
         }
         
         // Combine all parts into a single paragraph with proper filtering
+        SharedAnalysisLogger.info('[PersonalityExtraction] descriptionParts before joining', {
+          partsCount: descriptionParts.length,
+          parts: descriptionParts.map(p => ({ length: p?.length, preview: p?.substring(0, 50) }))
+        });
+        
         personality = descriptionParts
           .filter(Boolean)  // Remove empty/null/undefined values
           .map(String)      // Ensure all values are strings
           .join(' ')        // Join with spaces
           .trim();          // Remove leading/trailing whitespace
+        
+        SharedAnalysisLogger.info('[PersonalityExtraction] personality after joining', {
+          personalityLength: personality.length,
+          personalityPreview: personality.substring(0, 200)
+        });
         
         // Extract other fields from nested structure
         // Default to high confidence since we're explicitly instructing who to analyze
