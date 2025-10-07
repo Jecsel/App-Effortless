@@ -1363,8 +1363,14 @@ export class AIWorkflowAnalyzer {
     let fieldCount = 0;
     const metadata: any = {};
 
+    // Convert structured transcript to string for legacy keyword-based fallbacks
+    // But pass the original format to AI services that support structured transcripts
+    const transcriptText = Array.isArray(transcript) 
+      ? transcript.map((entry: any) => `[${entry.timestamp || 'Unknown'}] ${entry.speaker}: ${entry.text}`).join('\n')
+      : transcript;
+
     try {
-      // Use enhanced AI passion analysis
+      // Use enhanced AI passion analysis (passes original format which can be structured)
       const passionAnalysisService = new PassionAnalysisService();
       const passionResult = await passionAnalysisService.analyzePassionsAndInterests(transcript);
       
@@ -1398,8 +1404,8 @@ export class AIWorkflowAnalyzer {
         'spend time', 'free time', 'fun', 'favorite'
       ];
       
-      if (passionKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
-        const extractedPassions = this.extractSentencesWithKeywords(transcript, passionKeywords);
+      if (passionKeywords.some(keyword => transcriptText.toLowerCase().includes(keyword))) {
+        const extractedPassions = this.extractSentencesWithKeywords(transcriptText, passionKeywords);
         
         // Only set passions if we actually extracted meaningful sentences
         if (extractedPassions.length > 0) {
@@ -1465,8 +1471,8 @@ export class AIWorkflowAnalyzer {
       
       // Fallback to basic keyword analysis for personality traits
       const personalityKeywords = ['personality', 'approach', 'style', 'prefer', 'usually', 'always'];
-      if (personalityKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
-        data.personality = this.extractSentencesWithKeywords(transcript, personalityKeywords).join('. ');
+      if (personalityKeywords.some(keyword => transcriptText.toLowerCase().includes(keyword))) {
+        data.personality = this.extractSentencesWithKeywords(transcriptText, personalityKeywords).join('. ');
         confidenceSum += 0.7;
         fieldCount++;
       }
@@ -1503,7 +1509,7 @@ export class AIWorkflowAnalyzer {
       
       // Fallback to basic keyword analysis for tech comfort
       const techKeywords = ['technology', 'software', 'computer', 'digital', 'app', 'online'];
-      if (techKeywords.some(keyword => transcript.toLowerCase().includes(keyword))) {
+      if (techKeywords.some(keyword => transcriptText.toLowerCase().includes(keyword))) {
         data.techComfortLevel = this.inferTechComfortLevel(transcript);
         confidenceSum += 0.6;
         fieldCount++;
