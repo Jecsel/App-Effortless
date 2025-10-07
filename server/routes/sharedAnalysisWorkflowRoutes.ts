@@ -3297,11 +3297,11 @@ router.get("/:token/step/:stepNumber/data", async (req, res) => {
         !data.passions?.trim() ||
         !data.personality?.trim() ||
         !data.techComfortLevel;
+      // Run analysis if critical fields are missing, even if previously analyzed
       const shouldRunAnalysis =
-        !hasBeenAnalyzed &&
-        !isRecentAnalysis &&
         criticalFieldsMissing &&
-        !analysisInProgress;
+        !analysisInProgress &&
+        (!hasBeenAnalyzed || !isRecentAnalysis);
 
       // Trigger AI analysis in background (non-blocking)
       if (shouldRunAnalysis) {

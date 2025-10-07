@@ -473,27 +473,76 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
         // Build personality from all available fields in the nested structure
         const descriptionParts = [];
         
-        if (analysis.communication_style?.description) {
-          descriptionParts.push(analysis.communication_style.description);
+        // Extract from communication style
+        if (analysis.communication_style) {
+          const cs = analysis.communication_style;
+          if (cs.description) {
+            descriptionParts.push(cs.description);
+          } else {
+            // Build from individual fields
+            const styleText = [];
+            if (cs.directness) styleText.push(cs.directness);
+            if (cs.tone) styleText.push(cs.tone);
+            if (cs.engagement) styleText.push(cs.engagement);
+            if (styleText.length > 0) {
+              descriptionParts.push(`${participantName || 'They'} ${styleText.join('. ')}.`);
+            }
+          }
         }
-        if (analysis.decision_making?.description) {
-          descriptionParts.push(analysis.decision_making.description);
+        
+        // Extract from key traits
+        if (analysis.key_traits) {
+          const traits = analysis.key_traits;
+          const traitText = [];
+          for (const [key, value] of Object.entries(traits)) {
+            if (typeof value === 'string') {
+              traitText.push(value);
+            }
+          }
+          if (traitText.length > 0) {
+            descriptionParts.push(traitText.join('. '));
+          }
         }
-        if (analysis.emotional_openness?.description) {
-          descriptionParts.push(analysis.emotional_openness.description);
+        
+        // Extract from other fields
+        if (analysis.decision_making) {
+          if (typeof analysis.decision_making === 'string') {
+            descriptionParts.push(analysis.decision_making);
+          } else if (analysis.decision_making.description) {
+            descriptionParts.push(analysis.decision_making.description);
+          }
         }
-        if (analysis.engagement_style?.description) {
-          descriptionParts.push(analysis.engagement_style.description);
+        if (analysis.emotional_openness) {
+          if (typeof analysis.emotional_openness === 'string') {
+            descriptionParts.push(analysis.emotional_openness);
+          } else if (analysis.emotional_openness.description) {
+            descriptionParts.push(analysis.emotional_openness.description);
+          }
         }
-        if (analysis.personality_indicators?.description) {
-          descriptionParts.push(analysis.personality_indicators.description);
+        if (analysis.engagement_style) {
+          if (typeof analysis.engagement_style === 'string') {
+            descriptionParts.push(analysis.engagement_style);
+          } else if (analysis.engagement_style.description) {
+            descriptionParts.push(analysis.engagement_style.description);
+          }
+        }
+        if (analysis.personality_indicators) {
+          if (typeof analysis.personality_indicators === 'string') {
+            descriptionParts.push(analysis.personality_indicators);
+          } else if (analysis.personality_indicators.description) {
+            descriptionParts.push(analysis.personality_indicators.description);
+          }
         }
         if (analysis.personality && typeof analysis.personality === 'string') {
           descriptionParts.push(analysis.personality);
         }
         
-        // Combine all parts into a single paragraph
-        personality = descriptionParts.join(' ').trim();
+        // Combine all parts into a single paragraph with proper filtering
+        personality = descriptionParts
+          .filter(Boolean)  // Remove empty/null/undefined values
+          .map(String)      // Ensure all values are strings
+          .join(' ')        // Join with spaces
+          .trim();          // Remove leading/trailing whitespace
         
         // Extract other fields from nested structure
         // Default to high confidence since we're explicitly instructing who to analyze
@@ -531,7 +580,7 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
       }
 
       // Check if personality contains JSON structure and convert it to natural text
-      if (personality && (personality.includes('"tone"') || personality.includes('"language"') || personality.includes('"engagement"'))) {
+      if (personality && typeof personality === 'string' && (personality.includes('"tone"') || personality.includes('"language"') || personality.includes('"engagement"'))) {
         try {
           // Try to parse as JSON
           const jsonParsed = JSON.parse(personality);
@@ -581,7 +630,7 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
   }
 
   private removeConversationalPrefixes(text: string): string {
-    if (!text) return text;
+    if (!text || typeof text !== 'string') return '';
     
     // Common prefixes to remove (case insensitive)
     const prefixPatterns = [

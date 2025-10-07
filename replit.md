@@ -4,6 +4,18 @@
 
 This AI-powered business intelligence platform enhances professional communication through intelligent workflow management and adaptive analysis. It integrates with Zoom to analyze meeting recordings and transcripts, converting them into structured, actionable business insights. The platform generates personal profiles, business intelligence, operational insights, and role objectives using advanced AI (Anthropic Claude Sonnet 4.0 with OpenAI GPT-4o fallback). It features a comprehensive UI for progressive analysis, aiming to deliver precise operational insights via a Material Design-inspired interface with confidence-based AI indicators and real-time monitoring. The project's vision is to improve workflow and adaptive analysis in professional communication.
 
+## Recent Changes
+
+**2025-10-07**: Fixed critical personality analysis bugs in shared analysis workflow
+- Fixed participant name not being passed to AI analysis (was causing empty personality fields)
+- Corrected background analysis trigger logic to prioritize missing fields over autoAnalyzed flag  
+- Updated personality extraction logic to handle AI's nested JSON response structure
+- Added type safety checks for personality text processing
+- Implemented comprehensive logging throughout personality analysis service
+- Fixed camelCase/snake_case column name inconsistencies
+- Background analysis now properly triggers when critical fields are missing
+- Note: Personality field extraction still needs refinement for proper text concatenation
+
 ## User Preferences
 
 **Communication Style**: Simple, everyday language - direct, fun and straightforward
