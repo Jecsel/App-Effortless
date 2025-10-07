@@ -479,13 +479,39 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
           if (cs.description) {
             descriptionParts.push(cs.description);
           } else {
-            // Build from individual fields
-            const styleText = [];
-            if (cs.directness) styleText.push(cs.directness);
-            if (cs.tone) styleText.push(cs.tone);
-            if (cs.engagement) styleText.push(cs.engagement);
-            if (styleText.length > 0) {
-              descriptionParts.push(`${participantName || 'They'} ${styleText.join('. ')}.`);
+            // Build proper sentences from individual fields
+            const sentences = [];
+            
+            // Convert directness to a proper sentence
+            if (cs.directness) {
+              const directnessText = cs.directness.toLowerCase();
+              if (directnessText.includes('direct')) {
+                sentences.push(`${participantName || 'They'} ${participantName ? 'is' : 'are'} a ${directnessText}`);
+              } else {
+                sentences.push(`${participantName || 'They'} ${directnessText}`);
+              }
+            }
+            
+            // Convert tone to a proper sentence
+            if (cs.tone) {
+              const toneText = cs.tone.toLowerCase();
+              const pronoun = participantName ? 'Their' : 'Their';
+              sentences.push(`${pronoun} communication style is ${toneText}`);
+            }
+            
+            // Convert engagement to a proper sentence
+            if (cs.engagement) {
+              const engagementText = cs.engagement.toLowerCase();
+              const pronoun = participantName ? 'They are' : 'They are';
+              if (engagementText.startsWith('highly') || engagementText.startsWith('very')) {
+                sentences.push(`${pronoun} ${engagementText}`);
+              } else {
+                sentences.push(`${pronoun} ${engagementText} in conversation`);
+              }
+            }
+            
+            if (sentences.length > 0) {
+              descriptionParts.push(sentences.join('. ') + '.');
             }
           }
         }
@@ -493,14 +519,30 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
         // Extract from key traits
         if (analysis.key_traits) {
           const traits = analysis.key_traits;
-          const traitText = [];
+          const traitSentences = [];
+          
           for (const [key, value] of Object.entries(traits)) {
             if (typeof value === 'string') {
-              traitText.push(value);
+              const traitText = value.trim();
+              // Check if the trait already forms a complete sentence about the person
+              if (traitText.toLowerCase().includes('shows') || 
+                  traitText.toLowerCase().includes('displays') ||
+                  traitText.toLowerCase().includes('demonstrates') ||
+                  traitText.toLowerCase().includes('has') ||
+                  traitText.toLowerCase().includes('is')) {
+                // If it's already a sentence about behavior, add the participant name
+                const pronoun = participantName ? `${participantName}` : 'They';
+                traitSentences.push(`${pronoun} ${traitText.toLowerCase()}`);
+              } else {
+                // If it's just a trait description, build a sentence
+                const pronoun = participantName ? `${participantName} demonstrates` : 'They demonstrate';
+                traitSentences.push(`${pronoun} ${traitText.toLowerCase()}`);
+              }
             }
           }
-          if (traitText.length > 0) {
-            descriptionParts.push(traitText.join('. '));
+          
+          if (traitSentences.length > 0) {
+            descriptionParts.push(traitSentences.join('. ') + '.');
           }
         }
         
