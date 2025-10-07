@@ -426,6 +426,16 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
       let sourceQuotes = [];
       let summary = '';
       
+      // Debug log to see what was parsed
+      SharedAnalysisLogger.info('[PersonalityExtraction] Parsed object structure', {
+        parsedKeys: Object.keys(parsed),
+        hasPersonalityAnalysis: !!parsed.personalityAnalysis,
+        hasPersonalityAnalysis_underscore: !!parsed.personality_analysis,
+        hasBradyProfile: !!parsed.bradyProfile,
+        hasClientProfile: !!parsed.clientProfile,
+        participantName
+      });
+      
       // Check for direct profiles at root level (Claude sometimes returns without wrapper)
       if (parsed.bradyProfile?.description) {
         personality = parsed.bradyProfile.description;
@@ -440,6 +450,10 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
       } 
       // Check for nested personalityAnalysis structure (Claude's new response format)
       else if (parsed.personalityAnalysis) {
+        SharedAnalysisLogger.info('[PersonalityExtraction] Using personalityAnalysis branch', {
+          analysisKeys: Object.keys(parsed.personalityAnalysis),
+          participantName
+        });
         const analysis = parsed.personalityAnalysis;
         
         // Handle bradyProfile or other named profiles
@@ -468,6 +482,10 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
         
       } else if (parsed.personality_analysis) {
         // Check for nested personality_analysis structure (alternate naming)
+        SharedAnalysisLogger.info('[PersonalityExtraction] Using personality_analysis branch', {
+          analysisKeys: Object.keys(parsed.personality_analysis),
+          participantName
+        });
         const analysis = parsed.personality_analysis;
         
         // Build personality from all available fields in the nested structure
@@ -611,6 +629,140 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
         confidence = analysis.confidence || analysis.overall_confidence || (personality ? 0.8 : 0.5);
         sourceQuotes = analysis.sourceQuotes || analysis.source_quotes || analysis.quotes || [];
         summary = analysis.summary || analysis.overall_summary || personality || ''; // Fall back to personality if no summary
+        
+      } else if (parsed.communication_style || parsed.key_traits || parsed.professional_characteristics) {
+        // Handle root-level structure (AI sometimes returns fields directly without wrapper)
+        SharedAnalysisLogger.info('[PersonalityExtraction] Using root-level structure', {
+          hasCommunicationStyle: !!parsed.communication_style,
+          hasKeyTraits: !!parsed.key_traits,
+          participantName
+        });
+        
+        const descriptionParts = [];
+        
+        // Extract from communication style
+        if (parsed.communication_style) {
+          const cs = parsed.communication_style;
+          const sentences = [];
+          
+          if (cs.directness) {
+            const directnessText = cs.directness.trim();
+            if (directnessText.toLowerCase().includes('direct')) {
+              sentences.push(`${participantName || 'They'} ${participantName ? 'is' : 'are'} a ${directnessText.toLowerCase()}`);
+            } else {
+              sentences.push(`${participantName || 'They'} ${directnessText.toLowerCase()}`);
+            }
+          }
+          
+          if (cs.tone) {
+            const toneText = cs.tone.trim();
+            const pronoun = participantName ? `${participantName}'s` : 'Their';
+            sentences.push(`${pronoun} communication style is ${toneText.toLowerCase()}`);
+          }
+          
+          if (cs.language) {
+            const languageText = cs.language.trim();
+            const pronoun = participantName || 'They';
+            const verb = participantName ? 'uses' : 'use';
+            sentences.push(`${pronoun} ${verb} ${languageText.toLowerCase()}`);
+          }
+          
+          if (cs.engagement) {
+            const engagementText = cs.engagement.trim();
+            if (engagementText.toLowerCase().startsWith('highly') || engagementText.toLowerCase().startsWith('very')) {
+              sentences.push(`They are ${engagementText.toLowerCase()}`);
+            } else {
+              sentences.push(`They are ${engagementText.toLowerCase()} in conversation`);
+            }
+          }
+          
+          if (sentences.length > 0) {
+            descriptionParts.push(sentences.join('. ') + '.');
+          }
+        }
+        
+        // Extract from key traits
+        if (parsed.key_traits) {
+          const traits = parsed.key_traits;
+          const traitSentences = [];
+          
+          for (const [key, value] of Object.entries(traits)) {
+            if (typeof value === 'string') {
+              const traitText = value.trim();
+              if (traitText.toLowerCase().includes('shows') || 
+                  traitText.toLowerCase().includes('displays') ||
+                  traitText.toLowerCase().includes('demonstrates') ||
+                  traitText.toLowerCase().includes('has') ||
+                  traitText.toLowerCase().includes('is')) {
+                const pronoun = participantName ? participantName : 'They';
+                const formattedTrait = traitText.charAt(0).toLowerCase() + traitText.slice(1);
+                traitSentences.push(`${pronoun} ${formattedTrait}`);
+              } else {
+                const pronoun = participantName ? `${participantName} demonstrates` : 'They demonstrate';
+                traitSentences.push(`${pronoun} ${traitText}`);
+              }
+            }
+          }
+          
+          if (traitSentences.length > 0) {
+            descriptionParts.push(traitSentences.join('. ') + '.');
+          }
+        }
+        
+        // Extract from professional characteristics
+        if (parsed.professional_characteristics) {
+          const prof = parsed.professional_characteristics;
+          const profSentences = [];
+          
+          for (const [key, value] of Object.entries(prof)) {
+            if (typeof value === 'string' && value.trim()) {
+              profSentences.push(value.trim());
+            }
+          }
+          
+          if (profSentences.length > 0) {
+            descriptionParts.push(profSentences.join('. ') + '.');
+          }
+        }
+        
+        // Extract from interpersonal dynamics
+        if (parsed.interpersonal_dynamics) {
+          const interp = parsed.interpersonal_dynamics;
+          const interpSentences = [];
+          
+          for (const [key, value] of Object.entries(interp)) {
+            if (typeof value === 'string' && value.trim()) {
+              interpSentences.push(value.trim());
+            }
+          }
+          
+          if (interpSentences.length > 0) {
+            descriptionParts.push(interpSentences.join('. ') + '.');
+          }
+        }
+        
+        // Extract from descriptive analysis
+        if (parsed.descriptive_analysis && typeof parsed.descriptive_analysis === 'string') {
+          descriptionParts.push(parsed.descriptive_analysis);
+        }
+        
+        // Combine all parts into personality
+        personality = descriptionParts
+          .filter(Boolean)
+          .map(String)
+          .join(' ')
+          .trim();
+        
+        SharedAnalysisLogger.info('[PersonalityExtraction] Root-level personality built', {
+          personalityLength: personality.length,
+          partsCount: descriptionParts.length,
+          personalityPreview: personality.substring(0, 200)
+        });
+        
+        // Set other fields
+        confidence = parsed.confidence || 0.8;
+        sourceQuotes = parsed.sourceQuotes || parsed.source_quotes || parsed.quotes || [];
+        summary = parsed.summary || parsed.descriptive_analysis || personality || '';
         
       } else {
         // Fall back to flat structure (expected response format)
