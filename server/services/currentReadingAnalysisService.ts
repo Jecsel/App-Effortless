@@ -161,52 +161,28 @@ export class CurrentReadingAnalysisService {
     
     // Use hardcoded prompt
     return `
-    Analyze the following meeting transcript to identify what the main speaker is currently reading, learning, or studying.
+Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing what the client is currently reading, learning about, or engaged with professionally. Include: (1) any business methodologies or frameworks mentioned, (2) courses, conferences, or events attended, (3) books, podcasts, or educational content referenced, (4) systems or tools they're learning to implement, and (5) what's notably absent from the conversation. Use specific quotes from the transcript when relevant. If no learning activities are mentioned, explicitly state this.
 
-    Look for mentions of:
-    - Books they're currently reading or recently read
-    - Articles, blogs, or publications they follow
-    - Online courses, training, or educational content
-    - Professional development or skill building
-    - Industry resources or learning materials
-    - Podcasts, videos, or other learning formats
-    - Certifications or qualifications they're pursuing
-    - Research topics of interest
+Transcript:
+${transcript}
 
-    Extract specific learning activities and provide supporting quotes from the conversation.
+Return your analysis as JSON with supporting evidence:
 
-    Transcript:
-    ${transcript}
-
-    CRITICAL: Your response must be ONLY valid JSON without any additional text, code blocks, or formatting. No markdown, no explanations - just the raw JSON object.
-
-    Respond with JSON in this exact format:
+{
+  "currentReading": "Your single paragraph analysis here (7 sentences max)",
+  "confidence": 0.7,
+  "sourceQuotes": [
     {
-      "currentReading": "Description of what they're currently reading or learning about",
-      "confidence": 0.7,
-      "sourceQuotes": [
-        {
-          "quote": "exact quote from transcript",
-          "speaker": "speaker name",
-          "timestamp": "MM:SS or MM:SS.SSS if available", 
-          "reason": "explanation of how this quote relates to their reading/learning interests",
-          "confidence": 0.8
-        }
-      ],
-      "summary": "Brief summary of their current reading and learning interests"
+      "quote": "exact quote that shows their learning/reading interests",
+      "speaker": "speaker name",
+      "timestamp": "MM:SS or MM:SS.SSS if available", 
+      "reason": "why this reveals their learning activities",
+      "confidence": 0.8
     }
+  ],
+  "summary": "One-sentence summary of their current learning focus"
+}
 
-    Only include quotes that directly mention or clearly imply reading, learning, or educational activities.
-    Be specific about timestamps when available.
-    If no clear reading/learning activities are mentioned, return empty currentReading string and low confidence.
-
-    FORMATTING REQUIREMENTS:
-    - Return ONLY the JSON object - no markdown, no code blocks, no additional text
-    - Ensure all arrays have proper comma separation between elements
-    - Ensure all strings are properly quoted
-    - Ensure all object properties are separated by commas
-    - End all arrays and objects properly with ] and }
-    - Double-check your JSON syntax before responding
-    `;
+Just give me clean JSON, nothing else.`;
   }
 }
