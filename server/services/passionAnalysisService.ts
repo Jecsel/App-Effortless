@@ -133,7 +133,7 @@ export class PassionAnalysisService {
 
 ${participantContext}
 
-Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing what the client is passionate about and interested in outside of their work. Include: (1) hobbies or recreational activities mentioned, (2) personal interests or topics they get excited about, (3) activities they do for fun or relaxation, (4) things they care deeply about (family, causes, sports teams, etc.), and (5) any dreams, goals, or aspirations beyond their business. Look for moments where they light up, speak enthusiastically, or share personal anecdotes. If no personal interests are explicitly mentioned, note what can be inferred from their values and priorities.
+Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing what the client is passionate about and interested in outside of their work. Write directly as if answering the question "What are you passionate about?" - DO NOT start with phrases like "Based on the conversation," "From the discussion," "The client appears," or any similar observational prefixes. Start directly with the person's name or pronouns. Include: (1) hobbies or recreational activities mentioned, (2) personal interests or topics they get excited about, (3) activities they do for fun or relaxation, (4) things they care deeply about (family, causes, sports teams, etc.), and (5) any dreams, goals, or aspirations beyond their business. Look for moments where they light up, speak enthusiastically, or share personal anecdotes. If no personal interests are explicitly mentioned, note what can be inferred from their values and priorities.
 
 TRANSCRIPT:
 ${transcript}
@@ -243,8 +243,12 @@ Remember: Just pure JSON, no other text. If you can't find enough evidence, keep
         throw new Error('No passion content found in parsed response');
       }
 
+      // Clean up conversational prefixes from the passions text
+      const cleanedPassions = this.removeConversationalPrefixes(passions);
+      const cleanedSummary = this.removeConversationalPrefixes(summary);
+
       return {
-        passions: passions,
+        passions: cleanedPassions,
         confidence: Math.min(Math.max(confidence, 0), 1),
         sourceQuotes: Array.isArray(sourceQuotes) ? sourceQuotes.map((quote: any) => ({
           quote: quote.quote || '',
@@ -253,7 +257,7 @@ Remember: Just pure JSON, no other text. If you can't find enough evidence, keep
           reason: quote.reason || '',
           confidence: Math.min(Math.max(quote.confidence || 0, 0), 1)
         })) : [],
-        summary: summary
+        summary: cleanedSummary
       };
 
     } catch (error) {
@@ -264,6 +268,43 @@ Remember: Just pure JSON, no other text. If you can't find enough evidence, keep
       });
       throw new Error('Failed to parse AI analysis response');
     }
+  }
+
+  private removeConversationalPrefixes(text: string): string {
+    if (!text) return text;
+    
+    // Common prefixes to remove (case insensitive)
+    const prefixPatterns = [
+      /^Based on the conversation,?\s*/i,
+      /^From the discussion,?\s*/i,
+      /^From the transcript,?\s*/i,
+      /^According to the conversation,?\s*/i,
+      /^In the conversation,?\s*/i,
+      /^During the discussion,?\s*/i,
+      /^The client appears to\s*/i,
+      /^The person appears to\s*/i,
+      /^They appear to\s*/i,
+      /^It appears that\s*/i,
+      /^It seems that\s*/i,
+      /^Looking at the transcript,?\s*/i,
+      /^From what was discussed,?\s*/i,
+      /^In the meeting,?\s*/i,
+      /^Throughout the conversation,?\s*/i
+    ];
+    
+    let cleanedText = text.trim();
+    
+    // Remove any matching prefix
+    for (const pattern of prefixPatterns) {
+      cleanedText = cleanedText.replace(pattern, '');
+    }
+    
+    // Ensure first letter is capitalized after cleaning
+    if (cleanedText.length > 0) {
+      cleanedText = cleanedText[0].toUpperCase() + cleanedText.slice(1);
+    }
+    
+    return cleanedText;
   }
 
   private fallbackAnalysis(transcript: string): PassionAnalysisResult {

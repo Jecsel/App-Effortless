@@ -436,9 +436,13 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
         throw new Error('No personality content found in parsed response');
       }
 
+      // Clean up conversational prefixes from the personality text
+      const cleanedPersonality = this.removeConversationalPrefixes(personality);
+      const cleanedSummary = this.removeConversationalPrefixes(summary);
+
       // Ensure all required fields exist with defaults
       return {
-        personality: personality,
+        personality: cleanedPersonality,
         confidence: Math.min(Math.max(confidence, 0), 1),
         sourceQuotes: Array.isArray(sourceQuotes) ? sourceQuotes.map((quote: any) => ({
           quote: quote.quote || '',
@@ -447,7 +451,7 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
           reason: quote.reason || '',
           confidence: Math.min(Math.max(quote.confidence || 0, 0), 1)
         })) : [],
-        summary: summary
+        summary: cleanedSummary
       };
 
     } catch (error) {
@@ -465,6 +469,43 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
         summary: ''
       };
     }
+  }
+
+  private removeConversationalPrefixes(text: string): string {
+    if (!text) return text;
+    
+    // Common prefixes to remove (case insensitive)
+    const prefixPatterns = [
+      /^Based on the conversation,?\s*/i,
+      /^From the discussion,?\s*/i,
+      /^From the transcript,?\s*/i,
+      /^According to the conversation,?\s*/i,
+      /^In the conversation,?\s*/i,
+      /^During the discussion,?\s*/i,
+      /^The client appears to\s*/i,
+      /^The person appears to\s*/i,
+      /^They appear to\s*/i,
+      /^It appears that\s*/i,
+      /^It seems that\s*/i,
+      /^Looking at the transcript,?\s*/i,
+      /^From what was discussed,?\s*/i,
+      /^In the meeting,?\s*/i,
+      /^Throughout the conversation,?\s*/i
+    ];
+    
+    let cleanedText = text.trim();
+    
+    // Remove any matching prefix
+    for (const pattern of prefixPatterns) {
+      cleanedText = cleanedText.replace(pattern, '');
+    }
+    
+    // Ensure first letter is capitalized after cleaning
+    if (cleanedText.length > 0) {
+      cleanedText = cleanedText[0].toUpperCase() + cleanedText.slice(1);
+    }
+    
+    return cleanedText;
   }
 
   private parseJSONWithRecovery(jsonText: string): any {
