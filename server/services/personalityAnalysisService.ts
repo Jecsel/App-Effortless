@@ -217,11 +217,11 @@ export class PersonalityAnalysisService {
     // Use hardcoded prompt with participant name if available
     const participantIdentifier = participantName 
       ? `The INTERVIEWEE is ${participantName}.` 
-      : `The INTERVIEWEE is the person being interviewed about their business.`;
+      : `The INTERVIEWEE is the person being interviewed about his business.`;
     
     return `
 ⚠️ CRITICAL ANALYSIS REQUIREMENT ⚠️
-You MUST analyze ${participantName || 'the BUSINESS OWNER/CLIENT'} - the person being interviewed about their business.
+You MUST analyze ${participantName || 'the BUSINESS OWNER/CLIENT'} - the person being interviewed about his business.
 DO NOT analyze Ed or the interviewer under ANY circumstances.
 
 ${participantIdentifier}
@@ -243,14 +243,14 @@ If you analyze Ed or the interviewer instead of ${participantName || 'the busine
 
 VERIFICATION CHECK:
 Before writing your analysis, confirm:
-✓ Is this person talking about THEIR OWN business? (Should be YES)
-✓ Is this person answering questions about their company? (Should be YES)  
+✓ Is this person talking about HIS OWN business? (Should be YES)
+✓ Is this person answering questions about his company? (Should be YES)  
 ✓ Is this the person named ${participantName || 'the business owner'}? (Should be YES)
 ✓ Is this Ed or the interviewer? (Should be NO)
 
 Now analyze ONLY ${participantName || 'the business owner'}'s personality and communication style.
 
-Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing ${participantName || 'the business owner'}'s personality traits and communication style in THIRD PERSON. Include: (1) how they communicate (direct vs indirect, formal vs casual), (2) their decision-making approach (impulsive vs deliberate), (3) their emotional openness and self-awareness, (4) their engagement style in conversation, and (5) key personality indicators revealed through their responses.
+Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing ${participantName || 'the business owner'}'s personality traits and communication style in THIRD PERSON. Include: (1) how he communicates (direct vs indirect, formal vs casual), (2) his decision-making approach (impulsive vs deliberate), (3) his emotional openness and self-awareness, (4) his engagement style in conversation, and (5) key personality indicators revealed through his responses.
 
 Write naturally describing the person - Use "${participantName || 'They'}" or "he/she" pronouns. Start with phrases like "${participantName || 'They'} tends to..." or "${participantName || 'They'} communicates..." or "${participantName || 'They'} demonstrates..."
 
@@ -262,22 +262,22 @@ CRITICAL INSTRUCTIONS:
 2. Start your response with { and end with }
 3. Do not include any markdown formatting or code blocks
 4. The "personality" field MUST be a NORMAL PARAGRAPH OF TEXT - NOT JSON or structured data
-5. Write the personality in THIRD PERSON describing the person (use their name or "he/she" pronouns)
+5. Write the personality in THIRD PERSON describing the person (use the client's name or "he" pronouns)
 6. Return ONLY the JSON object below, nothing else
 
 {
-  "personality": "Write a natural paragraph here (7 sentences max) describing the person's personality and communication style in third person - Use their name or pronouns like '${participantName || 'They'} communicates directly and casually' or '${participantName || 'They'} tends to be methodical in their approach'. DO NOT include JSON, labels, or structured data here - just normal sentences.",
+  "personality": "Write a natural paragraph here (7 sentences max) describing the person's personality and communication style in third person - Use the client's name or pronouns like '${participantName || 'He'} communicates directly and casually' or '${participantName || 'He'} tends to be methodical in his approach'. DO NOT include JSON, labels, or structured data here - just normal sentences.",
   "confidence": 0.75,
   "sourceQuotes": [
     {
-      "quote": "Exact quote that shows their personality",
+      "quote": "Exact quote that shows the client's personality",
       "speaker": "Who said it",
-      "timestamp": "When they said it",
-      "reason": "Why this reveals their personality",
+      "timestamp": "When he said it",
+      "reason": "Why this reveals the client's personality",
       "confidence": 0.8
     }
   ],
-  "summary": "One-sentence summary of their communication style"
+  "summary": "One-sentence summary of the client's communication style"
 }
 
 Remember: Just pure JSON, no other text. If evidence is limited, keep confidence low.`;
@@ -563,14 +563,14 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
                   traitSentences.push(`${participantName} ${formattedTrait}`);
                 } else {
                   const formattedTrait = traitText.charAt(0).toLowerCase() + traitText.slice(1);
-                  traitSentences.push(`They ${formattedTrait}`);
+                  traitSentences.push(`The client ${formattedTrait}`);
                 }
               } else {
                 // If it's just a trait description, build a sentence
                 if (participantName) {
                   traitSentences.push(`${participantName} demonstrates ${traitText}`);
                 } else {
-                  traitSentences.push(`They demonstrate ${traitText}`);
+                  traitSentences.push(`The client demonstrates ${traitText}`);
                 }
               }
             } else if (typeof value === 'boolean' && value === true) {
@@ -579,7 +579,7 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
               if (participantName) {
                 traitSentences.push(`${participantName} is ${traitName}`);
               } else {
-                traitSentences.push(`They are ${traitName}`);
+                traitSentences.push(`The client is ${traitName}`);
               }
             }
           }
@@ -664,9 +664,9 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
           if (cs.directness && typeof cs.directness === 'string') {
             const directnessText = cs.directness.trim();
             if (directnessText.toLowerCase().includes('direct')) {
-              sentences.push(`${participantName || 'They'} ${participantName ? 'is' : 'are'} a ${directnessText.toLowerCase()}`);
+              sentences.push(`${participantName || 'The client'} is a ${directnessText.toLowerCase()}`);
             } else {
-              sentences.push(`${participantName || 'They'} ${directnessText.toLowerCase()}`);
+              sentences.push(`${participantName || 'The client'} ${directnessText.toLowerCase()}`);
             }
           }
           
@@ -676,7 +676,7 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
             if (participantName) {
               sentences.push(`${participantName}'s communication style is ${toneText.toLowerCase()}`);
             } else {
-              sentences.push(`Their communication style is ${toneText.toLowerCase()}`);
+              sentences.push(`The client's communication style is ${toneText.toLowerCase()}`);
             }
           }
           
@@ -686,7 +686,7 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
             if (participantName) {
               sentences.push(`${participantName} uses ${languageText.toLowerCase()}`);
             } else {
-              sentences.push(`They use ${languageText.toLowerCase()}`);
+              sentences.push(`The client uses ${languageText.toLowerCase()}`);
             }
           }
           
@@ -701,9 +701,9 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
               }
             } else {
               if (engagementText.toLowerCase().startsWith('highly') || engagementText.toLowerCase().startsWith('very')) {
-                sentences.push(`They are ${engagementText.toLowerCase()}`);
+                sentences.push(`The client is ${engagementText.toLowerCase()}`);
               } else {
-                sentences.push(`They are ${engagementText.toLowerCase()} in conversation`);
+                sentences.push(`The client is ${engagementText.toLowerCase()} in conversation`);
               }
             }
           }
@@ -724,11 +724,11 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
                 }
               } else {
                 if (key === 'direct' || key === 'informal' || key === 'expressive' || key === 'candid') {
-                  sentences.push(`They are ${fieldName}`);
+                  sentences.push(`The client is ${fieldName}`);
                 } else if (key === 'uses_humor') {
-                  sentences.push(`They use humor in conversation`);
+                  sentences.push(`The client uses humor in conversation`);
                 } else {
-                  sentences.push(`They are ${fieldName}`);
+                  sentences.push(`The client is ${fieldName}`);
                 }
               }
             }
@@ -757,13 +757,13 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
                   traitSentences.push(`${participantName} ${formattedTrait}`);
                 } else {
                   const formattedTrait = traitText.charAt(0).toLowerCase() + traitText.slice(1);
-                  traitSentences.push(`They ${formattedTrait}`);
+                  traitSentences.push(`The client ${formattedTrait}`);
                 }
               } else {
                 if (participantName) {
                   traitSentences.push(`${participantName} demonstrates ${traitText}`);
                 } else {
-                  traitSentences.push(`They demonstrate ${traitText}`);
+                  traitSentences.push(`The client demonstrates ${traitText}`);
                 }
               }
             } else if (typeof value === 'boolean' && value === true) {
@@ -772,7 +772,7 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
               if (participantName) {
                 traitSentences.push(`${participantName} is ${traitName}`);
               } else {
-                traitSentences.push(`They are ${traitName}`);
+                traitSentences.push(`The client is ${traitName}`);
               }
             }
           }
