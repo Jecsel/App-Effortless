@@ -332,23 +332,45 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
       let sourceQuotes = [];
       let summary = '';
       
+      // Check for direct profiles at root level (Claude sometimes returns without wrapper)
+      if (parsed.bradyProfile?.description) {
+        personality = parsed.bradyProfile.description;
+        confidence = parsed.bradyProfile.confidence || confidence;
+        sourceQuotes = parsed.bradyProfile.sourceQuotes || [];
+        summary = parsed.bradyProfile.summary || '';
+      } else if (parsed.clientProfile?.description) {
+        personality = parsed.clientProfile.description;
+        confidence = parsed.clientProfile.confidence || confidence;
+        sourceQuotes = parsed.clientProfile.sourceQuotes || [];
+        summary = parsed.clientProfile.summary || '';
+      } 
       // Check for nested personalityAnalysis structure (Claude's new response format)
-      if (parsed.personalityAnalysis) {
+      else if (parsed.personalityAnalysis) {
         const analysis = parsed.personalityAnalysis;
         
         // Handle bradyProfile or other named profiles
         if (analysis.bradyProfile?.description) {
           personality = analysis.bradyProfile.description;
+          // Also check for other fields in bradyProfile
+          confidence = analysis.bradyProfile.confidence || confidence;
+          sourceQuotes = analysis.bradyProfile.sourceQuotes || [];
+          summary = analysis.bradyProfile.summary || '';
         } else if (analysis.clientProfile?.description) {
           personality = analysis.clientProfile.description;
+          confidence = analysis.clientProfile.confidence || confidence;
+          sourceQuotes = analysis.clientProfile.sourceQuotes || [];
+          summary = analysis.clientProfile.summary || '';
         } else if (analysis.description) {
           personality = analysis.description;
+        } else if (typeof analysis === 'string') {
+          // Sometimes Claude returns the analysis as a direct string
+          personality = analysis;
         }
         
-        // Extract other fields if available
-        confidence = analysis.confidence || analysis.bradyProfile?.confidence || (personality ? 0.8 : 0.5);
-        sourceQuotes = analysis.sourceQuotes || analysis.bradyProfile?.sourceQuotes || [];
-        summary = analysis.summary || analysis.bradyProfile?.summary || '';
+        // Extract other fields if available at the root of analysis
+        if (!confidence && analysis.confidence) confidence = analysis.confidence;
+        if (!sourceQuotes.length && analysis.sourceQuotes) sourceQuotes = analysis.sourceQuotes;
+        if (!summary && analysis.summary) summary = analysis.summary;
         
       } else if (parsed.personality_analysis) {
         // Check for nested personality_analysis structure (alternate naming)
@@ -393,8 +415,24 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
         summary = parsed.summary || parsed.personality || personality || '';
       }
       
+      // Log what we extracted for debugging
+      SharedAnalysisLogger.info('Extracted personality fields', {
+        hasPersonality: !!personality,
+        personalityLength: personality?.length || 0,
+        hasSummary: !!summary,
+        confidence,
+        quotesCount: sourceQuotes.length
+      });
+
       // Validate we have at least some content
       if (!personality && !summary) {
+        // Log the full parsed object for debugging
+        SharedAnalysisLogger.error('Failed to extract personality from parsed object', {
+          parsedKeys: Object.keys(parsed),
+          hasPersonalityAnalysis: !!parsed.personalityAnalysis,
+          hasBradyProfile: !!parsed.personalityAnalysis?.bradyProfile,
+          bradyKeys: parsed.personalityAnalysis?.bradyProfile ? Object.keys(parsed.personalityAnalysis.bradyProfile) : []
+        });
         throw new Error('No personality content found in parsed response');
       }
 
