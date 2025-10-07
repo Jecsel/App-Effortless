@@ -528,10 +528,12 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
             // Convert engagement to a proper sentence
             if (cs.engagement) {
               const engagementText = cs.engagement.trim();
+              const pronoun = participantName || 'They';
+              const verb = participantName ? 'is' : 'are';
               if (engagementText.toLowerCase().startsWith('highly') || engagementText.toLowerCase().startsWith('very')) {
-                sentences.push(`They are ${engagementText.toLowerCase()}`);
+                sentences.push(`${pronoun} ${verb} ${engagementText.toLowerCase()}`);
               } else {
-                sentences.push(`They are ${engagementText.toLowerCase()} in conversation`);
+                sentences.push(`${pronoun} ${verb} ${engagementText.toLowerCase()} in conversation`);
               }
             }
             
@@ -669,10 +671,12 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
           
           if (cs.engagement) {
             const engagementText = cs.engagement.trim();
+            const pronoun = participantName || 'They';
+            const verb = participantName ? 'is' : 'are';
             if (engagementText.toLowerCase().startsWith('highly') || engagementText.toLowerCase().startsWith('very')) {
-              sentences.push(`They are ${engagementText.toLowerCase()}`);
+              sentences.push(`${pronoun} ${verb} ${engagementText.toLowerCase()}`);
             } else {
-              sentences.push(`They are ${engagementText.toLowerCase()} in conversation`);
+              sentences.push(`${pronoun} ${verb} ${engagementText.toLowerCase()} in conversation`);
             }
           }
           
