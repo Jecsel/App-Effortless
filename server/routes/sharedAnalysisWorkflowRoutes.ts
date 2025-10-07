@@ -1201,7 +1201,18 @@ router.post("/:token/step/:stepNumber/analyze", async (req, res) => {
 
     // Perform AI analysis based on step
     if (step === 1) {
-      analysisResult = await AIWorkflowAnalyzer.analyzePersonalProfile(context);
+      // Get participant name from submission if available
+      const participantName = submission.length > 0 && submission[0].fullName 
+        ? submission[0].fullName 
+        : undefined;
+      
+      // Add participant name to context
+      const contextWithName = {
+        ...context,
+        participantName
+      };
+      
+      analysisResult = await AIWorkflowAnalyzer.analyzePersonalProfile(contextWithName);
     } else if (step === 2) {
       const personalProfile =
         submission.length > 0

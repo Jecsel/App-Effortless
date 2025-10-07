@@ -114,16 +114,21 @@ export class PersonalityAnalysisService {
       SharedAnalysisLogger.info('Using hardcoded prompt for personality analysis (toggle enabled)');
     }
     
-    // Use hardcoded prompt
+    // Use hardcoded prompt with participant name if available
+    const participantIdentifier = participantName 
+      ? `The INTERVIEWEE is ${participantName}.` 
+      : `The INTERVIEWEE is the person being interviewed about their business.`;
+    
     return `
-IMPORTANT: Identify and analyze the INTERVIEWEE (the person being interviewed about their business).
+IMPORTANT: Analyze ${participantName || 'the INTERVIEWEE'} (the person being interviewed about their business).
+
+${participantIdentifier}
 
 First, identify who is the INTERVIEWEE in this conversation:
-- The INTERVIEWEE is the person ANSWERING questions about their business
+- ${participantName ? `${participantName} is` : 'The INTERVIEWEE is'} the person ANSWERING questions about their business
 - They talk about "my business", "our company", "we need", "our challenges"
 - They describe their company operations, employees, and goals
 - They are seeking help/services and answering questions
-- They may be named Brady Morris, John Van Lagen, or any other name
 
 Next, identify the INTERVIEWER (DO NOT ANALYZE THIS PERSON):
 - The INTERVIEWER asks most of the questions
@@ -131,13 +136,13 @@ Next, identify the INTERVIEWER (DO NOT ANALYZE THIS PERSON):
 - They guide the conversation structure
 - They may be named Ed, or any other name
 
-Now analyze ONLY the INTERVIEWEE's personality and communication style.
+Now analyze ONLY ${participantName || 'the INTERVIEWEE'}'s personality and communication style.
 
-CRITICAL: Your analysis must describe the person being interviewed about their business (the interviewee), NOT the person conducting the interview.
+CRITICAL: Your analysis must describe ${participantName || 'the person being interviewed about their business'}, NOT the person conducting the interview.
 
-Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing the INTERVIEWEE's personality traits and communication style. Include: (1) how they communicate (direct vs indirect, formal vs casual), (2) their decision-making approach (impulsive vs deliberate), (3) their emotional openness and self-awareness, (4) their engagement style in conversation, and (5) key personality indicators revealed through their responses.
+Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing ${participantName || 'the INTERVIEWEE'}'s personality traits and communication style. Include: (1) how they communicate (direct vs indirect, formal vs casual), (2) their decision-making approach (impulsive vs deliberate), (3) their emotional openness and self-awareness, (4) their engagement style in conversation, and (5) key personality indicators revealed through their responses.
 
-Focus on what the INTERVIEWEE says when answering questions about their business.
+Focus on what ${participantName || 'the INTERVIEWEE'} says when answering questions about their business.
 
 Here's what we're working with:
 ${transcript}

@@ -63,7 +63,10 @@ export class AIWorkflowAnalyzer {
         });
         
         // Use enhanced AI analysis that includes passion analysis with source quotes
-        const analysis = await this.extractPersonalProfileFromTranscript(context.meetingTranscript);
+        const analysis = await this.extractPersonalProfileFromTranscript(
+          context.meetingTranscript,
+          (context as any).participantName
+        );
         
         SharedAnalysisLogger.aiAnalysis(1, Date.now(), analysis.overallConfidence, {
           fieldsExtracted: Object.keys(analysis.data).length,
@@ -1297,7 +1300,7 @@ export class AIWorkflowAnalyzer {
   }
 
   // Enhanced AI extraction methods using real AI services
-  private static async extractPersonalProfileFromTranscript(transcript: string): Promise<{
+  private static async extractPersonalProfileFromTranscript(transcript: string, participantName?: string): Promise<{
     data: Partial<PersonalProfile>;
     overallConfidence: number;
     metadata?: {
@@ -1433,7 +1436,7 @@ export class AIWorkflowAnalyzer {
     try {
       // Use enhanced AI personality analysis
       const personalityAnalysisService = new PersonalityAnalysisService();
-      const personalityResult = await personalityAnalysisService.analyzePersonalityAndCommunication(transcript);
+      const personalityResult = await personalityAnalysisService.analyzePersonalityAndCommunication(transcript, participantName);
       
       if (personalityResult.confidence > 0.1) {
         data.personality = personalityResult.personality;
