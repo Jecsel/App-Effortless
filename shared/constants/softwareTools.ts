@@ -26,6 +26,8 @@ export const SOFTWARE_CATEGORIES = {
   INVENTORY: 'Inventory & Supply Chain',
   ANALYTICS: 'Analytics & Reporting',
   CONSTRUCTION: 'Construction & Trade',
+  ESTIMATING: 'Estimating & Takeoff',
+  SAFETY: 'Safety & Compliance',
   HEALTHCARE: 'Healthcare & Medical',
   LEGAL: 'Legal & Compliance'
 } as const;
@@ -33,15 +35,19 @@ export const SOFTWARE_CATEGORIES = {
 export const SOFTWARE_TOOLS: SoftwareTool[] = [
   // Accounting & Finance
   { value: 'QuickBooks', label: 'QuickBooks', category: SOFTWARE_CATEGORIES.ACCOUNTING, popular: true },
+  { value: 'QuickBooks Online', label: 'QuickBooks Online', category: SOFTWARE_CATEGORIES.ACCOUNTING, popular: true },
   { value: 'Xero', label: 'Xero', category: SOFTWARE_CATEGORIES.ACCOUNTING, popular: true },
   { value: 'MYOB', label: 'MYOB', category: SOFTWARE_CATEGORIES.ACCOUNTING, popular: true },
   { value: 'FreshBooks', label: 'FreshBooks', category: SOFTWARE_CATEGORIES.ACCOUNTING },
-  { value: 'Wave', label: 'Wave', category: SOFTWARE_CATEGORIES.ACCOUNTING },
+  { value: 'Wave', label: 'Wave Accounting', category: SOFTWARE_CATEGORIES.ACCOUNTING },
   { value: 'Sage', label: 'Sage', category: SOFTWARE_CATEGORIES.ACCOUNTING },
+  { value: 'Sage 300 CRE', label: 'Sage 300 CRE', category: SOFTWARE_CATEGORIES.ACCOUNTING },
   { value: 'Zoho Books', label: 'Zoho Books', category: SOFTWARE_CATEGORIES.ACCOUNTING },
   { value: 'Square Invoices', label: 'Square Invoices', category: SOFTWARE_CATEGORIES.ACCOUNTING },
   { value: 'Invoice2go', label: 'Invoice2go', category: SOFTWARE_CATEGORIES.ACCOUNTING },
   { value: 'PayPal', label: 'PayPal', category: SOFTWARE_CATEGORIES.ACCOUNTING },
+  { value: 'Reckon', label: 'Reckon', category: SOFTWARE_CATEGORIES.ACCOUNTING },
+  { value: 'WorkGuru.io', label: 'WorkGuru.io', category: SOFTWARE_CATEGORIES.ACCOUNTING },
   
   // CRM & Sales
   { value: 'Salesforce', label: 'Salesforce', category: SOFTWARE_CATEGORIES.CRM, popular: true },
@@ -74,7 +80,9 @@ export const SOFTWARE_TOOLS: SoftwareTool[] = [
   { value: 'Google Workspace', label: 'Google Workspace', category: SOFTWARE_CATEGORIES.COMMUNICATION, popular: true },
   { value: 'Microsoft 365', label: 'Microsoft 365', category: SOFTWARE_CATEGORIES.COMMUNICATION, popular: true },
   { value: 'Discord', label: 'Discord', category: SOFTWARE_CATEGORIES.COMMUNICATION },
+  { value: 'WhatsApp', label: 'WhatsApp', category: SOFTWARE_CATEGORIES.COMMUNICATION },
   { value: 'WhatsApp Business', label: 'WhatsApp Business', category: SOFTWARE_CATEGORIES.COMMUNICATION },
+  { value: 'Voxer', label: 'Voxer', category: SOFTWARE_CATEGORIES.COMMUNICATION },
   { value: 'Skype', label: 'Skype', category: SOFTWARE_CATEGORIES.COMMUNICATION },
   { value: 'GoToMeeting', label: 'GoToMeeting', category: SOFTWARE_CATEGORIES.COMMUNICATION },
   { value: 'RingCentral', label: 'RingCentral', category: SOFTWARE_CATEGORIES.COMMUNICATION },
@@ -91,12 +99,21 @@ export const SOFTWARE_TOOLS: SoftwareTool[] = [
   { value: 'SEMrush', label: 'SEMrush', category: SOFTWARE_CATEGORIES.MARKETING },
   { value: 'Constant Contact', label: 'Constant Contact', category: SOFTWARE_CATEGORIES.MARKETING },
   
-  // Design & Creative
+  // Design & Creative - Drafting, Design & 3D Modelling
   { value: 'Adobe Creative Cloud', label: 'Adobe Creative Cloud', category: SOFTWARE_CATEGORIES.DESIGN, popular: true },
   { value: 'Figma', label: 'Figma', category: SOFTWARE_CATEGORIES.DESIGN },
   { value: 'Sketch', label: 'Sketch', category: SOFTWARE_CATEGORIES.DESIGN },
-  { value: 'AutoCAD', label: 'AutoCAD', category: SOFTWARE_CATEGORIES.DESIGN },
-  { value: 'SketchUp', label: 'SketchUp', category: SOFTWARE_CATEGORIES.DESIGN },
+  { value: 'AutoCAD', label: 'AutoCAD', category: SOFTWARE_CATEGORIES.DESIGN, popular: true },
+  { value: 'SketchUp', label: 'SketchUp', category: SOFTWARE_CATEGORIES.DESIGN, popular: true },
+  { value: 'Revit', label: 'Revit', category: SOFTWARE_CATEGORIES.DESIGN },
+  { value: 'Chief Architect', label: 'Chief Architect', category: SOFTWARE_CATEGORIES.DESIGN },
+  { value: 'Archicad', label: 'Archicad', category: SOFTWARE_CATEGORIES.DESIGN },
+  { value: 'SoftPlan', label: 'SoftPlan', category: SOFTWARE_CATEGORIES.DESIGN },
+  { value: 'Cedreo', label: 'Cedreo', category: SOFTWARE_CATEGORIES.DESIGN },
+  { value: 'Fusion 360', label: 'Fusion 360', category: SOFTWARE_CATEGORIES.DESIGN },
+  { value: 'Rhino 3D', label: 'Rhino 3D', category: SOFTWARE_CATEGORIES.DESIGN },
+  { value: 'Enscape', label: 'Enscape', category: SOFTWARE_CATEGORIES.DESIGN },
+  { value: 'Lumion', label: 'Lumion', category: SOFTWARE_CATEGORIES.DESIGN },
   { value: 'Photoshop', label: 'Photoshop', category: SOFTWARE_CATEGORIES.DESIGN },
   { value: 'Illustrator', label: 'Illustrator', category: SOFTWARE_CATEGORIES.DESIGN },
   { value: 'InDesign', label: 'InDesign', category: SOFTWARE_CATEGORIES.DESIGN },
@@ -115,17 +132,42 @@ export const SOFTWARE_TOOLS: SoftwareTool[] = [
   { value: 'mHelpDesk', label: 'mHelpDesk', category: SOFTWARE_CATEGORIES.FIELD_SERVICE },
   { value: 'FieldEdge', label: 'FieldEdge', category: SOFTWARE_CATEGORIES.FIELD_SERVICE },
   
-  // Construction & Trade
-  { value: 'Buildertrend', label: 'Buildertrend', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
-  { value: 'Procore', label: 'Procore', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
-  { value: 'CoConstruct', label: 'CoConstruct', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
+  // Construction & Trade - Job Management & Project Management
+  { value: 'Buildertrend', label: 'Buildertrend', category: SOFTWARE_CATEGORIES.CONSTRUCTION, popular: true },
+  { value: 'Procore', label: 'Procore', category: SOFTWARE_CATEGORIES.CONSTRUCTION, popular: true },
+  { value: 'CoConstruct', label: 'CoConstruct', category: SOFTWARE_CATEGORIES.CONSTRUCTION, popular: true },
+  { value: 'Buildxact', label: 'Buildxact', category: SOFTWARE_CATEGORIES.CONSTRUCTION, popular: true },
+  { value: 'BuildTools', label: 'BuildTools', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
+  { value: 'Knowify', label: 'Knowify', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
+  { value: 'UDA ConstructionOnline', label: 'UDA ConstructionOnline', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
   { value: 'PlanGrid', label: 'PlanGrid', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
   { value: 'Bluebeam', label: 'Bluebeam', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
-  { value: 'BuilderTREND', label: 'BuilderTREND', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
+  { value: 'Bluebeam Revu', label: 'Bluebeam Revu', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
   { value: 'Contractor Foreman', label: 'Contractor Foreman', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
   { value: 'RedTeam', label: 'RedTeam', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
+  { value: 'Jonas Premier', label: 'Jonas Premier', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
   { value: 'Jonas Construction', label: 'Jonas Construction', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
+  { value: 'ConstructEX', label: 'ConstructEX (Autodesk)', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
+  { value: 'Wunderbuild', label: 'Wunderbuild', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
+  { value: 'Buildern', label: 'Buildern', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
+  { value: 'Ascora', label: 'Ascora', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
+  { value: 'Jobman', label: 'Jobman', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
+  { value: 'Trabr', label: 'Trabr', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
+  { value: 'CMiC', label: 'CMiC', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
+  { value: 'Projectmates', label: 'Projectmates', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
+  { value: 'Planyard', label: 'Planyard', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
+  { value: 'BuildPass', label: 'BuildPass', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
+  { value: 'Dashpivot', label: 'Dashpivot by Sitemate', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
   { value: 'STACK', label: 'STACK', category: SOFTWARE_CATEGORIES.CONSTRUCTION },
+  
+  // Estimating & Takeoff Tools
+  { value: 'Cubit', label: 'Cubit', category: SOFTWARE_CATEGORIES.ESTIMATING },
+  { value: 'ProEst', label: 'ProEst', category: SOFTWARE_CATEGORIES.ESTIMATING },
+  { value: 'PlanSwift', label: 'PlanSwift', category: SOFTWARE_CATEGORIES.ESTIMATING },
+  { value: 'MeasureSquare', label: 'MeasureSquare', category: SOFTWARE_CATEGORIES.ESTIMATING },
+  { value: 'EstimatorXpress', label: 'EstimatorXpress', category: SOFTWARE_CATEGORIES.ESTIMATING },
+  { value: 'CostX', label: 'CostX', category: SOFTWARE_CATEGORIES.ESTIMATING },
+  { value: 'Clearedge3D', label: 'Clearedge3D', category: SOFTWARE_CATEGORIES.ESTIMATING },
   
   // E-commerce & Payments
   { value: 'Shopify', label: 'Shopify', category: SOFTWARE_CATEGORIES.ECOMMERCE, popular: true },
@@ -151,7 +193,7 @@ export const SOFTWARE_TOOLS: SoftwareTool[] = [
   { value: 'Rippling', label: 'Rippling', category: SOFTWARE_CATEGORIES.HR },
   { value: 'Zenefits', label: 'Zenefits', category: SOFTWARE_CATEGORIES.HR },
   
-  // Inventory & Supply Chain
+  // Inventory, Procurement & Asset Tracking
   { value: 'TradeGecko', label: 'TradeGecko', category: SOFTWARE_CATEGORIES.INVENTORY },
   { value: 'Cin7', label: 'Cin7', category: SOFTWARE_CATEGORIES.INVENTORY },
   { value: 'Fishbowl', label: 'Fishbowl', category: SOFTWARE_CATEGORIES.INVENTORY },
@@ -162,6 +204,10 @@ export const SOFTWARE_TOOLS: SoftwareTool[] = [
   { value: 'DEAR Systems', label: 'DEAR Systems', category: SOFTWARE_CATEGORIES.INVENTORY },
   { value: 'Vend', label: 'Vend', category: SOFTWARE_CATEGORIES.INVENTORY },
   { value: 'Lightspeed', label: 'Lightspeed', category: SOFTWARE_CATEGORIES.INVENTORY },
+  { value: 'Katana', label: 'Katana', category: SOFTWARE_CATEGORIES.INVENTORY },
+  { value: 'ToolWatch', label: 'ToolWatch', category: SOFTWARE_CATEGORIES.INVENTORY },
+  { value: 'Sortly', label: 'Sortly', category: SOFTWARE_CATEGORIES.INVENTORY },
+  { value: 'UpKeep', label: 'UpKeep', category: SOFTWARE_CATEGORIES.INVENTORY },
   
   // Analytics & Reporting
   { value: 'Google Analytics', label: 'Google Analytics', category: SOFTWARE_CATEGORIES.ANALYTICS, popular: true },
@@ -198,6 +244,16 @@ export const SOFTWARE_TOOLS: SoftwareTool[] = [
   { value: 'Google Drive', label: 'Google Drive', category: SOFTWARE_CATEGORIES.PRODUCTIVITY },
   { value: 'OneDrive', label: 'OneDrive', category: SOFTWARE_CATEGORIES.PRODUCTIVITY },
   { value: 'LastPass', label: 'LastPass', category: SOFTWARE_CATEGORIES.PRODUCTIVITY },
+  
+  // Safety & Compliance - Site Management
+  { value: 'HammerTech', label: 'HammerTech', category: SOFTWARE_CATEGORIES.SAFETY },
+  { value: 'iAuditor', label: 'iAuditor', category: SOFTWARE_CATEGORIES.SAFETY },
+  { value: 'Sine', label: 'Sine', category: SOFTWARE_CATEGORIES.SAFETY },
+  { value: 'LinkSafe', label: 'LinkSafe', category: SOFTWARE_CATEGORIES.SAFETY },
+  { value: 'HazardCo', label: 'HazardCo', category: SOFTWARE_CATEGORIES.SAFETY },
+  { value: 'SiteDocs', label: 'SiteDocs', category: SOFTWARE_CATEGORIES.SAFETY },
+  { value: 'SWMS Generators', label: 'SWMS Generators', category: SOFTWARE_CATEGORIES.SAFETY },
+  { value: 'WorkSafe Tools', label: 'WorkSafe Tools', category: SOFTWARE_CATEGORIES.SAFETY },
   
   // Legal & Compliance
   { value: 'DocuSign', label: 'DocuSign', category: SOFTWARE_CATEGORIES.LEGAL, popular: true },
