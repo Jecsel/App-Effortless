@@ -120,29 +120,39 @@ export class PersonalityAnalysisService {
       : `The INTERVIEWEE is the person being interviewed about their business.`;
     
     return `
-IMPORTANT: Analyze ${participantName || 'the INTERVIEWEE'} (the person being interviewed about their business).
+⚠️ CRITICAL ANALYSIS REQUIREMENT ⚠️
+You MUST analyze ${participantName || 'the BUSINESS OWNER/CLIENT'} - the person being interviewed about their business.
+DO NOT analyze Ed or the interviewer under ANY circumstances.
 
 ${participantIdentifier}
 
-First, identify who is the INTERVIEWEE in this conversation:
-- ${participantName ? `${participantName} is` : 'The INTERVIEWEE is'} the person ANSWERING questions about their business
-- They talk about "my business", "our company", "we need", "our challenges"
-- They describe their company operations, employees, and goals
-- They are seeking help/services and answering questions
+🎯 YOUR TASK:
+Analyze ONLY ${participantName || 'the business owner'} who is:
+- The person talking about "my business," "our company," "we do," "our challenges"
+- The one ANSWERING questions (not asking them)
+- The business owner seeking help/services
+- ${participantName ? `SPECIFICALLY: ${participantName}` : 'The client/business owner'}
 
-Next, identify the INTERVIEWER (DO NOT ANALYZE THIS PERSON):
-- The INTERVIEWER asks most of the questions
-- They explain services and propose solutions
-- They guide the conversation structure
-- They may be named Ed, or any other name
+❌ DO NOT ANALYZE:
+- Ed (the interviewer/consultant)
+- The person asking questions
+- The person explaining services
+- The person guiding the conversation
 
-Now analyze ONLY ${participantName || 'the INTERVIEWEE'}'s personality and communication style.
+If you analyze Ed or the interviewer instead of ${participantName || 'the business owner'}, your response will be INVALID.
 
-CRITICAL: Your analysis must describe ${participantName || 'the person being interviewed about their business'}, NOT the person conducting the interview.
+VERIFICATION CHECK:
+Before writing your analysis, confirm:
+✓ Is this person talking about THEIR OWN business? (Should be YES)
+✓ Is this person answering questions about their company? (Should be YES)  
+✓ Is this the person named ${participantName || 'the business owner'}? (Should be YES)
+✓ Is this Ed or the interviewer? (Should be NO)
 
-Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing ${participantName || 'the INTERVIEWEE'}'s personality traits and communication style. Include: (1) how they communicate (direct vs indirect, formal vs casual), (2) their decision-making approach (impulsive vs deliberate), (3) their emotional openness and self-awareness, (4) their engagement style in conversation, and (5) key personality indicators revealed through their responses.
+Now analyze ONLY ${participantName || 'the business owner'}'s personality and communication style.
 
-Focus on what ${participantName || 'the INTERVIEWEE'} says when answering questions about their business.
+Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing ${participantName || 'the business owner'}'s personality traits and communication style. Include: (1) how they communicate (direct vs indirect, formal vs casual), (2) their decision-making approach (impulsive vs deliberate), (3) their emotional openness and self-awareness, (4) their engagement style in conversation, and (5) key personality indicators revealed through their responses.
+
+Your first sentence MUST start with "${participantName || 'The business owner'} demonstrates..."
 
 Here's what we're working with:
 ${transcript}
