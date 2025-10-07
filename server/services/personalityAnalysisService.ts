@@ -223,9 +223,9 @@ Before writing your analysis, confirm:
 
 Now analyze ONLY ${participantName || 'the business owner'}'s personality and communication style.
 
-Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing ${participantName || 'the business owner'}'s personality traits and communication style AS IF YOU ARE THAT PERSON describing yourself. Write in FIRST PERSON using "I" statements. Include: (1) how they communicate (direct vs indirect, formal vs casual), (2) their decision-making approach (impulsive vs deliberate), (3) their emotional openness and self-awareness, (4) their engagement style in conversation, and (5) key personality indicators revealed through their responses.
+Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing ${participantName || 'the business owner'}'s personality traits and communication style in THIRD PERSON. Include: (1) how they communicate (direct vs indirect, formal vs casual), (2) their decision-making approach (impulsive vs deliberate), (3) their emotional openness and self-awareness, (4) their engagement style in conversation, and (5) key personality indicators revealed through their responses.
 
-Write naturally as if answering "How would you describe your personality and communication style?" - Start with phrases like "I tend to..." or "I'm someone who..." or "I communicate..."
+Write naturally describing the person - Use "${participantName || 'They'}" or "he/she" pronouns. Start with phrases like "${participantName || 'They'} tends to..." or "${participantName || 'They'} communicates..." or "${participantName || 'They'} demonstrates..."
 
 Here's what we're working with:
 ${transcript}
@@ -235,11 +235,11 @@ CRITICAL INSTRUCTIONS:
 2. Start your response with { and end with }
 3. Do not include any markdown formatting or code blocks
 4. The "personality" field MUST be a NORMAL PARAGRAPH OF TEXT - NOT JSON or structured data
-5. Write the personality as if you ARE the person describing yourself (use "I" statements)
+5. Write the personality in THIRD PERSON describing the person (use their name or "he/she" pronouns)
 6. Return ONLY the JSON object below, nothing else
 
 {
-  "personality": "Write a natural paragraph here (7 sentences max) as if answering 'How would you describe your personality and communication style?' - Use 'I' statements like 'I communicate directly and casually' or 'I tend to be methodical in my approach'. DO NOT include JSON, labels, or structured data here - just normal sentences.",
+  "personality": "Write a natural paragraph here (7 sentences max) describing the person's personality and communication style in third person - Use their name or pronouns like '${participantName || 'They'} communicates directly and casually' or '${participantName || 'They'} tends to be methodical in their approach'. DO NOT include JSON, labels, or structured data here - just normal sentences.",
   "confidence": 0.75,
   "sourceQuotes": [
     {
