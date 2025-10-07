@@ -116,17 +116,29 @@ export class PersonalityAnalysisService {
     
     // Use hardcoded prompt
     return `
-Hey there! I need you to dig into this conversation and figure out what the CLIENT/BUSINESS OWNER is really like as a person. What makes them tick? How do they communicate?
+STOP! DO NOT ANALYZE ED, BRADY, OR ANY CONSULTANT/INTERVIEWER!
 
-CRITICAL: Analyze ONLY the person being interviewed (the client/business owner), NOT the interviewer/consultant asking the questions. The client is typically:
-- The person answering questions about their business, challenges, and needs
-- The person describing their company operations and goals
-- Often has less polished/formal speech than the interviewer
-- Usually NOT named Ed, Brady, or similar consultant names
+First, identify the CLIENT/BUSINESS OWNER in this conversation:
+- They are the person BEING INTERVIEWED (not doing the interviewing)
+- They answer questions about THEIR business, THEIR challenges, THEIR needs
+- They talk about THEIR company, THEIR employees, THEIR goals
+- They are seeking help/services from the interviewer
+- Common client indicators: mentions "my business", "our company", "we need", "our challenges"
 
-Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing the CLIENT's personality traits and communication style. Include: (1) how they communicate (direct vs indirect, formal vs casual), (2) their decision-making approach (impulsive vs deliberate), (3) their emotional openness and self-awareness, (4) their engagement style in conversation, and (5) key personality indicators revealed through their responses. Use specific quotes or behavioral examples from the transcript to support your analysis.
+The interviewer/consultant (DO NOT ANALYZE THIS PERSON):
+- Names like Ed, Brady, or similar are typically the INTERVIEWER
+- They ask questions and explain services
+- They propose solutions and explain processes
+- They have polished, professional speech patterns
+- They guide the conversation and ask most of the questions
 
-Focus on the CLIENT's actual words and responses, not what the interviewer says about them.
+Now analyze ONLY the CLIENT's personality and communication style.
+
+CRITICAL RULE: If your analysis starts with "Ed demonstrates" or mentions Ed, Brady, or the interviewer by name, YOU ARE ANALYZING THE WRONG PERSON! Start over and focus on the CLIENT who is being interviewed about their business.
+
+Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing the CLIENT's personality traits and communication style. Include: (1) how they communicate (direct vs indirect, formal vs casual), (2) their decision-making approach (impulsive vs deliberate), (3) their emotional openness and self-awareness, (4) their engagement style in conversation, and (5) key personality indicators revealed through their responses.
+
+Your analysis MUST describe the business owner/client being interviewed, NOT the person conducting the interview.
 
 Here's what we're working with:
 ${transcript}
@@ -229,7 +241,7 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
       
       // Handle field name variations and nested structures
       let personality = '';
-      let confidence = 0;
+      let confidence = 0.8; // Default to high confidence since we're explicitly instructing who to analyze
       let sourceQuotes = [];
       let summary = '';
       
@@ -263,15 +275,15 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
         personality = descriptionParts.join(' ').trim();
         
         // Extract other fields from nested structure
-        // If we have personality content from nested structure, default confidence to 0.5 if not provided
-        confidence = analysis.confidence || analysis.overall_confidence || (personality ? 0.5 : 0);
+        // Default to high confidence since we're explicitly instructing who to analyze
+        confidence = analysis.confidence || analysis.overall_confidence || (personality ? 0.8 : 0.5);
         sourceQuotes = analysis.sourceQuotes || analysis.source_quotes || analysis.quotes || [];
         summary = analysis.summary || analysis.overall_summary || '';
         
       } else {
         // Fall back to flat structure (expected response format)
         personality = parsed.personality || parsed.personality_traits || parsed.communication_style || '';
-        confidence = parsed.confidence || parsed.confidence_score || parsed.score || 0;
+        confidence = parsed.confidence || parsed.confidence_score || parsed.score || (personality ? 0.8 : 0.5);
         sourceQuotes = parsed.sourceQuotes || parsed.source_quotes || parsed.quotes || [];
         summary = parsed.summary || parsed.personality || personality || '';
       }
