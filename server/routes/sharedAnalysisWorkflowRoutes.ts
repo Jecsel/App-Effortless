@@ -3343,7 +3343,7 @@ router.get("/:token/step/:stepNumber/data", async (req, res) => {
 
               if (transcript.length > 0 && transcript[0].rawText) {
                 // Get participant name from existing data or GHL
-                let participantName = data.fullName || data.full_name;
+                let participantName = data.fullName;
                 
                 // If no name in submission, try to get from GHL
                 if (!participantName) {

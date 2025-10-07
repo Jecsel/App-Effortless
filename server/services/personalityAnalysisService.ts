@@ -38,19 +38,26 @@ export class PersonalityAnalysisService {
     participantName?: string
   ): Promise<PersonalityAnalysisResult> {
     try {
-      SharedAnalysisLogger.info('Starting personality analysis', { 
+      SharedAnalysisLogger.info('[PersonalityAnalysis] Starting analysis', { 
         transcriptType: Array.isArray(transcript) ? 'structured' : 'text',
-        participantName
+        participantName: participantName || 'No name provided',
+        transcriptLength: Array.isArray(transcript) ? transcript.length : transcript.length,
+        timestamp: new Date().toISOString()
       });
 
       // Filter transcript to only include client's speaking parts if structured
       let filteredTranscript = transcript;
       if (Array.isArray(transcript) && participantName) {
         filteredTranscript = this.filterClientTranscript(transcript, participantName);
-        SharedAnalysisLogger.info('Transcript filtered for client analysis', {
+        SharedAnalysisLogger.info('[PersonalityAnalysis] Transcript filtered for client', {
           originalEntries: transcript.length,
           filteredEntries: filteredTranscript.length,
-          participantName
+          participantName,
+          removedEntries: transcript.length - filteredTranscript.length
+        });
+      } else {
+        SharedAnalysisLogger.info('[PersonalityAnalysis] No filtering applied', {
+          reason: Array.isArray(transcript) ? 'No participant name' : 'Text transcript, not structured'
         });
       }
 
@@ -61,6 +68,12 @@ export class PersonalityAnalysisService {
 
       // Create AI analysis prompt
       const prompt = await this.buildPersonalityAnalysisPrompt(transcriptText, participantName);
+      
+      SharedAnalysisLogger.info('[PersonalityAnalysis] Calling AI provider', {
+        promptLength: prompt.length,
+        participantName,
+        transcriptTextLength: transcriptText.length
+      });
 
       // Call unified AI provider (will use Claude first, fallback to OpenAI if needed)
       const response = await aiProvider.getCompletion({
@@ -68,6 +81,13 @@ export class PersonalityAnalysisService {
         maxTokens: 2000,
         temperature: 0.1,
         responseFormat: 'json'
+      });
+
+      SharedAnalysisLogger.info('[PersonalityAnalysis] AI response received', {
+        responseLength: response.content ? String(response.content).length : 0,
+        aiModel: response.model,
+        aiProvider: response.provider,
+        processingTime: response.processingTime
       });
 
       // Parse the response
@@ -79,19 +99,26 @@ export class PersonalityAnalysisService {
       result.aiProvider = response.provider;
       result.analysisTimestamp = new Date().toISOString();
       
-      SharedAnalysisLogger.info('Personality analysis completed', {
+      SharedAnalysisLogger.info('[PersonalityAnalysis] Analysis completed successfully', {
         confidence: result.confidence,
         quotesFound: result.sourceQuotes.length,
         personalityLength: result.personality.length,
+        personalityPreview: result.personality.substring(0, 100) + '...',
         aiModel: response.model,
         aiProvider: response.provider,
-        processingTime: response.processingTime
+        processingTime: response.processingTime,
+        participantName
       });
 
       return result;
 
     } catch (error) {
-      SharedAnalysisLogger.error('Personality analysis failed', { error: error instanceof Error ? error.message : String(error) });
+      SharedAnalysisLogger.error('[PersonalityAnalysis] Analysis failed', { 
+        error: error instanceof Error ? error.message : String(error),
+        participantName,
+        transcriptType: Array.isArray(transcript) ? 'structured' : 'text',
+        stack: error instanceof Error ? error.stack : undefined
+      });
       throw new Error(`Personality analysis failed: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
