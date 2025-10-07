@@ -558,22 +558,29 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
                   traitText.toLowerCase().includes('has') ||
                   traitText.toLowerCase().includes('is')) {
                 // If it's already a sentence about behavior, add the participant name
-                const pronoun = participantName ? participantName : 'They';
-                // Capitalize first letter of trait text
-                const formattedTrait = traitText.charAt(0).toLowerCase() + traitText.slice(1);
-                traitSentences.push(`${pronoun} ${formattedTrait}`);
+                if (participantName) {
+                  const formattedTrait = traitText.charAt(0).toLowerCase() + traitText.slice(1);
+                  traitSentences.push(`${participantName} ${formattedTrait}`);
+                } else {
+                  const formattedTrait = traitText.charAt(0).toLowerCase() + traitText.slice(1);
+                  traitSentences.push(`They ${formattedTrait}`);
+                }
               } else {
                 // If it's just a trait description, build a sentence
-                const pronoun = participantName ? `${participantName} demonstrates` : 'They demonstrate';
-                // Keep original casing for the trait
-                traitSentences.push(`${pronoun} ${traitText}`);
+                if (participantName) {
+                  traitSentences.push(`${participantName} demonstrates ${traitText}`);
+                } else {
+                  traitSentences.push(`They demonstrate ${traitText}`);
+                }
               }
             } else if (typeof value === 'boolean' && value === true) {
               // Handle boolean traits
               const traitName = key.replace(/_/g, ' ');
-              const pronoun = participantName || 'They';
-              const verb = participantName ? 'is' : 'are';
-              traitSentences.push(`${pronoun} ${verb} ${traitName}`);
+              if (participantName) {
+                traitSentences.push(`${participantName} is ${traitName}`);
+              } else {
+                traitSentences.push(`They are ${traitName}`);
+              }
             }
           }
           
@@ -665,25 +672,39 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
           
           if (cs.tone && typeof cs.tone === 'string') {
             const toneText = cs.tone.trim();
-            const pronoun = participantName ? `${participantName}'s` : 'Their';
-            sentences.push(`${pronoun} communication style is ${toneText.toLowerCase()}`);
+            // Always use participant's name possessive
+            if (participantName) {
+              sentences.push(`${participantName}'s communication style is ${toneText.toLowerCase()}`);
+            } else {
+              sentences.push(`Their communication style is ${toneText.toLowerCase()}`);
+            }
           }
           
           if (cs.language && typeof cs.language === 'string') {
             const languageText = cs.language.trim();
-            const pronoun = participantName || 'They';
-            const verb = participantName ? 'uses' : 'use';
-            sentences.push(`${pronoun} ${verb} ${languageText.toLowerCase()}`);
+            // Always use participant's name with proper verb
+            if (participantName) {
+              sentences.push(`${participantName} uses ${languageText.toLowerCase()}`);
+            } else {
+              sentences.push(`They use ${languageText.toLowerCase()}`);
+            }
           }
           
           if (cs.engagement && typeof cs.engagement === 'string') {
             const engagementText = cs.engagement.trim();
-            const pronoun = participantName || 'They';
-            const verb = participantName ? 'is' : 'are';
-            if (engagementText.toLowerCase().startsWith('highly') || engagementText.toLowerCase().startsWith('very')) {
-              sentences.push(`${pronoun} ${verb} ${engagementText.toLowerCase()}`);
+            // Always use participant's name with proper verb
+            if (participantName) {
+              if (engagementText.toLowerCase().startsWith('highly') || engagementText.toLowerCase().startsWith('very')) {
+                sentences.push(`${participantName} is ${engagementText.toLowerCase()}`);
+              } else {
+                sentences.push(`${participantName} is ${engagementText.toLowerCase()} in conversation`);
+              }
             } else {
-              sentences.push(`${pronoun} ${verb} ${engagementText.toLowerCase()} in conversation`);
+              if (engagementText.toLowerCase().startsWith('highly') || engagementText.toLowerCase().startsWith('very')) {
+                sentences.push(`They are ${engagementText.toLowerCase()}`);
+              } else {
+                sentences.push(`They are ${engagementText.toLowerCase()} in conversation`);
+              }
             }
           }
           
@@ -691,17 +712,24 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
           for (const [key, value] of Object.entries(cs)) {
             if (typeof value === 'boolean' && value === true) {
               const fieldName = key.replace(/_/g, ' ');
-              const pronoun = participantName || 'They';
-              const verb = participantName ? 'is' : 'are';
               
               // Special handling for certain field names
-              if (key === 'direct' || key === 'informal' || key === 'expressive' || key === 'candid') {
-                sentences.push(`${pronoun} ${verb} ${fieldName}`);
-              } else if (key === 'uses_humor') {
-                const verbUse = participantName ? 'uses' : 'use';
-                sentences.push(`${pronoun} ${verbUse} humor in conversation`);
+              if (participantName) {
+                if (key === 'direct' || key === 'informal' || key === 'expressive' || key === 'candid') {
+                  sentences.push(`${participantName} is ${fieldName}`);
+                } else if (key === 'uses_humor') {
+                  sentences.push(`${participantName} uses humor in conversation`);
+                } else {
+                  sentences.push(`${participantName} is ${fieldName}`);
+                }
               } else {
-                sentences.push(`${pronoun} ${verb} ${fieldName}`);
+                if (key === 'direct' || key === 'informal' || key === 'expressive' || key === 'candid') {
+                  sentences.push(`They are ${fieldName}`);
+                } else if (key === 'uses_humor') {
+                  sentences.push(`They use humor in conversation`);
+                } else {
+                  sentences.push(`They are ${fieldName}`);
+                }
               }
             }
           }
@@ -724,19 +752,28 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
                   traitText.toLowerCase().includes('demonstrates') ||
                   traitText.toLowerCase().includes('has') ||
                   traitText.toLowerCase().includes('is')) {
-                const pronoun = participantName ? participantName : 'They';
-                const formattedTrait = traitText.charAt(0).toLowerCase() + traitText.slice(1);
-                traitSentences.push(`${pronoun} ${formattedTrait}`);
+                if (participantName) {
+                  const formattedTrait = traitText.charAt(0).toLowerCase() + traitText.slice(1);
+                  traitSentences.push(`${participantName} ${formattedTrait}`);
+                } else {
+                  const formattedTrait = traitText.charAt(0).toLowerCase() + traitText.slice(1);
+                  traitSentences.push(`They ${formattedTrait}`);
+                }
               } else {
-                const pronoun = participantName ? `${participantName} demonstrates` : 'They demonstrate';
-                traitSentences.push(`${pronoun} ${traitText}`);
+                if (participantName) {
+                  traitSentences.push(`${participantName} demonstrates ${traitText}`);
+                } else {
+                  traitSentences.push(`They demonstrate ${traitText}`);
+                }
               }
             } else if (typeof value === 'boolean' && value === true) {
               // Handle boolean traits
               const traitName = key.replace(/_/g, ' ');
-              const pronoun = participantName || 'They';
-              const verb = participantName ? 'is' : 'are';
-              traitSentences.push(`${pronoun} ${verb} ${traitName}`);
+              if (participantName) {
+                traitSentences.push(`${participantName} is ${traitName}`);
+              } else {
+                traitSentences.push(`They are ${traitName}`);
+              }
             }
           }
           
