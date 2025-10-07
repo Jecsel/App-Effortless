@@ -116,29 +116,28 @@ export class PersonalityAnalysisService {
     
     // Use hardcoded prompt
     return `
-STOP! DO NOT ANALYZE ED, BRADY, OR ANY CONSULTANT/INTERVIEWER!
+IMPORTANT: Identify and analyze the INTERVIEWEE (the person being interviewed about their business).
 
-First, identify the CLIENT/BUSINESS OWNER in this conversation:
-- They are the person BEING INTERVIEWED (not doing the interviewing)
-- They answer questions about THEIR business, THEIR challenges, THEIR needs
-- They talk about THEIR company, THEIR employees, THEIR goals
-- They are seeking help/services from the interviewer
-- Common client indicators: mentions "my business", "our company", "we need", "our challenges"
+First, identify who is the INTERVIEWEE in this conversation:
+- The INTERVIEWEE is the person ANSWERING questions about their business
+- They talk about "my business", "our company", "we need", "our challenges"
+- They describe their company operations, employees, and goals
+- They are seeking help/services and answering questions
+- They may be named Brady Morris, John Van Lagen, or any other name
 
-The interviewer/consultant (DO NOT ANALYZE THIS PERSON):
-- Names like Ed, Brady, or similar are typically the INTERVIEWER
-- They ask questions and explain services
-- They propose solutions and explain processes
-- They have polished, professional speech patterns
-- They guide the conversation and ask most of the questions
+Next, identify the INTERVIEWER (DO NOT ANALYZE THIS PERSON):
+- The INTERVIEWER asks most of the questions
+- They explain services and propose solutions
+- They guide the conversation structure
+- They may be named Ed, or any other name
 
-Now analyze ONLY the CLIENT's personality and communication style.
+Now analyze ONLY the INTERVIEWEE's personality and communication style.
 
-CRITICAL RULE: If your analysis starts with "Ed demonstrates" or mentions Ed, Brady, or the interviewer by name, YOU ARE ANALYZING THE WRONG PERSON! Start over and focus on the CLIENT who is being interviewed about their business.
+CRITICAL: Your analysis must describe the person being interviewed about their business (the interviewee), NOT the person conducting the interview.
 
-Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing the CLIENT's personality traits and communication style. Include: (1) how they communicate (direct vs indirect, formal vs casual), (2) their decision-making approach (impulsive vs deliberate), (3) their emotional openness and self-awareness, (4) their engagement style in conversation, and (5) key personality indicators revealed through their responses.
+Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing the INTERVIEWEE's personality traits and communication style. Include: (1) how they communicate (direct vs indirect, formal vs casual), (2) their decision-making approach (impulsive vs deliberate), (3) their emotional openness and self-awareness, (4) their engagement style in conversation, and (5) key personality indicators revealed through their responses.
 
-Your analysis MUST describe the business owner/client being interviewed, NOT the person conducting the interview.
+Focus on what the INTERVIEWEE says when answering questions about their business.
 
 Here's what we're working with:
 ${transcript}
