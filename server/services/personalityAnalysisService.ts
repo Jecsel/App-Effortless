@@ -121,39 +121,26 @@ Hey there! I need you to dig into this conversation and figure out what ${target
 Here's what we're working with:
 ${transcript}
 
-What I'm looking for:
-1. What's ${targetSpeaker}'s personality like? Are they chatty or quiet? Detail person or big picture thinker? Straight shooter or more diplomatic?
-2. How do they like to communicate? Quick phone calls or detailed emails? Fast decisions or need time to think it through?
-3. Give me 2-3 real examples from the conversation that show these traits
-4. How confident are you about each example? (Rate it 0.1 to 1.0)
+Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing the client's personality traits and communication style. Include: (1) how they communicate (direct vs indirect, formal vs casual), (2) their decision-making approach (impulsive vs deliberate), (3) their emotional openness and self-awareness, (4) their engagement style in conversation, and (5) key personality indicators revealed through their responses. Use specific quotes or behavioral examples from the transcript to support your analysis.
 
-Just give me the straight JSON - no fluff, no explanations:
+Return your analysis as JSON with supporting evidence:
 
 {
-  "personality": "Tell me what they're like in plain English (2-3 sentences)",
+  "personality": "Your single paragraph analysis here (7 sentences max)",
   "confidence": 0.75,
   "sourceQuotes": [
     {
-      "quote": "Exactly what they said",
+      "quote": "Exact quote that shows their personality",
       "speaker": "Who said it",
       "timestamp": "When they said it",
-      "reason": "Why this shows their personality",
+      "reason": "Why this reveals their personality",
       "confidence": 0.8
     }
   ],
-  "summary": "Bottom line: what's their style?"
+  "summary": "One-sentence summary of their communication style"
 }
 
-Focus on:
-- How do they talk? Direct or beat around the bush? Tech-heavy or keep it simple?
-- Quick decision maker or need to sleep on it?
-- People person or task-focused? Detail lover or big picture?
-- Like structure or go with the flow?
-
-Keep it real:
-- Just JSON, nothing else
-- Use their exact words from the conversation
-- Make it clean and error-free`;
+Just give me clean JSON, nothing else.`;
   }
 
   private parseAnalysisResponse(content: any): PersonalityAnalysisResult {
