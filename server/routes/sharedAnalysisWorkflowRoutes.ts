@@ -1202,8 +1202,7 @@ router.post("/:token/step/:stepNumber/analyze", async (req, res) => {
     // Perform AI analysis based on step
     if (step === 1) {
       // Get participant name from GHL contact data linked to the meeting
-      const ghlContactService = new GHLContactPrefillingService();
-      const linkedContact = await ghlContactService.getLinkedContactForMeeting(meeting[0].id);
+      const linkedContact = await GHLContactPrefillingService.getContactDataForMeeting(meeting[0].id);
       
       // Use GHL contact name if available, otherwise check submission
       const participantName = linkedContact?.fullName || 
