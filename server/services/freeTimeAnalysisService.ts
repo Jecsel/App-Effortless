@@ -161,56 +161,28 @@ export class FreeTimeAnalysisService {
     
     // Use hardcoded prompt
     return `
-    Analyze the following meeting transcript to identify what the main speaker does in their free time or for leisure.
+Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing the client's free time and work-life balance. Include: (1) their total work schedule with specific hours, (2) any hobbies or personal activities mentioned, (3) their ability to disconnect from work during holidays, (4) any indicators of burnout or overwhelm, and (5) a concluding insight about their overall work-life balance situation. Use specific quotes or numbers from the transcript to support your analysis. If no free time activities are mentioned, explicitly state this.
 
-    Look for mentions of:
-    - Hobbies and recreational activities (sports, fishing, hiking, gaming, reading)
-    - Physical activities and fitness (gym, running, cycling, swimming, team sports)
-    - Social activities and gatherings (hanging out with friends, family time, socializing)
-    - Creative pursuits (art, music, crafts, photography, writing, cooking)
-    - Entertainment preferences (movies, books, TV shows, podcasts, games)
-    - Weekend or vacation activities (travel, outdoor adventures, relaxation)
-    - Family time and personal interests (spending time with kids, pets, gardening)
-    - Side projects or non-work pursuits (learning new skills, volunteering, personal projects)
-    - Relaxation and downtime activities (watching TV, listening to music, meditation)
+Transcript:
+${transcript}
 
-    IMPORTANT: Be liberal in extracting activities. Even brief mentions or casual references should be included if they suggest what someone does for enjoyment or relaxation. Look for:
-    - Direct statements: "I love to...", "I enjoy...", "I like to..."
-    - Casual mentions: "went to the gym yesterday", "watching Netflix", "playing with the kids"
-    - Implied activities: references to sports teams, favorite shows, weekend plans
-    - Lifestyle indicators: mentions of pets, hobbies, interests
+Return your analysis as JSON with supporting evidence:
 
-    Extract specific activities mentioned and provide supporting quotes from the conversation.
-
-    Transcript:
-    ${transcript}
-
-    CRITICAL: You must respond with ONLY valid JSON. No explanatory text before or after the JSON.
-    
-    Respond with JSON in this exact format:
+{
+  "freeTimeActivities": "Your single paragraph analysis here (7 sentences max)",
+  "confidence": 0.7,
+  "sourceQuotes": [
     {
-      "freeTimeActivities": "Descriptive text about their free time activities and interests based on what was mentioned in the conversation",
-      "confidence": 0.7,
-      "sourceQuotes": [
-        {
-          "quote": "exact quote from transcript",
-          "speaker": "speaker name", 
-          "timestamp": "MM:SS or MM:SS.SSS if available",
-          "reason": "explanation of how this quote relates to their free time activities",
-          "confidence": 0.8
-        }
-      ],
-      "summary": "Brief summary of their free time interests and activities"
+      "quote": "exact quote that shows work-life balance, schedule, or activities",
+      "speaker": "speaker name", 
+      "timestamp": "MM:SS or MM:SS.SSS if available",
+      "reason": "why this reveals their work-life balance situation",
+      "confidence": 0.8
     }
-    
-    FORMATTING REQUIREMENTS:
-    - Return only valid JSON, no extra text or explanations
-    - All string values must be properly escaped with double quotes
-    - No trailing commas after the last element in arrays or objects
-    - Ensure all brackets and braces are properly closed
+  ],
+  "summary": "One-sentence summary of their work-life balance"
+}
 
-    Be generous with extracting activities - even brief mentions should be included if they indicate leisure, personal interests, or non-work activities.
-    If multiple activities are mentioned, include them all in a comprehensive description.
-    `;
+Just give me clean JSON, nothing else.`;
   }
 }
