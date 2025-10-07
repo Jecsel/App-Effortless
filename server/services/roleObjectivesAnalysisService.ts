@@ -117,73 +117,119 @@ Return ONLY a JSON object with these fields (use empty arrays if not found):
 }`;
         } else {
           console.log('Database prompt not found, falling back to hardcoded prompt');
-          prompt = `Analyze this business conversation and extract role-specific objectives and tasks:
+          prompt = `Analyze this business conversation and create core role objectives:
 
 TRANSCRIPT:
 ${transcriptText}
 
-Extract and return ONLY a JSON object with these fields (use empty arrays if not found):
+Core Role Objectives Format:
+Create 4 comprehensive core role outcomes that group related activities logically. For each outcome, include specific quantitative context from the transcript (hours, volumes, frequencies mentioned). Structure as:
+
+**[Outcome Number]. [Outcome Name]**
+* [Detailed task description with current pain point context]
+* [Related task with specific reference to client's situation]
+* [Supporting task that addresses mentioned challenge]
+
+*Success Metrics:*
+* [Specific, measurable outcome with before/after context]
+* [Clear business impact tied to client's stated concerns]
+* [Quantifiable improvement in time/efficiency/quality]
+
+Key Priorities/Outcomes: List the main responsibilities and expected results of the outsourced role:
+1. Communication: Timely responses to inquiries, keeping clients informed, qualifying leads, providing quotes.
+2. Bookkeeping: Matching invoices to jobs, generating invoices, ensuring timely payments.
+3. Operations/Compliance: Organizing documents, scheduling jobs, maintaining compliance records.
+4. Systems/Processes: Documenting and updating SOPs for all tasks.
+
+Return ONLY a JSON object with these fields:
 {
-  "coreObjectives": ["Objective 1", "Objective 2"],
-  "keyTasks": ["Task 1", "Task 2", "Task 3", "Task 4", "Task 5"],
+  "coreObjectives": [
+    "1. Communication Excellence - Respond to all client inquiries within 30 minutes, qualify leads accurately, provide detailed quotes",
+    "2. Financial Operations - Match all invoices to jobs daily, generate invoices within 24 hours of job completion, follow up on overdue payments",
+    "3. Operational Compliance - Maintain organized job documentation, schedule resources efficiently, ensure 100% compliance with requirements",
+    "4. Systems Documentation - Document all workflows, create comprehensive SOPs, maintain updated process library"
+  ],
+  "keyTasks": [
+    "Respond to client communications with current job status",
+    "Process and match invoices to ensure accurate job costing",
+    "Maintain compliance documentation and pass random audits",
+    "Create and update standard operating procedures for all tasks",
+    "Schedule jobs and coordinate resources effectively"
+  ],
   "confidence": 0.7,
   "evidence": [
     {
-      "quote": "Relevant quote from transcript",
+      "quote": "Relevant quote from transcript about pain points",
       "reason": "Why this supports the objectives",
       "confidence": 0.8
     }
-  ]
+  ],
+  "explanations": {
+    "whySuggested": "These objectives address the specific pain points mentioned including [reference specific issues from transcript]",
+    "recruitmentChallenges": "Key challenges include finding someone with capacity to handle [volume], skills in [specific areas], and specialization in [industry]",
+    "talentStructure": "This can be handled by one skilled VA with [requirements] or split into [suggested split if needed]. Sourcing difficulty: [1-5 scale]"
+  }
 }
 
-EXTRACTION GUIDELINES:
-- coreObjectives: Main goals, outcomes, or results the person wants to achieve in their role
-- keyTasks: Specific activities, responsibilities, or duties they need to perform
-- evidence: Direct quotes from the transcript that support the extracted objectives
-
-Look for mentions of:
-- What they want to accomplish
-- Their main responsibilities
-- Key performance indicators or success metrics
-- Primary activities in their role
-- Areas where they need help or support
-
-Be specific and extract actual mentions from the conversation. Include supporting quotes in the evidence array. Use moderate confidence (0.3-0.8) based on how clearly role objectives were discussed.`;
+Note: Always ensure the fourth objective is centered around Systems and Process documentation. Extract specific numbers, timeframes, and volumes from the transcript wherever mentioned.`;
         }
       } else {
         console.log('Using hardcoded prompt for core role objectives (toggle enabled)');
-        prompt = `Analyze this business conversation and extract role-specific objectives and tasks:
+        prompt = `Analyze this business conversation and create core role objectives:
 
 TRANSCRIPT:
 ${transcriptText}
 
-Extract and return ONLY a JSON object with these fields (use empty arrays if not found):
+Core Role Objectives Format:
+Create 4 comprehensive core role outcomes that group related activities logically. For each outcome, include specific quantitative context from the transcript (hours, volumes, frequencies mentioned). Structure as:
+
+**[Outcome Number]. [Outcome Name]**
+* [Detailed task description with current pain point context]
+* [Related task with specific reference to client's situation]
+* [Supporting task that addresses mentioned challenge]
+
+*Success Metrics:*
+* [Specific, measurable outcome with before/after context]
+* [Clear business impact tied to client's stated concerns]
+* [Quantifiable improvement in time/efficiency/quality]
+
+Key Priorities/Outcomes: List the main responsibilities and expected results of the outsourced role:
+1. Communication: Timely responses to inquiries, keeping clients informed, qualifying leads, providing quotes.
+2. Bookkeeping: Matching invoices to jobs, generating invoices, ensuring timely payments.
+3. Operations/Compliance: Organizing documents, scheduling jobs, maintaining compliance records.
+4. Systems/Processes: Documenting and updating SOPs for all tasks.
+
+Return ONLY a JSON object with these fields:
 {
-  "coreObjectives": ["Objective 1", "Objective 2"],
-  "keyTasks": ["Task 1", "Task 2", "Task 3", "Task 4", "Task 5"],
+  "coreObjectives": [
+    "1. Communication Excellence - Respond to all client inquiries within 30 minutes, qualify leads accurately, provide detailed quotes",
+    "2. Financial Operations - Match all invoices to jobs daily, generate invoices within 24 hours of job completion, follow up on overdue payments",
+    "3. Operational Compliance - Maintain organized job documentation, schedule resources efficiently, ensure 100% compliance with requirements",
+    "4. Systems Documentation - Document all workflows, create comprehensive SOPs, maintain updated process library"
+  ],
+  "keyTasks": [
+    "Respond to client communications with current job status",
+    "Process and match invoices to ensure accurate job costing",
+    "Maintain compliance documentation and pass random audits",
+    "Create and update standard operating procedures for all tasks",
+    "Schedule jobs and coordinate resources effectively"
+  ],
   "confidence": 0.7,
   "evidence": [
     {
-      "quote": "Relevant quote from transcript",
+      "quote": "Relevant quote from transcript about pain points",
       "reason": "Why this supports the objectives",
       "confidence": 0.8
     }
-  ]
+  ],
+  "explanations": {
+    "whySuggested": "These objectives address the specific pain points mentioned including [reference specific issues from transcript]",
+    "recruitmentChallenges": "Key challenges include finding someone with capacity to handle [volume], skills in [specific areas], and specialization in [industry]",
+    "talentStructure": "This can be handled by one skilled VA with [requirements] or split into [suggested split if needed]. Sourcing difficulty: [1-5 scale]"
+  }
 }
 
-EXTRACTION GUIDELINES:
-- coreObjectives: Main goals, outcomes, or results the person wants to achieve in their role
-- keyTasks: Specific activities, responsibilities, or duties they need to perform
-- evidence: Direct quotes from the transcript that support the extracted objectives
-
-Look for mentions of:
-- What they want to accomplish
-- Their main responsibilities
-- Key performance indicators or success metrics
-- Primary activities in their role
-- Areas where they need help or support
-
-Be specific and extract actual mentions from the conversation. Include supporting quotes in the evidence array. Use moderate confidence (0.3-0.8) based on how clearly role objectives were discussed.`;
+Note: Always ensure the fourth objective is centered around Systems and Process documentation. Extract specific numbers, timeframes, and volumes from the transcript wherever mentioned.`;
       }
 
       const response = await fetch('https://api.anthropic.com/v1/messages', {

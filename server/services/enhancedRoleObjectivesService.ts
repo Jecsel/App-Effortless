@@ -317,78 +317,154 @@ export class EnhancedRoleObjectivesService {
     salesObjectives: EnhancedObjective[],
     industryObjectives: EnhancedObjective[]
   ): string {
-    return `# Virtual Assistant Role Objectives Analysis
+    return `# Core Role Objectives Analysis
 
 ## Context Information
 **Business Type**: ${businessCore?.industryType || 'General Business'}
 **Business Description**: ${businessCore?.businessDescription || 'Not specified'}
 **Team Structure**: ${operationalInsights?.teamStructure?.totalEmployees || 'Unknown'} employees
 **Current Challenges**: ${operationalInsights?.currentChallenges?.map((c: any) => c.challenge).join(', ') || 'Not specified'}
+**Time Allocation**: Admin: ${operationalInsights?.timeAllocation?.adminWork || 'Unknown'}%, Client: ${operationalInsights?.timeAllocation?.clientWork || 'Unknown'}%, Business Development: ${operationalInsights?.timeAllocation?.businessDevelopment || 'Unknown'}%
 **Personal Profile**: ${personalProfile?.techComfortLevel || 'Unknown'} tech comfort level
 
-## Existing Objectives Analysis
-**From Sales Analysis** (${salesObjectives.length} objectives):
-${salesObjectives.map(obj => `- ${obj.objective} (Metric: ${obj.measurableMetric || 'TBD'}, Timeline: ${obj.timeline || 'TBD'})`).join('\n')}
+## Meeting Transcript
+${transcript.substring(0, 4000)}...
 
-**From Industry Templates** (${industryObjectives.length} objectives):
-${industryObjectives.map(obj => `- ${obj.objective} (Priority: ${obj.priority}, Category: ${obj.category})`).join('\n')}
+## Core Role Objectives Format:
+Create 4 comprehensive core role outcomes that group related activities logically. For each outcome, include specific quantitative context from the transcript (hours, volumes, frequencies mentioned). Structure as:
 
-## Meeting Transcript Analysis
-Based on this sales conversation transcript, identify additional specific role objectives:
+**[Outcome Number]. [Outcome Name]**
+* [Detailed task description with current pain point context]
+* [Related task with specific reference to client's situation]
+* [Supporting task that addresses mentioned challenge]
 
-${transcript.substring(0, 3000)}...
+*Success Metrics:*
+* [Specific, measurable outcome with before/after context]
+* [Clear business impact tied to client's stated concerns]
+* [Quantifiable improvement in time/efficiency/quality]
 
-## Analysis Requirements
-Generate 3-5 additional SMART objectives that:
+## Key Priorities/Outcomes:
+List the main responsibilities and expected results of the outsourced role, commonly such as:
 
-1. **Fill gaps** not covered by existing sales analysis or industry templates
-2. **Address specific pain points** mentioned in the transcript
-3. **Leverage the VA's skills** based on personal profile and tech comfort
-4. **Consider business context** including team size, challenges, and industry
-5. **Are realistic and achievable** within 90 days
+1. **Communication**: Timely responses to inquiries, keeping clients informed, qualifying leads, providing quotes.
+2. **Bookkeeping**: Matching invoices to jobs, generating invoices, ensuring timely payments.
+3. **Operations/Compliance**: Organizing documents, scheduling jobs, maintaining compliance records.
+4. **Systems/Processes**: Documenting and updating SOPs for all tasks.
 
-## Response Format
-Return ONLY a JSON array with this exact structure:
+Then define how success for each outcome will be measured.
 
-[
-  {
-    "objective": "Specific, actionable objective statement",
-    "measurableMetric": "Quantifiable success metric (e.g., '80% reduction in time', '95% accuracy rate')",
-    "timeline": "Realistic timeframe (e.g., 'Within 60 days', 'By end of Q2')",
-    "dependencies": ["Specific requirement 1", "Specific requirement 2"],
-    "priority": "high|medium|low",
-    "category": "operational|technical|communication|growth|efficiency",
-    "estimatedHours": 25,
-    "successCriteria": ["Measurable success indicator 1", "Measurable success indicator 2"],
-    "riskFactors": ["Potential obstacle 1", "Potential obstacle 2"],
-    "confidence": 0.85,
-    "evidence": [
+## Response Format:
+Return ONLY a JSON object with this exact structure:
+
+{
+  "roleObjectives": [
+    {
+      "outcomeNumber": 1,
+      "outcomeName": "Communication Excellence",
+      "category": "communication",
+      "tasks": [
+        "Task 1 with specific context from transcript",
+        "Task 2 with pain point reference",
+        "Task 3 addressing mentioned challenge"
+      ],
+      "successMetrics": [
+        "Clients not asking for job status updates - reduction from X calls/week to zero",
+        "Response time improved from Y hours to 30 minutes",
+        "Lead qualification accuracy increased to 95%"
+      ],
+      "currentPainPoints": "Extract specific pain points from transcript",
+      "quantitativeContext": {
+        "currentVolume": "e.g., 50 inquiries per week",
+        "currentResponseTime": "e.g., 24-48 hours",
+        "desiredImprovement": "e.g., same-day response"
+      }
+    },
+    {
+      "outcomeNumber": 2,
+      "outcomeName": "Financial Operations & Bookkeeping",
+      "category": "bookkeeping",
+      "tasks": ["..."],
+      "successMetrics": ["Accurate job costing and reporting", "..."],
+      "currentPainPoints": "...",
+      "quantitativeContext": {...}
+    },
+    {
+      "outcomeNumber": 3,
+      "outcomeName": "Operational Excellence & Compliance",
+      "category": "operations",
+      "tasks": ["..."],
+      "successMetrics": ["Passing random audits on job requirement checklists", "..."],
+      "currentPainPoints": "...",
+      "quantitativeContext": {...}
+    },
+    {
+      "outcomeNumber": 4,
+      "outcomeName": "Systems & Process Documentation",
+      "category": "systems",
+      "tasks": ["Document all workflows", "Create SOP library", "Maintain process updates"],
+      "successMetrics": ["100% of processes documented", "Monthly SOP reviews completed", "Training time reduced by 50%"],
+      "currentPainPoints": "...",
+      "quantitativeContext": {...}
+    }
+  ],
+  "explanations": {
+    "whySuggested": "Explain why these core role objectives were suggested based on the transcript analysis and business context. Reference specific quotes and pain points mentioned.",
+    "recruitmentChallenges": "Detail the challenges in recruiting this person: capacity constraints (e.g., handling X volume), required skill sets (technical proficiency, industry knowledge), specialization needs (e.g., construction industry experience).",
+    "talentStructure": "Suggest if this should be split into separate roles or can be done by one talent. Indicate sourcing difficulty (1-5 scale) based on complexity and number of outcomes. Provide reasoning."
+  },
+  "outputLabel": "Define the key responsibilities and outcomes for this role",
+  "confidence": 0.85,
+  "metadata": {
+    "transcriptQuotes": [
       {
-        "quote": "Relevant transcript quote that supports this objective",
+        "quote": "Relevant quote supporting these objectives",
         "speaker": "Speaker name",
-        "context": "Why this quote is relevant"
+        "relevance": "Why this quote matters"
       }
     ]
   }
-]
+}
 
-Focus on objectives that would have the highest impact on business efficiency and complement the existing objectives.`;
+Note: Always ensure the fourth outcome is centered around Systems and Process documentation. Extract specific numbers, timeframes, and volumes from the transcript wherever mentioned.`;
   }
 
   private static parseAIObjectivesResponse(content: string): EnhancedObjective[] {
     try {
       // Extract JSON from the response
-      const jsonMatch = content.match(/\[[\s\S]*\]/);
+      const jsonMatch = content.match(/\{[\s\S]*\}/);
       if (!jsonMatch) {
-        SharedAnalysisLogger.error('No JSON array found in AI response');
+        SharedAnalysisLogger.error('No JSON object found in AI response');
         return [];
       }
 
-      const objectives = JSON.parse(jsonMatch[0]);
-      return objectives.map((obj: any) => ({
-        ...obj,
-        source: 'ai-generated' as const
-      }));
+      const response = JSON.parse(jsonMatch[0]);
+      
+      // Convert the new format to EnhancedObjective format
+      const objectives: EnhancedObjective[] = [];
+      
+      if (response.roleObjectives && Array.isArray(response.roleObjectives)) {
+        response.roleObjectives.forEach((roleObj: any) => {
+          // Create an objective for each role outcome
+          const objective: EnhancedObjective = {
+            objective: `${roleObj.outcomeName}: ${roleObj.tasks ? roleObj.tasks[0] : ''}`,
+            measurableMetric: roleObj.successMetrics ? roleObj.successMetrics[0] : '',
+            timeline: 'Within 90 days',
+            dependencies: roleObj.tasks ? roleObj.tasks.slice(1) : [],
+            priority: roleObj.outcomeNumber === 1 || roleObj.outcomeNumber === 2 ? 'high' : 'medium',
+            category: roleObj.category as any || 'operational',
+            estimatedHours: roleObj.outcomeNumber === 4 ? 15 : 25,
+            successCriteria: roleObj.successMetrics || [],
+            riskFactors: response.explanations?.recruitmentChallenges ? 
+              [response.explanations.recruitmentChallenges] : [],
+            source: 'ai-generated' as const,
+            confidence: response.confidence || 0.85,
+            evidence: response.metadata?.transcriptQuotes || []
+          };
+          objectives.push(objective);
+        });
+      }
+      
+      return objectives;
     } catch (error) {
       SharedAnalysisLogger.error('Failed to parse AI objectives response', error);
       return [];
