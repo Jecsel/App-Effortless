@@ -1202,8 +1202,8 @@ router.post("/:token/step/:stepNumber/analyze", async (req, res) => {
     // Perform AI analysis based on step
     if (step === 1) {
       // Get participant name from submission if available
-      const participantName = submission.length > 0 && submission[0].fullName 
-        ? submission[0].fullName 
+      const participantName = submission.length > 0 && submission[0].full_name 
+        ? submission[0].full_name 
         : undefined;
       
       // Add participant name to context
@@ -1217,7 +1217,7 @@ router.post("/:token/step/:stepNumber/analyze", async (req, res) => {
       const personalProfile =
         submission.length > 0
           ? {
-              fullName: submission[0].fullName || undefined,
+              fullName: submission[0].full_name || undefined,
               email: submission[0].email || undefined,
               mobile: submission[0].mobile || undefined,
               passions: submission[0].passions || undefined,
