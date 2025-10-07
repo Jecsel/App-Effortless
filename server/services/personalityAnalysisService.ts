@@ -256,6 +256,63 @@ CRITICAL INSTRUCTIONS:
 Remember: Just pure JSON, no other text. If evidence is limited, keep confidence low.`;
   }
 
+  private convertJsonToNaturalText(jsonData: any): string {
+    // Handle various JSON formats that might slip through
+    if (typeof jsonData === 'string') {
+      // Try to parse if it's a JSON string
+      try {
+        const parsed = JSON.parse(jsonData);
+        return this.convertJsonToNaturalText(parsed);
+      } catch {
+        // If it's already a string, return it
+        return jsonData;
+      }
+    }
+    
+    // Handle object with properties like tone, language, engagement
+    if (typeof jsonData === 'object' && jsonData !== null) {
+      const parts = [];
+      
+      // Convert common personality JSON fields to natural language
+      if (jsonData.tone) {
+        const tone = jsonData.tone.toLowerCase();
+        parts.push(`I communicate in a ${tone} manner`);
+      }
+      if (jsonData.language) {
+        let lang = jsonData.language;
+        // Fix common patterns
+        if (lang.toLowerCase().startsWith('uses ')) {
+          lang = `I ${lang.toLowerCase()}`;
+        } else if (!lang.toLowerCase().startsWith('i ')) {
+          lang = `I ${lang.toLowerCase()}`;
+        }
+        parts.push(lang);
+      }
+      if (jsonData.engagement) {
+        let eng = jsonData.engagement;
+        // Fix common patterns
+        if (eng.toLowerCase().startsWith('actively ') || eng.toLowerCase().startsWith('highly ')) {
+          eng = `I'm ${eng.toLowerCase()}`;
+        } else if (!eng.toLowerCase().startsWith('i ')) {
+          eng = `I ${eng.toLowerCase()}`;
+        }
+        parts.push(eng);
+      }
+      if (jsonData.description) {
+        // If there's a description field, use that as the main content
+        return jsonData.description;
+      }
+      
+      // Join all parts with periods
+      if (parts.length > 0) {
+        return parts.join('. ') + '.';
+      }
+    }
+    
+    // Fallback to string representation
+    return String(jsonData);
+  }
+
   private parseAnalysisResponse(content: any): PersonalityAnalysisResult {
     try {
       let textContent = '';
@@ -436,6 +493,19 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
           bradyKeys: parsed.personalityAnalysis?.bradyProfile ? Object.keys(parsed.personalityAnalysis.bradyProfile) : []
         });
         throw new Error('No personality content found in parsed response');
+      }
+
+      // Check if personality contains JSON structure and convert it to natural text
+      if (personality && (personality.includes('"tone"') || personality.includes('"language"') || personality.includes('"engagement"'))) {
+        try {
+          // Try to parse as JSON
+          const jsonParsed = JSON.parse(personality);
+          personality = this.convertJsonToNaturalText(jsonParsed);
+          SharedAnalysisLogger.info('Converted JSON personality to natural text');
+        } catch (e) {
+          // Not JSON or failed to parse, keep as is
+          SharedAnalysisLogger.debug('Personality field is not JSON, keeping as is');
+        }
       }
 
       // Clean up conversational prefixes from the personality text
