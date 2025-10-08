@@ -2487,6 +2487,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Interactive button visibility API endpoints
+  app.get('/api/config/interactive-button', requireAuth, async (req: any, res: any) => {
+    try {
+      const { configService } = await import('./services/configService');
+      const showButton = await configService.showInteractiveButton();
+      res.json({ showButton });
+    } catch (error) {
+      console.error('Error fetching interactive button config:', error);
+      Sentry.captureException(error);
+      res.status(500).json({ error: 'Failed to fetch interactive button configuration' });
+    }
+  });
+  
+  app.put('/api/config/interactive-button', requireAuth, async (req: any, res: any) => {
+    try {
+      const { showButton } = req.body;
+      const userId = req.user?.id;
+      
+      if (typeof showButton !== 'boolean') {
+        return res.status(400).json({ error: 'showButton must be a boolean value' });
+      }
+      
+      const { configService } = await import('./services/configService');
+      await configService.setShowInteractiveButton(showButton, userId);
+      
+      res.json({ success: true, showButton });
+    } catch (error) {
+      console.error('Error updating interactive button config:', error);
+      Sentry.captureException(error);
+      res.status(500).json({ error: 'Failed to update interactive button configuration' });
+    }
+  });
+
   // Analysis Submission API endpoints
   app.get('/api/analysis-submissions', requireAuth, async (req: any, res: any) => {
     try {
