@@ -3,7 +3,8 @@ import { SharedAnalysisLogger as Logger } from '../utils/logger';
 
 const CONFIG_KEYS = {
   USE_HARDCODED_PROMPTS: 'use_hardcoded_prompts',
-  PROMPT_MODE: 'prompt_mode' // Alternative key if you want to be more specific
+  PROMPT_MODE: 'prompt_mode', // Alternative key if you want to be more specific
+  SHOW_INTERACTIVE_BUTTON: 'show_interactive_button' // Toggle for showing/hiding interactive button in meetings table
 } as const;
 
 export class ConfigService {
@@ -111,13 +112,65 @@ export class ConfigService {
   }
 
   /**
+   * Check if interactive button should be shown in meetings table
+   */
+  async showInteractiveButton(): Promise<boolean> {
+    try {
+      const config = await this.getConfig(CONFIG_KEYS.SHOW_INTERACTIVE_BUTTON);
+      if (config) {
+        return config === 'true';
+      }
+    } catch (error) {
+      Logger.error('Error fetching interactive button config:', error);
+    }
+    
+    // Default to showing the button (true)
+    return true;
+  }
+
+  /**
+   * Set whether to show interactive button in meetings table
+   */
+  async setShowInteractiveButton(value: boolean, userId?: number): Promise<void> {
+    try {
+      const stringValue = value.toString();
+      
+      // Check if config exists
+      const existing = await storage.getAppConfig(CONFIG_KEYS.SHOW_INTERACTIVE_BUTTON);
+      
+      if (existing) {
+        await storage.updateAppConfig(CONFIG_KEYS.SHOW_INTERACTIVE_BUTTON, stringValue, userId);
+      } else {
+        await storage.createAppConfig({
+          key: CONFIG_KEYS.SHOW_INTERACTIVE_BUTTON,
+          value: stringValue,
+          description: 'Show or hide Interactive button in meetings table',
+          dataType: 'boolean',
+          category: 'ui',
+          isEditable: true,
+          lastModifiedBy: userId
+        });
+      }
+      
+      // Clear cache to reflect the change immediately
+      this.clearCache();
+      
+      Logger.info(`Interactive button visibility updated to: ${value} by user ${userId}`);
+    } catch (error) {
+      Logger.error('Error setting interactive button config:', error);
+      throw error;
+    }
+  }
+
+  /**
    * Initialize default configs if they don't exist
    */
   async initializeDefaults(): Promise<void> {
     try {
-      const existing = await storage.getAppConfig(CONFIG_KEYS.USE_HARDCODED_PROMPTS);
+      // Initialize prompt mode config
+      const existingPromptMode = await storage.getAppConfig(CONFIG_KEYS.USE_HARDCODED_PROMPTS);
       
-      if (!existing) {
+      if (!existingPromptMode) {
         await storage.createAppConfig({
           key: CONFIG_KEYS.USE_HARDCODED_PROMPTS,
           value: 'false', // Default to database prompts
@@ -128,6 +181,22 @@ export class ConfigService {
         });
         
         Logger.info('Initialized default prompt mode config');
+      }
+
+      // Initialize interactive button config
+      const existingButtonConfig = await storage.getAppConfig(CONFIG_KEYS.SHOW_INTERACTIVE_BUTTON);
+      
+      if (!existingButtonConfig) {
+        await storage.createAppConfig({
+          key: CONFIG_KEYS.SHOW_INTERACTIVE_BUTTON,
+          value: 'true', // Default to showing the button
+          description: 'Show or hide Interactive button in meetings table',
+          dataType: 'boolean',
+          category: 'ui',
+          isEditable: true
+        });
+        
+        Logger.info('Initialized default interactive button config');
       }
     } catch (error) {
       Logger.error('Error initializing default configs:', error);
