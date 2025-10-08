@@ -9816,7 +9816,21 @@ router.get("/submission/by-meeting/:meetingId", async (req, res) => {
 // Endpoint for re-analyzing a single field (for testing)
 router.post("/reanalyze-field", async (req, res) => {
   try {
-    const { shareToken, fieldName } = req.body;
+    let { shareToken, fieldName } = req.body;
+    
+    // Handle field name aliases for backward compatibility
+    const fieldNameAliases: Record<string, string> = {
+      'freeTime': 'freeTimeActivities'  // Map frontend's "freeTime" to backend's "freeTimeActivities"
+    };
+    
+    // Apply alias if one exists
+    if (fieldNameAliases[fieldName]) {
+      SharedAnalysisLogger.info("Applying field name alias", {
+        originalFieldName: fieldName,
+        mappedFieldName: fieldNameAliases[fieldName]
+      });
+      fieldName = fieldNameAliases[fieldName];
+    }
     
     SharedAnalysisLogger.info("Single field re-analysis requested", { 
       shareToken, 
