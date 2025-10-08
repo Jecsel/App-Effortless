@@ -91,7 +91,7 @@ export function SmartClientTypeSelector({
   }, [industries]);
 
   // Group client types by category for better UX
-  const groupedClientTypes = useMemo(() => {
+  const groupedClientTypes = useMemo((): Array<[string, ClientTypeDefinition[]]> => {
     const groups: Record<string, ClientTypeDefinition[]> = {
       'Government & Public': [],
       'Residential': [],
@@ -127,7 +127,7 @@ export function SmartClientTypeSelector({
           { value: 'Residential Customers', label: 'Residential Customers', description: 'Individual homeowners and tenants', industries: [] },
           { value: 'Commercial Clients', label: 'Commercial Clients', description: 'Business and commercial establishments', industries: [] },
           { value: 'Government', label: 'Government', description: 'Government and public sector', industries: [] }
-        ]]
+        ] as ClientTypeDefinition[]]
       ];
     }
     

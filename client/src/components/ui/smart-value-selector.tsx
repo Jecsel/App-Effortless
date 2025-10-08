@@ -118,12 +118,10 @@ export function SmartValueSelector({
         // Remove "Other" and all custom entries
         const filtered = safeValue.filter(v => v !== 'Other' && !isCustomEntry(v));
         onChange(filtered);
-        setShowCustomInput(false);
         setCustomInput('');
       } else {
         // Add "Other"
         onChange([...safeValue, 'Other']);
-        setShowCustomInput(true);
       }
     } else {
       if (safeValue.includes(valueId)) {

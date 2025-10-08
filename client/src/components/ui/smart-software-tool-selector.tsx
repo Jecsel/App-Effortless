@@ -58,7 +58,6 @@ export function SmartSoftwareToolSelector({
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [customInput, setCustomInput] = useState('');
-  const [showCustomInput, setShowCustomInput] = useState(false);
   const [customToolInput, setCustomToolInput] = useState('');
   const [aiSuggestions, setAiSuggestions] = useState<AISuggestion[]>([]);
   const [isLoadingAI, setIsLoadingAI] = useState(false);
@@ -76,23 +75,7 @@ export function SmartSoftwareToolSelector({
   const customEntries = value.filter(v => isCustomEntry(v));
   const hasOther = value.includes('Other');
 
-  // Check if "Other" is selected to show custom input
-  useEffect(() => {
-    // Check for both "Other" and "Other - Custom Tool" for compatibility
-    const hasOtherSelected = value.includes('Other') || value.includes('Other - Custom Tool');
-    
-    console.log('[SmartSoftwareToolSelector] Value array:', value);
-    console.log('[SmartSoftwareToolSelector] Has Other selected:', hasOtherSelected);
-    console.log('[SmartSoftwareToolSelector] Custom entries:', customEntries);
-    console.log('[SmartSoftwareToolSelector] Should show custom input:', hasOtherSelected || customEntries.length > 0);
-    
-    if (hasOtherSelected || customEntries.length > 0) {
-      setShowCustomInput(true);
-    } else {
-      setShowCustomInput(false);
-      setCustomToolInput('');
-    }
-  }, [value, customEntries.length]);
+  // No longer need to check for "Other" selection - always show custom input
 
   // Get recommended tools based on selected industries
   const recommendedTools = useMemo(() => {
@@ -189,14 +172,12 @@ export function SmartSoftwareToolSelector({
         const filtered = value.filter(v => v !== 'Other' && v !== 'Other - Custom Tool' && !isCustomEntry(v));
         console.log('[handleSelect] Removing Other, new value:', filtered);
         onChange(filtered);
-        setShowCustomInput(false);
         setCustomToolInput('');
       } else {
         // Add "Other - Custom Tool" to match the display
         const newValue = [...value, 'Other - Custom Tool'];
         console.log('[handleSelect] Adding Other, new value:', newValue);
         onChange(newValue);
-        setShowCustomInput(true);
       }
     } else {
       const newValue = value.includes(toolValue)
@@ -523,35 +504,33 @@ export function SmartSoftwareToolSelector({
         </div>
       )}
       
-      {/* Custom input field */}
-      {showCustomInput && (
-        <div className="flex gap-2 mt-2">
-          <Input
-            type="text"
-            placeholder="e.g., QuickBooks, Salesforce..."
-            value={customToolInput}
-            onChange={(e) => setCustomToolInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                handleCustomToolAdd();
-              }
-            }}
-            disabled={disabled}
-            className="flex-1"
-          />
-          <Button
-            type="button"
-            onClick={handleCustomToolAdd}
-            disabled={disabled || !customToolInput.trim()}
-            size="sm"
-            className="px-4"
-          >
-            <Plus className="w-4 h-4 mr-1" />
-            Add
-          </Button>
-        </div>
-      )}
+      {/* Custom input field - Always visible */}
+      <div className="flex gap-2 mt-2">
+        <Input
+          type="text"
+          placeholder="e.g., QuickBooks, Salesforce..."
+          value={customToolInput}
+          onChange={(e) => setCustomToolInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              handleCustomToolAdd();
+            }
+          }}
+          disabled={disabled}
+          className="flex-1"
+        />
+        <Button
+          type="button"
+          onClick={handleCustomToolAdd}
+          disabled={disabled || !customToolInput.trim()}
+          size="sm"
+          className="px-4"
+        >
+          <Plus className="w-4 h-4 mr-1" />
+          Add
+        </Button>
+      </div>
     </div>
   );
 }
