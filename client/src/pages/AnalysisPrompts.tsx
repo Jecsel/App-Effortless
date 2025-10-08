@@ -795,6 +795,7 @@ export function AnalysisPrompts() {
   const [editedFieldConfig, setEditedFieldConfig] = useState<FieldConfig | null>(null);
   const [changeReason, setChangeReason] = useState('');
   const [useHardcoded, setUseHardcoded] = useState<boolean>(false);
+  const [showInteractiveButton, setShowInteractiveButton] = useState<boolean>(true);
   const [deletePrompt, setDeletePrompt] = useState<AnalysisPrompt | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [sortedPrompts, setSortedPrompts] = useState<AnalysisPrompt[]>([]);
@@ -816,6 +817,12 @@ export function AnalysisPrompts() {
     queryKey: ['/api/config/prompt-mode'],
     enabled: true
   });
+
+  // Fetch interactive button configuration
+  const { data: buttonConfig } = useQuery<{showButton: boolean}>({
+    queryKey: ['/api/config/interactive-button'],
+    enabled: true
+  });
   
   // Update useHardcoded when data changes
   useEffect(() => {
@@ -823,6 +830,13 @@ export function AnalysisPrompts() {
       setUseHardcoded(promptModeConfig.useHardcoded);
     }
   }, [promptModeConfig]);
+
+  // Update showInteractiveButton when data changes
+  useEffect(() => {
+    if (buttonConfig && typeof buttonConfig.showButton === 'boolean') {
+      setShowInteractiveButton(buttonConfig.showButton);
+    }
+  }, [buttonConfig]);
 
   // Update prompt mode mutation
   const updatePromptModeMutation = useMutation({
@@ -848,6 +862,33 @@ export function AnalysisPrompts() {
       console.error('Prompt mode update error:', error);
       // Revert the toggle on error
       setUseHardcoded(!useHardcoded);
+    }
+  });
+
+  // Update interactive button visibility mutation
+  const updateButtonVisibilityMutation = useMutation({
+    mutationFn: async (newValue: boolean) => {
+      return apiRequest('/api/config/interactive-button', {
+        method: 'PUT',
+        data: { showButton: newValue }
+      });
+    },
+    onSuccess: (data) => {
+      toast({ 
+        title: 'Success', 
+        description: `Interactive button ${data.showButton ? 'shown' : 'hidden'} in meetings table` 
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/config/interactive-button'] });
+    },
+    onError: (error) => {
+      toast({ 
+        title: 'Error', 
+        description: 'Failed to update button visibility', 
+        variant: 'destructive' 
+      });
+      console.error('Button visibility update error:', error);
+      // Revert the toggle on error
+      setShowInteractiveButton(!showInteractiveButton);
     }
   });
 
@@ -1050,6 +1091,12 @@ export function AnalysisPrompts() {
     updatePromptModeMutation.mutate(checked);
   };
 
+  // Handle interactive button visibility toggle
+  const handleButtonVisibilityToggle = (checked: boolean) => {
+    setShowInteractiveButton(checked);
+    updateButtonVisibilityMutation.mutate(checked);
+  };
+
   const activePrompt = sortedPrompts.find((p) => p.id.toString() === activeId);
 
   return (
@@ -1109,6 +1156,44 @@ export function AnalysisPrompts() {
             </Alert>
           </CardContent>
         )}
+      </Card>
+
+      {/* Interactive Button Visibility Toggle */}
+      <Card className="mb-6">
+        <CardHeader className="pb-4">
+          <div className="flex items-center justify-between">
+            <div className="space-y-1">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Settings className="h-5 w-5" />
+                Interactive Button Display
+              </CardTitle>
+              <CardDescription>
+                Control whether to show the "Interactive" analysis button in the meetings table
+              </CardDescription>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-muted-foreground">
+                {showInteractiveButton ? 'Button Visible' : 'Button Hidden'}
+              </span>
+              <Switch
+                checked={showInteractiveButton}
+                onCheckedChange={handleButtonVisibilityToggle}
+                disabled={updateButtonVisibilityMutation.isPending}
+                data-testid="toggle-interactive-button"
+              />
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="pt-0">
+          <Alert>
+            <Info className="h-4 w-4" />
+            <AlertDescription>
+              {showInteractiveButton 
+                ? 'The "Interactive" button is currently visible in the meetings table, allowing users to start the interactive analysis workflow.' 
+                : 'The "Interactive" button is currently hidden in the meetings table. Users will not be able to start the interactive analysis workflow from there.'}
+            </AlertDescription>
+          </Alert>
+        </CardContent>
       </Card>
 
       {/* Data Structure Template */}
