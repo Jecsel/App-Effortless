@@ -2094,43 +2094,93 @@ export class UnifiedAnalysisOrchestrator {
    * Individual field re-analysis methods for single field updates
    */
   async analyzePassions(transcriptContent: string, fullName: string) {
-    const service = new PassionAnalysisService();
-    const result = await service.analyzePassionsAndInterests(transcriptContent);
-    return result;
+    try {
+      const service = new PassionAnalysisService();
+      const result = await service.analyzePassionsAndInterests(transcriptContent);
+      SharedAnalysisLogger.info('Passion re-analysis result', { 
+        hasResult: !!result, 
+        hasPassions: !!result?.passions 
+      });
+      return result || { passions: null };
+    } catch (error) {
+      SharedAnalysisLogger.error('Passion re-analysis error', error);
+      return { passions: null };
+    }
   }
 
   async analyzePersonality(transcriptContent: string, fullName: string) {
-    const service = new PersonalityAnalysisService();
-    const result = await service.analyzePersonalityAndCommunication(transcriptContent);
-    return result;
+    try {
+      const service = new PersonalityAnalysisService();
+      const result = await service.analyzePersonalityAndCommunication(transcriptContent);
+      SharedAnalysisLogger.info('Personality re-analysis result', { 
+        hasResult: !!result, 
+        hasPersonality: !!result?.personality 
+      });
+      return result || { personality: null };
+    } catch (error) {
+      SharedAnalysisLogger.error('Personality re-analysis error', error);
+      return { personality: null };
+    }
   }
 
   async analyzeTechComfort(transcriptContent: string, fullName: string) {
-    const service = new TechComfortAnalysisService();
-    const result = await service.analyzeTechComfort(transcriptContent);
-    return result;
+    try {
+      const service = new TechComfortAnalysisService();
+      const result = await service.analyzeTechComfort(transcriptContent);
+      SharedAnalysisLogger.info('Tech comfort re-analysis result', { 
+        hasResult: !!result, 
+        hasTechComfort: !!result?.techComfortLevel 
+      });
+      return result || { techComfortLevel: null };
+    } catch (error) {
+      SharedAnalysisLogger.error('Tech comfort re-analysis error', error);
+      return { techComfortLevel: null };
+    }
   }
 
   async analyzeFreeTimeActivities(transcriptContent: string, fullName: string) {
-    const service = new FreeTimeAnalysisService();
-    const result = await service.analyzeFreeTimeActivities(transcriptContent);
-    return result;
+    try {
+      const service = new FreeTimeAnalysisService();
+      const result = await service.analyzeFreeTimeActivities(transcriptContent);
+      SharedAnalysisLogger.info('Free time re-analysis result', { 
+        hasResult: !!result, 
+        hasFreeTime: !!result?.freeTimeActivities 
+      });
+      return result || { freeTimeActivities: null };
+    } catch (error) {
+      SharedAnalysisLogger.error('Free time re-analysis error', error);
+      return { freeTimeActivities: null };
+    }
   }
 
   async analyzeCurrentReading(transcriptContent: string, fullName: string) {
-    const service = new CurrentReadingAnalysisService();
-    const result = await service.analyzeCurrentReading(transcriptContent);
-    return result;
+    try {
+      const service = new CurrentReadingAnalysisService();
+      const result = await service.analyzeCurrentReading(transcriptContent);
+      SharedAnalysisLogger.info('Current reading re-analysis result', { 
+        hasResult: !!result, 
+        hasReading: !!result?.currentReading 
+      });
+      return result || { currentReading: null };
+    } catch (error) {
+      SharedAnalysisLogger.error('Current reading re-analysis error', error);
+      return { currentReading: null };
+    }
   }
 
   async analyzeBusinessOverview(transcriptContent: string, fullName: string, businessName: string) {
-    // For business overview, we need the meeting ID, so we'll return a simplified version
-    // Note: This is a simplified implementation for re-analysis
-    const service = new BusinessOverviewOrchestrator();
-    // Since we don't have meetingId here, return a simplified structure
-    return {
-      businessOverview: `Business overview for ${businessName || 'the business'}`
-    };
+    try {
+      // For business overview, we need the meeting ID, so we'll return a simplified version
+      // Note: This is a simplified implementation for re-analysis
+      const service = new BusinessOverviewOrchestrator();
+      // Since we don't have meetingId here, return a simplified structure
+      return {
+        businessOverview: `Business overview for ${businessName || 'the business'}`
+      };
+    } catch (error) {
+      SharedAnalysisLogger.error('Business overview re-analysis error', error);
+      return { businessOverview: null };
+    }
   }
   
 }
