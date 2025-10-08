@@ -4,7 +4,8 @@ import { SharedAnalysisLogger as Logger } from '../utils/logger';
 const CONFIG_KEYS = {
   USE_HARDCODED_PROMPTS: 'use_hardcoded_prompts',
   PROMPT_MODE: 'prompt_mode', // Alternative key if you want to be more specific
-  SHOW_INTERACTIVE_BUTTON: 'show_interactive_button' // Toggle for showing/hiding interactive button in meetings table
+  SHOW_INTERACTIVE_BUTTON: 'show_interactive_button', // Toggle for showing/hiding interactive button in meetings table
+  SHOW_ANALYSIS_BUTTON: 'show_analysis_button' // Toggle for showing/hiding analysis button in meetings table
 } as const;
 
 export class ConfigService {
@@ -163,6 +164,57 @@ export class ConfigService {
   }
 
   /**
+   * Check if analysis button should be shown in meetings table
+   */
+  async showAnalysisButton(): Promise<boolean> {
+    try {
+      const config = await this.getConfig(CONFIG_KEYS.SHOW_ANALYSIS_BUTTON);
+      if (config) {
+        return config === 'true';
+      }
+    } catch (error) {
+      Logger.error('Error fetching analysis button config:', error);
+    }
+    
+    // Default to showing the button (true)
+    return true;
+  }
+
+  /**
+   * Set whether to show analysis button in meetings table
+   */
+  async setShowAnalysisButton(value: boolean, userId?: number): Promise<void> {
+    try {
+      const stringValue = value.toString();
+      
+      // Check if config exists
+      const existing = await storage.getAppConfig(CONFIG_KEYS.SHOW_ANALYSIS_BUTTON);
+      
+      if (existing) {
+        await storage.updateAppConfig(CONFIG_KEYS.SHOW_ANALYSIS_BUTTON, stringValue, userId);
+      } else {
+        await storage.createAppConfig({
+          key: CONFIG_KEYS.SHOW_ANALYSIS_BUTTON,
+          value: stringValue,
+          description: 'Show or hide Analysis button in meetings table',
+          dataType: 'boolean',
+          category: 'ui',
+          isEditable: true,
+          lastModifiedBy: userId
+        });
+      }
+      
+      // Clear cache to reflect the change immediately
+      this.clearCache();
+      
+      Logger.info(`Analysis button visibility updated to: ${value} by user ${userId}`);
+    } catch (error) {
+      Logger.error('Error setting analysis button config:', error);
+      throw error;
+    }
+  }
+
+  /**
    * Initialize default configs if they don't exist
    */
   async initializeDefaults(): Promise<void> {
@@ -197,6 +249,22 @@ export class ConfigService {
         });
         
         Logger.info('Initialized default interactive button config');
+      }
+
+      // Initialize analysis button config
+      const existingAnalysisButtonConfig = await storage.getAppConfig(CONFIG_KEYS.SHOW_ANALYSIS_BUTTON);
+      
+      if (!existingAnalysisButtonConfig) {
+        await storage.createAppConfig({
+          key: CONFIG_KEYS.SHOW_ANALYSIS_BUTTON,
+          value: 'true', // Default to showing the button
+          description: 'Show or hide Analysis button in meetings table',
+          dataType: 'boolean',
+          category: 'ui',
+          isEditable: true
+        });
+        
+        Logger.info('Initialized default analysis button config');
       }
     } catch (error) {
       Logger.error('Error initializing default configs:', error);
