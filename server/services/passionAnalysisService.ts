@@ -119,11 +119,11 @@ export class PassionAnalysisService {
     if (!useHardcoded) {
       // Try to use database prompt
       SharedAnalysisLogger.info('📊 [PASSION] Attempting to use DATABASE prompt', {
-        promptKey: 'passion',
+        promptKey: 'passions',
         hasParticipantName: !!participantName
       });
       
-      const dbPrompt = await promptService.getPromptWithVariables('passion', {
+      const dbPrompt = await promptService.getPromptWithVariables('passions', {
         participantContext,
         transcript
       });
