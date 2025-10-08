@@ -82,9 +82,7 @@ export function StepBusinessCore({
       (initialData?.primaryClientTypes?.length ?? 0) > 0 ||
       (Array.isArray(initialData?.coreCompanyValues) 
         ? initialData.coreCompanyValues.length > 0
-        : typeof initialData?.coreCompanyValues === 'string' 
-          ? initialData.coreCompanyValues.length > 0
-          : false) ||
+        : false) ||
       (initialData?.currentSoftwareTools?.length ?? 0) > 0 ||
       initialData?.website ||
       initialData?.businessDescription;
@@ -554,9 +552,7 @@ export function StepBusinessCore({
       (initialData.primaryClientTypes?.length ?? 0) > 0 ||
       (Array.isArray(initialData.coreCompanyValues) 
         ? initialData.coreCompanyValues.length > 0
-        : typeof initialData.coreCompanyValues === 'string' 
-          ? initialData.coreCompanyValues.length > 0
-          : false) ||
+        : false) ||
       (initialData.currentSoftwareTools?.length ?? 0) > 0 ||
       initialData.website ||
       initialData.businessDescription ||
@@ -578,9 +574,7 @@ export function StepBusinessCore({
       (initialData.primaryClientTypes?.length ?? 0) > 0 || 
       (Array.isArray(initialData.coreCompanyValues) 
         ? initialData.coreCompanyValues.length > 0
-        : typeof initialData.coreCompanyValues === 'string' 
-          ? initialData.coreCompanyValues.length > 0
-          : false) || 
+        : false) || 
       (initialData.currentSoftwareTools?.length ?? 0) > 0
     )) {
       setHasAutoTriggered(true);
@@ -1106,10 +1100,34 @@ export function StepBusinessCore({
             log.info('Auto-populated business description from GHL', { businessDescription: data.businessDescription });
           }
           
-          // Auto-populate industry type
-          if (data.industryType && typeof data.industryType === 'string' && !form.getValues('industryType')) {
-            form.setValue('industryType', data.industryType);
-            log.info('Auto-populated industry type from GHL', { industryType: data.industryType });
+          // Auto-populate industry type - ensure it's always an array
+          if (data.industryType && !form.getValues('industryType')) {
+            // Parse if it's a JSON string, otherwise create array
+            let industryArray: string[] = [];
+            
+            if (typeof data.industryType === 'string') {
+              // Check if it's a JSON string that needs parsing
+              if (data.industryType.startsWith('[') || data.industryType.startsWith('{')) {
+                try {
+                  const parsed = JSON.parse(data.industryType);
+                  industryArray = Array.isArray(parsed) ? parsed : [parsed];
+                } catch (e) {
+                  // If JSON parsing fails, treat as single string value
+                  industryArray = [data.industryType];
+                }
+              } else {
+                // Regular string, make it an array
+                industryArray = [data.industryType];
+              }
+            } else if (Array.isArray(data.industryType)) {
+              industryArray = data.industryType;
+            }
+            
+            form.setValue('industryType', industryArray);
+            log.info('Auto-populated industry type from GHL', { 
+              original: data.industryType,
+              converted: industryArray 
+            });
           }
           
           // Auto-populate business running length
