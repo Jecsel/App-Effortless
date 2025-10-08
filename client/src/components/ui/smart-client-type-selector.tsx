@@ -57,7 +57,6 @@ export function SmartClientTypeSelector({
   const [aiSuggestion, setAiSuggestion] = useState<ClientTypeMatch | null>(null);
   const [showSuggestion, setShowSuggestion] = useState(false);
   const [open, setOpen] = useState(false);
-  const [showCustomInput, setShowCustomInput] = useState(false);
   const [customInput, setCustomInput] = useState('');
   
   const { toast } = useToast();
@@ -135,15 +134,7 @@ export function SmartClientTypeSelector({
     return nonEmptyGroups;
   }, [relevantClientTypes]);
 
-  // Check if "Other" is selected to show custom input
-  useEffect(() => {
-    if (safeValue.includes('Other - Custom')) {
-      setShowCustomInput(true);
-    } else {
-      setShowCustomInput(false);
-      setCustomInput('');
-    }
-  }, [safeValue]);
+  // No longer need to check for "Other" selection - always show custom input
 
   // AI analysis for custom input
   const analyzeCustomClientType = async (input: string) => {
@@ -195,11 +186,9 @@ export function SmartClientTypeSelector({
   const handleCustomInputAdd = () => {
     const trimmed = customInput.trim();
     if (trimmed && !safeValue.includes(trimmed)) {
-      // Remove "Other - Custom" and add the actual custom value
-      const newValues = safeValue.filter(v => v !== 'Other - Custom');
-      onChange([...newValues, trimmed]);
+      // Add the custom value to the existing values
+      onChange([...safeValue, trimmed]);
       setCustomInput('');
-      setShowCustomInput(false);
       setAiSuggestion(null);
       setShowSuggestion(false);
     }
@@ -207,10 +196,8 @@ export function SmartClientTypeSelector({
 
   const acceptAISuggestion = () => {
     if (aiSuggestion && !safeValue.includes(aiSuggestion.match)) {
-      const newValues = safeValue.filter(v => v !== 'Other - Custom');
-      onChange([...newValues, aiSuggestion.match]);
+      onChange([...safeValue, aiSuggestion.match]);
       setCustomInput('');
-      setShowCustomInput(false);
       setAiSuggestion(null);
       setShowSuggestion(false);
       toast({
@@ -368,63 +355,43 @@ export function SmartClientTypeSelector({
         </PopoverContent>
       </Popover>
 
-      {/* Custom Input Field - Only show when "Other - Custom" is selected */}
-      {showCustomInput && safeValue.includes('Other - Custom') && (
-        <div className="space-y-2">
-          <Label htmlFor="custom-client" className="text-sm font-medium">
-            Add a custom client type
-          </Label>
-          <div className="flex gap-2">
-            <div className="relative flex-1">
-              <Input
-                id="custom-client"
-                value={customInput}
-                onChange={(e) => setCustomInput(e.target.value)}
-                placeholder="e.g., Property managers, Real estate agents..."
-                disabled={disabled}
-                onKeyPress={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleCustomInputAdd();
-                  }
-                }}
-                className={cn(isAnalyzing && "pr-10")}
-              />
-              {isAnalyzing && (
-                <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                  <Loader2 className="h-4 w-4 animate-spin text-blue-500" />
-                </div>
-              )}
-            </div>
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleCustomInputAdd}
-              disabled={!customInput.trim() || disabled}
-            >
-              Add
-            </Button>
+      {/* Custom Input Field - Always visible */}
+      <div className="space-y-2">
+        <Label htmlFor="custom-client" className="text-sm font-medium">
+          Add a custom client type
+        </Label>
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <Input
+              id="custom-client"
+              value={customInput}
+              onChange={(e) => setCustomInput(e.target.value)}
+              placeholder="e.g., Property managers, Real estate agents..."
+              disabled={disabled}
+              onKeyPress={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleCustomInputAdd();
+                }
+              }}
+              className={cn(isAnalyzing && "pr-10")}
+            />
+            {isAnalyzing && (
+              <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                <Loader2 className="h-4 w-4 animate-spin text-blue-500" />
+              </div>
+            )}
           </div>
-          
-          {/* Back to predefined option */}
           <Button
             type="button"
-            variant="ghost"
             size="sm"
-            onClick={() => {
-              const filtered = safeValue.filter(v => v !== 'Other - Custom');
-              onChange(filtered);
-              setShowCustomInput(false);
-              setCustomInput('');
-              setAiSuggestion(null);
-              setShowSuggestion(false);
-            }}
-            className="text-xs text-muted-foreground hover:text-foreground"
+            onClick={handleCustomInputAdd}
+            disabled={!customInput.trim() || disabled}
           >
-            ← Remove custom option
+            Add
           </Button>
         </div>
-      )}
+      </div>
 
       {/* AI Suggestion Card */}
       {showSuggestion && aiSuggestion && (
