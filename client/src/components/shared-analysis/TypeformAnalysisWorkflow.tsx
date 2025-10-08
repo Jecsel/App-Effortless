@@ -20,6 +20,14 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import RefinementDialog from './RefinementDialog';
 import { TaskRefinementDialog } from './TaskRefinementDialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { Plus, X, Loader2, CheckCircle, Heart, Pencil, Check, RefreshCw, Sparkles } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -112,6 +120,14 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   
   // State for single field re-analysis
   const [isReAnalyzingField, setIsReAnalyzingField] = useState(false);
+  const [showPromptDialog, setShowPromptDialog] = useState(false);
+  const [lastAnalysisPrompt, setLastAnalysisPrompt] = useState<{
+    fieldName: string;
+    prompt: string;
+    aiModel?: string;
+    aiProvider?: string;
+    confidence?: number;
+  } | null>(null);
   
   const workflow = useSharedWorkflow({ shareToken, meetingId });
   const {
@@ -2064,6 +2080,18 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             ...prev,
             [`${aiField}Analysis`]: response.metadata
           }));
+          
+          // If the metadata contains the analysis prompt, show it in a dialog
+          if (response.metadata.analysisPrompt) {
+            setLastAnalysisPrompt({
+              fieldName: fieldId,
+              prompt: response.metadata.analysisPrompt,
+              aiModel: response.metadata.aiModel,
+              aiProvider: response.metadata.aiProvider,
+              confidence: response.metadata.confidence
+            });
+            setShowPromptDialog(true);
+          }
         }
         
         toast({
@@ -4237,6 +4265,56 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           onAcceptRefinement={handleAcceptTaskRefinement}
         />
       )}
+      
+      {/* AI Prompt Dialog */}
+      <Dialog open={showPromptDialog} onOpenChange={setShowPromptDialog}>
+        <DialogContent className="max-w-4xl max-h-[80vh]">
+          <DialogHeader>
+            <DialogTitle>AI Analysis Prompt</DialogTitle>
+            <DialogDescription>
+              This is the prompt that was used to re-analyze the {lastAnalysisPrompt?.fieldName} field.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            {lastAnalysisPrompt && (
+              <>
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium text-gray-600">Field:</span>
+                    <span className="text-sm">{lastAnalysisPrompt.fieldName}</span>
+                  </div>
+                  {lastAnalysisPrompt.aiProvider && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium text-gray-600">AI Provider:</span>
+                      <span className="text-sm">{lastAnalysisPrompt.aiProvider}</span>
+                    </div>
+                  )}
+                  {lastAnalysisPrompt.aiModel && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium text-gray-600">Model:</span>
+                      <span className="text-sm">{lastAnalysisPrompt.aiModel}</span>
+                    </div>
+                  )}
+                  {lastAnalysisPrompt.confidence !== undefined && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium text-gray-600">Confidence:</span>
+                      <span className="text-sm">{Math.round(lastAnalysisPrompt.confidence * 100)}%</span>
+                    </div>
+                  )}
+                </div>
+                <div className="border rounded-lg p-4 bg-gray-50">
+                  <h4 className="text-sm font-medium text-gray-700 mb-2">Prompt:</h4>
+                  <ScrollArea className="h-[400px] w-full">
+                    <pre className="text-sm whitespace-pre-wrap font-mono text-gray-800">
+                      {lastAnalysisPrompt.prompt}
+                    </pre>
+                  </ScrollArea>
+                </div>
+              </>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

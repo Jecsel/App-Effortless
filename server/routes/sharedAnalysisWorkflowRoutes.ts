@@ -9966,10 +9966,87 @@ router.post("/reanalyze-field", async (req, res) => {
       resultLength: analysisResult ? analysisResult.length : 0,
     });
 
-    // Return the analysis result
+    // Extract the main value and metadata
+    let value = analysisResult;
+    let metadata = null;
+    
+    // Check if the result has the analysis structure with metadata
+    if (analysisResult && typeof analysisResult === 'object') {
+      // For passion, personality, etc. the structure is { fieldName: value, analysisPrompt, ... }
+      if (fieldName === 'passions' && analysisResult.passions !== undefined) {
+        value = analysisResult.passions;
+        metadata = {
+          analysisPrompt: analysisResult.analysisPrompt,
+          aiProvider: analysisResult.aiProvider,
+          aiModel: analysisResult.aiModel,
+          confidence: analysisResult.confidence,
+          sourceQuotes: analysisResult.sourceQuotes,
+          summary: analysisResult.summary,
+          analysisTimestamp: analysisResult.analysisTimestamp
+        };
+      } else if (fieldName === 'personality' && analysisResult.personality !== undefined) {
+        value = analysisResult.personality;
+        metadata = {
+          analysisPrompt: analysisResult.analysisPrompt,
+          aiProvider: analysisResult.aiProvider,
+          aiModel: analysisResult.aiModel,
+          confidence: analysisResult.confidence,
+          sourceQuotes: analysisResult.sourceQuotes,
+          summary: analysisResult.summary,
+          analysisTimestamp: analysisResult.analysisTimestamp
+        };
+      } else if (fieldName === 'techComfortLevel' && analysisResult.techComfortLevel !== undefined) {
+        value = analysisResult.techComfortLevel;
+        metadata = {
+          analysisPrompt: analysisResult.analysisPrompt,
+          aiProvider: analysisResult.aiProvider,
+          aiModel: analysisResult.aiModel,
+          confidence: analysisResult.confidence,
+          sourceQuotes: analysisResult.sourceQuotes,
+          summary: analysisResult.summary,
+          analysisTimestamp: analysisResult.analysisTimestamp
+        };
+      } else if (fieldName === 'freeTimeActivities' && analysisResult.freeTimeActivities !== undefined) {
+        value = analysisResult.freeTimeActivities;
+        metadata = {
+          analysisPrompt: analysisResult.analysisPrompt,
+          aiProvider: analysisResult.aiProvider,
+          aiModel: analysisResult.aiModel,
+          confidence: analysisResult.confidence,
+          sourceQuotes: analysisResult.sourceQuotes,
+          summary: analysisResult.summary,
+          analysisTimestamp: analysisResult.analysisTimestamp
+        };
+      } else if (fieldName === 'currentReading' && analysisResult.currentReading !== undefined) {
+        value = analysisResult.currentReading;
+        metadata = {
+          analysisPrompt: analysisResult.analysisPrompt,
+          aiProvider: analysisResult.aiProvider,
+          aiModel: analysisResult.aiModel,
+          confidence: analysisResult.confidence,
+          sourceQuotes: analysisResult.sourceQuotes,
+          summary: analysisResult.summary,
+          analysisTimestamp: analysisResult.analysisTimestamp
+        };
+      } else if (fieldName === 'businessOverview' && analysisResult.businessOverview !== undefined) {
+        value = analysisResult.businessOverview;
+        metadata = {
+          analysisPrompt: analysisResult.analysisPrompt,
+          aiProvider: analysisResult.aiProvider,
+          aiModel: analysisResult.aiModel,
+          confidence: analysisResult.confidence,
+          sourceQuotes: analysisResult.sourceQuotes,
+          summary: analysisResult.summary,
+          analysisTimestamp: analysisResult.analysisTimestamp
+        };
+      }
+    }
+
+    // Return the analysis result with metadata
     res.json({
       success: true,
-      value: analysisResult,
+      value: value,
+      metadata: metadata,
       message: `Successfully re-analyzed ${fieldName}`,
     });
   } catch (error) {
