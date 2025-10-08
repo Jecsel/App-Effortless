@@ -181,11 +181,7 @@ export function SmartIndustryMultiSelector({
       // Check if this custom entry already exists
       if (!safeValue.includes(customEntry)) {
         const newValues = [...safeValue];
-        // Ensure "Other" is selected when adding custom entries
-        if (!newValues.includes('Other')) {
-          newValues.push('Other');
-        }
-        // Add the custom entry
+        // Add the custom entry directly without requiring "Other"
         newValues.push(customEntry);
         onChange(newValues);
         setCustomInput('');
@@ -213,10 +209,7 @@ export function SmartIndustryMultiSelector({
         // Add as predefined industry
         newValues.push(aiSuggestion.match);
       } else {
-        // Add as custom entry
-        if (!newValues.includes('Other')) {
-          newValues.push('Other');
-        }
+        // Add as custom entry directly without requiring "Other"
         newValues.push(makeCustomEntry(aiSuggestion.match));
       }
       onChange(newValues);
