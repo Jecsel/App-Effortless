@@ -79,7 +79,6 @@ export function SmartIndustryMultiSelector({
   }, [value]);
   const [open, setOpen] = useState(false);
   const [customInput, setCustomInput] = useState('');
-  const [showCustomInput, setShowCustomInput] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [aiSuggestion, setAiSuggestion] = useState<IndustryMatch | null>(null);
   const [showSuggestion, setShowSuggestion] = useState(false);
@@ -96,15 +95,6 @@ export function SmartIndustryMultiSelector({
   const customEntries = safeValue.filter(v => isCustomEntry(v));
   const hasOther = safeValue.includes('Other');
 
-  // Check if "Other" is selected to show custom input
-  useEffect(() => {
-    if (safeValue.includes('Other') || customEntries.length > 0) {
-      setShowCustomInput(true);
-    } else {
-      setShowCustomInput(false);
-      setCustomInput('');
-    }
-  }, [safeValue, customEntries.length]);
 
   // AI analysis for custom input
   const analyzeCustomInput = async (input: string) => {
@@ -135,14 +125,14 @@ export function SmartIndustryMultiSelector({
 
   // Debounced analysis trigger
   useEffect(() => {
-    if (!showCustomInput || !customInput) return;
+    if (!customInput) return;
     
     const timer = setTimeout(() => {
       analyzeCustomInput(customInput);
     }, 1000);
     
     return () => clearTimeout(timer);
-  }, [customInput, showCustomInput]);
+  }, [customInput]);
 
   const handleIndustryToggle = (industry: string) => {
     const currentValues = [...safeValue];
@@ -154,14 +144,12 @@ export function SmartIndustryMultiSelector({
           v !== 'Other' && !isCustomEntry(v)
         );
         onChange(filtered);
-        setShowCustomInput(false);
         setCustomInput('');
         setAiSuggestion(null);
         setShowSuggestion(false);
       } else {
         // Add "Other"
         onChange([...currentValues, 'Other']);
-        setShowCustomInput(true);
       }
     } else {
       if (currentValues.includes(industry)) {
