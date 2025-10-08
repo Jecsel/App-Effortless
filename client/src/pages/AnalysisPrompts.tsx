@@ -796,6 +796,7 @@ export function AnalysisPrompts() {
   const [changeReason, setChangeReason] = useState('');
   const [useHardcoded, setUseHardcoded] = useState<boolean>(false);
   const [showInteractiveButton, setShowInteractiveButton] = useState<boolean>(true);
+  const [showAnalysisButton, setShowAnalysisButton] = useState<boolean>(true);
   const [deletePrompt, setDeletePrompt] = useState<AnalysisPrompt | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [sortedPrompts, setSortedPrompts] = useState<AnalysisPrompt[]>([]);
@@ -823,6 +824,12 @@ export function AnalysisPrompts() {
     queryKey: ['/api/config/interactive-button'],
     enabled: true
   });
+
+  // Fetch analysis button configuration
+  const { data: analysisButtonConfig } = useQuery<{showButton: boolean}>({
+    queryKey: ['/api/config/analysis-button'],
+    enabled: true
+  });
   
   // Update useHardcoded when data changes
   useEffect(() => {
@@ -837,6 +844,13 @@ export function AnalysisPrompts() {
       setShowInteractiveButton(buttonConfig.showButton);
     }
   }, [buttonConfig]);
+
+  // Update showAnalysisButton when data changes
+  useEffect(() => {
+    if (analysisButtonConfig && typeof analysisButtonConfig.showButton === 'boolean') {
+      setShowAnalysisButton(analysisButtonConfig.showButton);
+    }
+  }, [analysisButtonConfig]);
 
   // Update prompt mode mutation
   const updatePromptModeMutation = useMutation({
@@ -889,6 +903,33 @@ export function AnalysisPrompts() {
       console.error('Button visibility update error:', error);
       // Revert the toggle on error
       setShowInteractiveButton(!showInteractiveButton);
+    }
+  });
+
+  // Update analysis button visibility mutation
+  const updateAnalysisButtonVisibilityMutation = useMutation({
+    mutationFn: async (newValue: boolean) => {
+      return apiRequest('/api/config/analysis-button', {
+        method: 'PUT',
+        data: { showButton: newValue }
+      });
+    },
+    onSuccess: (data) => {
+      toast({ 
+        title: 'Success', 
+        description: `Analysis button ${data.showButton ? 'shown' : 'hidden'} in meetings table` 
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/config/analysis-button'] });
+    },
+    onError: (error) => {
+      toast({ 
+        title: 'Error', 
+        description: 'Failed to update analysis button visibility', 
+        variant: 'destructive' 
+      });
+      console.error('Analysis button visibility update error:', error);
+      // Revert the toggle on error
+      setShowAnalysisButton(!showAnalysisButton);
     }
   });
 
@@ -1097,6 +1138,12 @@ export function AnalysisPrompts() {
     updateButtonVisibilityMutation.mutate(checked);
   };
 
+  // Handle analysis button visibility toggle
+  const handleAnalysisButtonToggle = (checked: boolean) => {
+    setShowAnalysisButton(checked);
+    updateAnalysisButtonVisibilityMutation.mutate(checked);
+  };
+
   const activePrompt = sortedPrompts.find((p) => p.id.toString() === activeId);
 
   return (
@@ -1191,6 +1238,44 @@ export function AnalysisPrompts() {
               {showInteractiveButton 
                 ? 'The "Interactive" button is currently visible in the meetings table, allowing users to start the interactive analysis workflow.' 
                 : 'The "Interactive" button is currently hidden in the meetings table. Users will not be able to start the interactive analysis workflow from there.'}
+            </AlertDescription>
+          </Alert>
+        </CardContent>
+      </Card>
+
+      {/* Analysis Button Visibility Toggle */}
+      <Card className="mb-6">
+        <CardHeader className="pb-4">
+          <div className="flex items-center justify-between">
+            <div className="space-y-1">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Settings className="h-5 w-5" />
+                Analysis Button Display
+              </CardTitle>
+              <CardDescription>
+                Control whether to show the "Analysis" button in the meetings table
+              </CardDescription>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-muted-foreground">
+                {showAnalysisButton ? 'Button Visible' : 'Button Hidden'}
+              </span>
+              <Switch
+                checked={showAnalysisButton}
+                onCheckedChange={handleAnalysisButtonToggle}
+                disabled={updateAnalysisButtonVisibilityMutation.isPending}
+                data-testid="toggle-analysis-button"
+              />
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="pt-0">
+          <Alert>
+            <Info className="h-4 w-4" />
+            <AlertDescription>
+              {showAnalysisButton 
+                ? 'The "Analysis" button is currently visible in the meetings table, allowing users to analyze meetings with AI.' 
+                : 'The "Analysis" button is currently hidden in the meetings table. Users will not be able to start AI analysis from there.'}
             </AlertDescription>
           </Alert>
         </CardContent>
