@@ -3,6 +3,9 @@ import { eq } from 'drizzle-orm';
 import { db } from '../db';
 import { transcripts, meetingClientLinks, ghlContacts } from '../../shared/schema';
 import { TeamStructureAnalysisService } from './teamStructureAnalysisService';
+import { CurrentChallengesAnalysisService } from './currentChallengesAnalysisService';
+import { Goals12MonthsAnalysisService } from './goals12MonthsAnalysisService';
+import { TimeAllocationAnalysisService } from './timeAllocationAnalysisService';
 import { promptService } from './promptService';
 import { configService } from './configService';
 
@@ -77,60 +80,160 @@ export class OperationalInsightsAnalysisService {
         };
       }
 
-      // Analyze transcript for operational insights
-      const analysis = await this.analyzeTranscriptForOperationalInsights(transcriptData);
-      
-      // Add team structure and busy impact analysis
-      let teamStructureAnalysis = null;
-      try {
+      // Run all individual field analyses in parallel for efficiency
+      const [currentChallengesResult, goals12MonthsResult, timeAllocationResult, teamStructureResult] = await Promise.all([
+        // Current Challenges Analysis
+        (async () => {
+          try {
+            console.log('[OperationalInsightsAnalysisService] Running current challenges analysis');
+            const service = new CurrentChallengesAnalysisService(meetingId, transcriptData.rawText);
+            return await service.analyzeCurrentChallenges();
+          } catch (error) {
+            console.error('[OperationalInsightsAnalysisService] Current challenges analysis failed:', error);
+            return null;
+          }
+        })(),
         
-        const teamAnalysisService = new TeamStructureAnalysisService(meetingId, transcriptData.rawText);
-        teamStructureAnalysis = await teamAnalysisService.analyzeTeamStructureAndImpact();
+        // 12-Month Goals Analysis
+        (async () => {
+          try {
+            console.log('[OperationalInsightsAnalysisService] Running 12-month goals analysis');
+            const service = new Goals12MonthsAnalysisService(meetingId, transcriptData.rawText);
+            return await service.analyzeGoals12Months();
+          } catch (error) {
+            console.error('[OperationalInsightsAnalysisService] 12-month goals analysis failed:', error);
+            return null;
+          }
+        })(),
         
-      } catch (error) {
+        // Time Allocation Analysis
+        (async () => {
+          try {
+            console.log('[OperationalInsightsAnalysisService] Running time allocation analysis');
+            const service = new TimeAllocationAnalysisService(meetingId, transcriptData.rawText);
+            return await service.analyzeTimeAllocation();
+          } catch (error) {
+            console.error('[OperationalInsightsAnalysisService] Time allocation analysis failed:', error);
+            return null;
+          }
+        })(),
         
-      }
+        // Team Structure and Busy Impact Analysis
+        (async () => {
+          try {
+            console.log('[OperationalInsightsAnalysisService] Running team structure analysis');
+            const service = new TeamStructureAnalysisService(meetingId, transcriptData.rawText);
+            return await service.analyzeTeamStructureAndImpact();
+          } catch (error) {
+            console.error('[OperationalInsightsAnalysisService] Team structure analysis failed:', error);
+            return null;
+          }
+        })()
+      ]);
       
       // Combine all analysis results
-      const combinedAnalysis = {
-        ...(analysis || {}),
-        confidence: analysis?.confidence || 0,
-        source: 'transcript' as const
+      const combinedAnalysis: OperationalInsightsAnalysis = {
+        confidence: 0,
+        source: 'transcript' as const,
+        metadata: {}
       };
 
-      // Add team structure and busy impact data if available
-      if (teamStructureAnalysis) {
+      // Add current challenges if available
+      if (currentChallengesResult) {
+        combinedAnalysis.currentChallenges = currentChallengesResult.challenges;
+        combinedAnalysis.confidence = Math.max(combinedAnalysis.confidence, currentChallengesResult.confidence);
+        
+        combinedAnalysis.metadata.currentChallengesAnalysis = {
+          confidence: currentChallengesResult.confidence,
+          sourceQuotes: currentChallengesResult.sourceQuotes,
+          summary: currentChallengesResult.summary,
+          logicSummary: 'Extracted current business challenges from transcript',
+          analysisTimestamp: currentChallengesResult.analysisTimestamp,
+          aiModel: currentChallengesResult.aiModel,
+          aiProvider: currentChallengesResult.aiProvider,
+          analysisPrompt: currentChallengesResult.analysisPrompt
+        };
+      }
+
+      // Add 12-month goals if available
+      if (goals12MonthsResult) {
+        combinedAnalysis.goals12Months = goals12MonthsResult.goals12Months;
+        combinedAnalysis.confidence = Math.max(combinedAnalysis.confidence, goals12MonthsResult.confidence);
+        
+        combinedAnalysis.metadata.goals12MonthsAnalysis = {
+          confidence: goals12MonthsResult.confidence,
+          sourceQuotes: goals12MonthsResult.sourceQuotes,
+          summary: goals12MonthsResult.summary,
+          logicSummary: goals12MonthsResult.logicSummary,
+          analysisTimestamp: goals12MonthsResult.analysisTimestamp,
+          aiModel: goals12MonthsResult.aiModel,
+          aiProvider: goals12MonthsResult.aiProvider,
+          analysisPrompt: goals12MonthsResult.analysisPrompt
+        };
+      }
+
+      // Add time allocation if available
+      if (timeAllocationResult) {
+        combinedAnalysis.timeAllocation = timeAllocationResult.timeAllocation;
+        combinedAnalysis.confidence = Math.max(combinedAnalysis.confidence, timeAllocationResult.confidence);
+        
+        combinedAnalysis.metadata.timeAllocationAnalysis = {
+          confidence: timeAllocationResult.confidence,
+          sourceQuotes: timeAllocationResult.sourceQuotes,
+          summary: timeAllocationResult.summary,
+          logicSummary: timeAllocationResult.logicSummary,
+          analysisTimestamp: timeAllocationResult.analysisTimestamp,
+          aiModel: timeAllocationResult.aiModel,
+          aiProvider: timeAllocationResult.aiProvider,
+          analysisPrompt: timeAllocationResult.analysisPrompt
+        };
+      }
+
+      // Add team structure and busy impact if available
+      if (teamStructureResult) {
         combinedAnalysis.teamStructure = {
-          totalEmployees: teamStructureAnalysis.teamStructure.totalEmployees,
-          roles: teamStructureAnalysis.teamStructure.roles || [],
-          others: teamStructureAnalysis.teamStructure.otherTeamDetails,
-          confidence: teamStructureAnalysis.teamStructure.confidence,
-          sourceQuotes: teamStructureAnalysis.teamStructure.evidence || []
+          totalEmployees: teamStructureResult.teamStructure.totalEmployees,
+          roles: teamStructureResult.teamStructure.roles || [],
+          others: teamStructureResult.teamStructure.otherTeamDetails,
+          confidence: teamStructureResult.teamStructure.confidence,
+          sourceQuotes: teamStructureResult.teamStructure.evidence || []
         };
         
         combinedAnalysis.busyImpact = {
-          quoteResponseTimes: teamStructureAnalysis.busyImpact.quoteResponseTime,
-          jobUpdateFrequency: teamStructureAnalysis.busyImpact.jobUpdateFrequency,
-          customerCommunication: teamStructureAnalysis.busyImpact.customerCommunicationQuality,
-          confidence: teamStructureAnalysis.busyImpact.confidence,
-          sourceQuotes: teamStructureAnalysis.busyImpact.evidence || []
+          quoteResponseTimes: teamStructureResult.busyImpact.quoteResponseTime,
+          jobUpdateFrequency: teamStructureResult.busyImpact.jobUpdateFrequency,
+          customerCommunication: teamStructureResult.busyImpact.customerCommunicationQuality,
+          confidence: teamStructureResult.busyImpact.confidence,
+          sourceQuotes: teamStructureResult.busyImpact.evidence || []
         };
 
+        combinedAnalysis.confidence = Math.max(combinedAnalysis.confidence, teamStructureResult.teamStructure.confidence);
+
         // Add metadata for AI indicators
-        combinedAnalysis.metadata = {
-          teamStructureAnalysis: {
-            confidence: teamStructureAnalysis.teamStructure.confidence,
-            sourceQuotes: teamStructureAnalysis.teamStructure.evidence || [],
-            summary: `Team structure analysis`,
-            logicSummary: `Extracted team structure information from transcript`
-          },
-          busyImpactAnalysis: {
-            confidence: teamStructureAnalysis.busyImpact.confidence,
-            sourceQuotes: teamStructureAnalysis.busyImpact.evidence || [],
-            summary: `Busy impact analysis`,
-            logicSummary: `Extracted business impact information from transcript`
-          }
+        combinedAnalysis.metadata.teamStructureAnalysis = {
+          confidence: teamStructureResult.teamStructure.confidence,
+          sourceQuotes: teamStructureResult.teamStructure.evidence || [],
+          summary: `Team structure analysis`,
+          logicSummary: `Extracted team structure information from transcript`
         };
+        
+        combinedAnalysis.metadata.busyImpactAnalysis = {
+          confidence: teamStructureResult.busyImpact.confidence,
+          sourceQuotes: teamStructureResult.busyImpact.evidence || [],
+          summary: `Busy impact analysis`,
+          logicSummary: `Extracted business impact information from transcript`
+        };
+      }
+      
+      // Calculate overall confidence as average of all field confidences
+      const fieldConfidences = [];
+      if (currentChallengesResult) fieldConfidences.push(currentChallengesResult.confidence);
+      if (goals12MonthsResult) fieldConfidences.push(goals12MonthsResult.confidence);
+      if (timeAllocationResult) fieldConfidences.push(timeAllocationResult.confidence);
+      if (teamStructureResult) fieldConfidences.push(teamStructureResult.teamStructure.confidence);
+      
+      if (fieldConfidences.length > 0) {
+        combinedAnalysis.confidence = fieldConfidences.reduce((a, b) => a + b, 0) / fieldConfidences.length;
       }
       
       return combinedAnalysis;
