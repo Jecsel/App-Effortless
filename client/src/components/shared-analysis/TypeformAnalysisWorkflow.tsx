@@ -2047,8 +2047,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         method: 'POST',
         data: {
           shareToken,
-          fieldName: aiField,
-          meetingId
+          fieldName: aiField
         }
       });
       
@@ -2084,7 +2083,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     } finally {
       setIsReAnalyzingField(false);
     }
-  }, [shareToken, meetingId, toast]);
+  }, [shareToken, toast]);
 
   const handleReAnalyzeObjectives = useCallback(async () => {
     console.log('🚀 Re-analyze button clicked!', {

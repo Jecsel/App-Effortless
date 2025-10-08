@@ -9816,29 +9816,44 @@ router.get("/submission/by-meeting/:meetingId", async (req, res) => {
 // Endpoint for re-analyzing a single field (for testing)
 router.post("/reanalyze-field", async (req, res) => {
   try {
-    const { shareToken, fieldName, meetingId } = req.body;
+    const { shareToken, fieldName } = req.body;
     
     SharedAnalysisLogger.info("Single field re-analysis requested", { 
       shareToken, 
-      fieldName, 
-      meetingId 
+      fieldName 
     });
 
-    // Get the meeting and transcript
+    // First, get the meeting ID from the shareToken
+    const submission = await db
+      .select({
+        meetingId: sharedAnalysisWorkflowSubmissions.meetingId,
+        fullName: sharedAnalysisWorkflowSubmissions.fullName,
+        businessName: sharedAnalysisWorkflowSubmissions.businessName,
+      })
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken))
+      .limit(1);
+      
+    if (!submission.length || !submission[0].meetingId) {
+      return res.status(404).json({
+        success: false,
+        message: "Submission or meeting not found for this share token",
+      });
+    }
+    
+    const submissionMeetingId = submission[0].meetingId;
+    const fullName = submission[0].fullName || "Unknown";
+    const businessName = submission[0].businessName || "Unknown Business";
+
+    // Get the transcript for this meeting
     const meetingData = await db
       .select({
         id: meetings.id,
         transcriptContent: transcripts.content,
-        fullName: sharedAnalysisWorkflowSubmissions.fullName,
-        businessName: sharedAnalysisWorkflowSubmissions.businessName,
       })
       .from(meetings)
       .leftJoin(transcripts, eq(meetings.id, transcripts.meetingId))
-      .leftJoin(
-        sharedAnalysisWorkflowSubmissions,
-        eq(meetings.id, sharedAnalysisWorkflowSubmissions.meetingId)
-      )
-      .where(eq(meetings.id, meetingId))
+      .where(eq(meetings.id, submissionMeetingId))
       .limit(1);
 
     if (!meetingData.length || !meetingData[0].transcriptContent) {
@@ -9849,8 +9864,6 @@ router.post("/reanalyze-field", async (req, res) => {
     }
 
     const transcriptContent = meetingData[0].transcriptContent;
-    const fullName = meetingData[0].fullName || "Unknown";
-    const businessName = meetingData[0].businessName || "Unknown Business";
 
     // Initialize the UnifiedAnalysisOrchestrator
     const orchestrator = new UnifiedAnalysisOrchestrator();
