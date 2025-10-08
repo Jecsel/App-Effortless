@@ -9961,6 +9961,35 @@ router.post("/reanalyze-field", async (req, res) => {
         );
         return result?.businessOverview || null;
       },
+      // Step 3 fields
+      currentChallenges: async () => {
+        const result = await orchestrator.analyzeCurrentChallenges(
+          transcriptContent,
+          submissionMeetingId
+        );
+        return result || null;
+      },
+      goals12Months: async () => {
+        const result = await orchestrator.analyzeGoals12Months(
+          transcriptContent,
+          submissionMeetingId
+        );
+        return result || null;
+      },
+      timeAllocation: async () => {
+        const result = await orchestrator.analyzeTimeAllocation(
+          transcriptContent,
+          submissionMeetingId
+        );
+        return result || null;
+      },
+      teamStructure: async () => {
+        const result = await orchestrator.analyzeTeamStructure(
+          transcriptContent,
+          submissionMeetingId
+        );
+        return result || null;
+      },
     };
 
     // Check if we have an analyzer for this field
@@ -10052,6 +10081,57 @@ router.post("/reanalyze-field", async (req, res) => {
           sourceQuotes: analysisResult.sourceQuotes,
           summary: analysisResult.summary,
           analysisTimestamp: analysisResult.analysisTimestamp
+        };
+      } else if (fieldName === 'currentChallenges' && analysisResult.challenges !== undefined) {
+        // Current challenges returns { challenges, confidence, sourceQuotes, ... }
+        value = analysisResult.challenges;
+        metadata = {
+          analysisPrompt: analysisResult.analysisPrompt,
+          aiProvider: analysisResult.aiProvider,
+          aiModel: analysisResult.aiModel,
+          confidence: analysisResult.confidence,
+          sourceQuotes: analysisResult.sourceQuotes,
+          summary: analysisResult.summary,
+          analysisTimestamp: analysisResult.analysisTimestamp
+        };
+      } else if (fieldName === 'goals12Months' && analysisResult.goals12Months !== undefined) {
+        // Goals12Months returns { goals12Months: { transcriptGoals, industryBenchmarkGoals, suggestedGoals }, ... }
+        value = analysisResult.goals12Months;
+        metadata = {
+          analysisPrompt: analysisResult.analysisPrompt,
+          aiProvider: analysisResult.aiProvider,
+          aiModel: analysisResult.aiModel,
+          confidence: analysisResult.confidence,
+          sourceQuotes: analysisResult.sourceQuotes,
+          summary: analysisResult.summary,
+          logicSummary: analysisResult.logicSummary,
+          analysisTimestamp: analysisResult.analysisTimestamp
+        };
+      } else if (fieldName === 'timeAllocation' && analysisResult.timeAllocation !== undefined) {
+        // Time allocation returns { timeAllocation: { adminWork, clientWork, businessDevelopment, other }, ... }
+        value = analysisResult.timeAllocation;
+        metadata = {
+          analysisPrompt: analysisResult.analysisPrompt,
+          aiProvider: analysisResult.aiProvider,
+          aiModel: analysisResult.aiModel,
+          confidence: analysisResult.confidence,
+          sourceQuotes: analysisResult.sourceQuotes,
+          summary: analysisResult.summary,
+          logicSummary: analysisResult.logicSummary,
+          analysisTimestamp: analysisResult.analysisTimestamp
+        };
+      } else if (fieldName === 'teamStructure' && (analysisResult.teamStructure !== undefined || analysisResult.busyImpact !== undefined)) {
+        // Team structure returns both teamStructure and busyImpact
+        value = {
+          teamStructure: analysisResult.teamStructure,
+          busyImpact: analysisResult.busyImpact
+        };
+        metadata = {
+          confidence: analysisResult.teamStructure?.confidence || analysisResult.busyImpact?.confidence || 0,
+          sourceQuotes: [
+            ...(analysisResult.teamStructure?.evidence || []),
+            ...(analysisResult.busyImpact?.evidence || [])
+          ]
         };
       }
     }

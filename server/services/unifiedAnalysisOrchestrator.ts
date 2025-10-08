@@ -5,6 +5,9 @@ import { TechComfortAnalysisService } from './techComfortAnalysisService';
 import { FreeTimeAnalysisService } from './freeTimeAnalysisService';
 import { CurrentReadingAnalysisService } from './currentReadingAnalysisService';
 import { TeamStructureAnalysisService } from './teamStructureAnalysisService';
+import { CurrentChallengesAnalysisService } from './currentChallengesAnalysisService';
+import { Goals12MonthsAnalysisService } from './goals12MonthsAnalysisService';
+import { TimeAllocationAnalysisService } from './timeAllocationAnalysisService';
 import { WorkHoursAnalysisService } from './workHoursAnalysisService';
 import { WebsiteAnalysisService } from './websiteAnalysisService';
 import { SocialMediaDiscoveryService } from './socialMediaDiscoveryService';
@@ -2206,6 +2209,70 @@ export class UnifiedAnalysisOrchestrator {
     } catch (error) {
       SharedAnalysisLogger.error('Business overview re-analysis error', error);
       return { businessOverview: null };
+    }
+  }
+
+  async analyzeCurrentChallenges(transcriptContent: string, meetingId: number) {
+    try {
+      SharedAnalysisLogger.info('Starting current challenges re-analysis');
+      const service = new CurrentChallengesAnalysisService(meetingId, transcriptContent);
+      const result = await service.analyzeCurrentChallenges();
+      SharedAnalysisLogger.info('Current challenges re-analysis result', { 
+        hasResult: !!result, 
+        challengesCount: result?.challenges?.length || 0
+      });
+      return result || { challenges: [], confidence: 0 };
+    } catch (error) {
+      SharedAnalysisLogger.error('Current challenges re-analysis error', error);
+      return { challenges: [], confidence: 0 };
+    }
+  }
+
+  async analyzeGoals12Months(transcriptContent: string, meetingId: number) {
+    try {
+      SharedAnalysisLogger.info('Starting 12-month goals re-analysis');
+      const service = new Goals12MonthsAnalysisService(meetingId, transcriptContent);
+      const result = await service.analyzeGoals12Months();
+      SharedAnalysisLogger.info('12-month goals re-analysis result', { 
+        hasResult: !!result, 
+        hasGoals: !!result?.goals12Months
+      });
+      return result || { goals12Months: null, confidence: 0 };
+    } catch (error) {
+      SharedAnalysisLogger.error('12-month goals re-analysis error', error);
+      return { goals12Months: null, confidence: 0 };
+    }
+  }
+
+  async analyzeTimeAllocation(transcriptContent: string, meetingId: number) {
+    try {
+      SharedAnalysisLogger.info('Starting time allocation re-analysis');
+      const service = new TimeAllocationAnalysisService(meetingId, transcriptContent);
+      const result = await service.analyzeTimeAllocation();
+      SharedAnalysisLogger.info('Time allocation re-analysis result', { 
+        hasResult: !!result, 
+        hasAllocation: !!result?.timeAllocation
+      });
+      return result || { timeAllocation: null, confidence: 0 };
+    } catch (error) {
+      SharedAnalysisLogger.error('Time allocation re-analysis error', error);
+      return { timeAllocation: null, confidence: 0 };
+    }
+  }
+
+  async analyzeTeamStructure(transcriptContent: string, meetingId: number) {
+    try {
+      SharedAnalysisLogger.info('Starting team structure re-analysis');
+      const service = new TeamStructureAnalysisService(meetingId, transcriptContent);
+      const result = await service.analyzeTeamStructureAndImpact();
+      SharedAnalysisLogger.info('Team structure re-analysis result', { 
+        hasResult: !!result, 
+        hasTeamStructure: !!result?.teamStructure
+      });
+      return result || { teamStructure: null, busyImpact: null };
+    } catch (error) {
+      SharedAnalysisLogger.error('Team structure re-analysis error', error);
+      return { teamStructure: null, busyImpact: null };
     }
   }
   
