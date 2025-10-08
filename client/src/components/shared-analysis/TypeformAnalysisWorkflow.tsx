@@ -110,6 +110,9 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   // Track which steps have been marked as complete
   const [completedSteps, setCompletedSteps] = useState<Set<number>>(new Set());
   
+  // State for single field re-analysis
+  const [isReAnalyzingField, setIsReAnalyzingField] = useState(false);
+  
   const workflow = useSharedWorkflow({ shareToken, meetingId });
   const {
     workflowState,
@@ -2032,6 +2035,57 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   }, [shareToken, responses, saveCurrentSection, toast]);
   
   // Handle re-analyze objectives
+  // Handler for re-analyzing a single field
+  const handleReAnalyzeField = useCallback(async (fieldId: string, aiField: string) => {
+    console.log('🔄 Re-analyzing field:', { fieldId, aiField });
+    
+    try {
+      setIsReAnalyzingField(true);
+      
+      // Call the backend endpoint for single field re-analysis
+      const response = await apiRequest('/api/share-analysis/reanalyze-field', {
+        method: 'POST',
+        body: JSON.stringify({
+          shareToken,
+          fieldName: aiField,
+          meetingId
+        })
+      });
+      
+      if (response.success && response.value) {
+        // Update the field value in responses
+        setResponses(prev => ({
+          ...prev,
+          [fieldId]: response.value
+        }));
+        
+        // Also update AI insights if metadata was returned
+        if (response.metadata) {
+          setAiMetadata(prev => ({
+            ...prev,
+            [`${aiField}Analysis`]: response.metadata
+          }));
+        }
+        
+        toast({
+          title: 'Field Re-analyzed',
+          description: `Successfully re-analyzed ${fieldId} field.`,
+        });
+      } else {
+        throw new Error(response.message || 'Re-analysis failed');
+      }
+    } catch (error) {
+      console.error('Field re-analysis failed:', error);
+      toast({
+        title: 'Error',
+        description: `Failed to re-analyze ${fieldId}. Please try again.`,
+        variant: 'destructive'
+      });
+    } finally {
+      setIsReAnalyzingField(false);
+    }
+  }, [shareToken, meetingId, toast]);
+
   const handleReAnalyzeObjectives = useCallback(async () => {
     console.log('🚀 Re-analyze button clicked!', {
       shareToken,
@@ -2734,14 +2788,39 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         
       case 'textarea':
         return (
-          <Textarea
-            value={value || ''}
-            onChange={(e) => handleResponseChange(e.target.value)}
-            placeholder={currentQuestion.placeholder}
-            rows={4}
-            className="text-lg p-3 resize-none"
-            data-testid={`textarea-${currentQuestion.id}`}
-          />
+          <div className="space-y-2">
+            <Textarea
+              value={value || ''}
+              onChange={(e) => handleResponseChange(e.target.value)}
+              placeholder={currentQuestion.placeholder}
+              rows={4}
+              className="text-lg p-3 resize-none"
+              data-testid={`textarea-${currentQuestion.id}`}
+            />
+            {/* Add re-analyze button for AI fields */}
+            {currentQuestion.aiAnalysisField && (
+              <Button
+                onClick={() => handleReAnalyzeField(currentQuestion.id, currentQuestion.aiAnalysisField)}
+                disabled={isReAnalyzingField}
+                variant="outline"
+                size="sm"
+                className="w-full"
+                data-testid={`reanalyze-${currentQuestion.id}`}
+              >
+                {isReAnalyzingField ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Re-analyzing...
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="h-4 w-4 mr-2" />
+                    Re-analyze (Test)
+                  </>
+                )}
+              </Button>
+            )}
+          </div>
         );
         
       case 'select':
