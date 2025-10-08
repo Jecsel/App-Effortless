@@ -9875,7 +9875,7 @@ router.post("/reanalyze-field", async (req, res) => {
           transcriptContent,
           fullName
         );
-        return result.passion;
+        return result.passions;
       },
       personality: async () => {
         const result = await orchestrator.analyzePersonality(
