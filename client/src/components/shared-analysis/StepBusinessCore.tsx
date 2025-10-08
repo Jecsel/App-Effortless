@@ -14,6 +14,7 @@ import { FormFieldWithAI, BusinessCoreAnalysisField } from '@/components/ui/form
 import { SmartIndustryMultiSelector } from '@/components/ui/smart-industry-multi-selector';
 import { SmartClientTypeSelector } from '@/components/ui/smart-client-type-selector';
 import { SmartSoftwareToolSelector } from '@/components/ui/smart-software-tool-selector';
+import { SmartValueSelector } from '@/components/ui/smart-value-selector';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { FieldConfidenceIndicator } from '@/components/ui/field-confidence-indicator';
 import { businessCoreSchema, BusinessCore, ContactPrefillResponse } from '../../../../shared/types/sharedAnalysisWorkflow';
@@ -62,10 +63,12 @@ export function StepBusinessCore({
 }: StepBusinessCoreProps) {
   const [socialPages, setSocialPages] = useState<string[]>(initialData?.socialPages || []);
   const [primaryClientTypes, setPrimaryClientTypes] = useState<string[]>(initialData?.primaryClientTypes || []);
-  const [coreCompanyValues, setCoreCompanyValues] = useState<string>(
+  const [coreCompanyValues, setCoreCompanyValues] = useState<string[]>(
     Array.isArray(initialData?.coreCompanyValues) 
-      ? initialData.coreCompanyValues.join('\n') 
-      : initialData?.coreCompanyValues || ''
+      ? initialData.coreCompanyValues 
+      : initialData?.coreCompanyValues 
+        ? [initialData.coreCompanyValues] 
+        : []
   );
   const [currentSoftwareTools, setCurrentSoftwareTools] = useState<string[]>(initialData?.currentSoftwareTools || []);
   const [hasAutoTriggered, setHasAutoTriggered] = useState(false);
@@ -1236,16 +1239,11 @@ export function StepBusinessCore({
 
   const onSubmit = (data: BusinessCore) => {
     try {
-      // Convert coreCompanyValues string to array for submission (split by comma)
-      const valuesArray = coreCompanyValues
-        ? coreCompanyValues.split(',').map(v => v.trim()).filter(v => v.length > 0)
-        : [];
-      
       const completeData = {
         ...data,
         socialPages: socialPages || [],
         primaryClientTypes: primaryClientTypes || [],
-        coreCompanyValues: valuesArray,
+        coreCompanyValues: coreCompanyValues || [],
         currentSoftwareTools: currentSoftwareTools || []
       };
       
@@ -1287,7 +1285,7 @@ export function StepBusinessCore({
         // Check if AI-specific fields have been populated (not just critical ones)
         const aiFieldsPopulated = Boolean(
           (primaryClientTypes && primaryClientTypes.length > 0) ||
-          (coreCompanyValues && coreCompanyValues.trim().length > 0) ||
+          (coreCompanyValues && coreCompanyValues.length > 0) ||
           (currentSoftwareTools && currentSoftwareTools.length > 0) ||
           formValues.website?.trim() ||
           (socialPages && socialPages.length > 0)
@@ -1321,7 +1319,7 @@ export function StepBusinessCore({
                 businessDescription: !!formValues.businessDescription,
                 businessRunningLength: !!formValues.businessRunningLength,
                 primaryClientTypes: primaryClientTypes?.length || 0,
-                coreCompanyValues: coreCompanyValues ? coreCompanyValues.split('\n').filter(v => v.trim()).length : 0,
+                coreCompanyValues: coreCompanyValues?.length || 0,
                 currentSoftwareTools: currentSoftwareTools?.length || 0,
                 socialPages: socialPages?.length || 0
               }
@@ -1696,19 +1694,19 @@ export function StepBusinessCore({
                         shareToken={shareToken}
                         fieldPath="businessCore.coreCompanyValues"
                         fieldName="Company Values"
-                        currentValue={coreCompanyValues || ''}
+                        currentValue={coreCompanyValues.join(', ') || ''}
                         onVersionRestored={() => {
                           queryClient.invalidateQueries({ queryKey: [`/api/shared-workflow/${shareToken}/step/2/data`] });
                         }}
                       />
                     </div>
                   </div>
-                  <Input 
-                    type="text"
-                    placeholder="Enter your core company values"
-                    className="w-full"
+                  <SmartValueSelector
                     value={coreCompanyValues}
-                    onChange={(e) => setCoreCompanyValues(e.target.value)}
+                    onChange={setCoreCompanyValues}
+                    industries={form.watch('industryType') || []}
+                    placeholder="Select or add company values..."
+                    disabled={isLoading}
                   />
                 </div>
 
