@@ -6,6 +6,12 @@ This AI-powered business intelligence platform enhances professional communicati
 
 ## Recent Changes
 
+**2025-10-08**: Fixed single-field re-analysis feature in shared analysis workflow
+- Resolved Drizzle ORM internal error in `orderSelectedFields` function when processing select field objects
+- Changed from specific field selection to wildcard select to work around Drizzle bug
+- Fixed field name mismatch: corrected `techComfort` to `techComfortLevel` in route handler
+- Validated all re-analysis endpoints now working: passions, personality, techComfortLevel, freeTimeActivities, currentReading, businessOverview
+
 **2025-10-07**: Fixed critical personality analysis bugs in shared analysis workflow
 - Fixed participant name not being passed to AI analysis (was causing empty personality fields)
 - Corrected background analysis trigger logic to prioritize missing fields over autoAnalyzed flag  

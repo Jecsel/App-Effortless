@@ -9823,17 +9823,40 @@ router.post("/reanalyze-field", async (req, res) => {
       fieldName 
     });
 
-    // First, get the meeting ID from the shareToken
-    const submission = await db
-      .select({
-        meetingId: sharedAnalysisWorkflowSubmissions.meetingId,
-        fullName: sharedAnalysisWorkflowSubmissions.fullName,
-        businessName: sharedAnalysisWorkflowSubmissions.businessName,
-      })
-      .from(sharedAnalysisWorkflowSubmissions)
-      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken))
-      .limit(1);
+    SharedAnalysisLogger.info("About to query database for submission");
+    
+    let submission;
+    try {
+      // Log the inputs for debugging
+      SharedAnalysisLogger.info("Query inputs", {
+        shareToken,
+        hasTable: !!sharedAnalysisWorkflowSubmissions,
+        tableType: typeof sharedAnalysisWorkflowSubmissions,
+        hasDb: !!db,
+        dbType: typeof db
+      });
       
+      // First, get the meeting ID from the shareToken
+      // Using wildcard select to avoid Drizzle field ordering issue
+      submission = await db
+        .select()
+        .from(sharedAnalysisWorkflowSubmissions)
+        .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, shareToken))
+        .limit(1);
+        
+      SharedAnalysisLogger.info("Database query completed", { 
+        submissionCount: submission.length,
+        hasMeetingId: submission.length > 0 ? !!submission[0].meetingId : false
+      });
+    } catch (dbError) {
+      SharedAnalysisLogger.error("Database query failed", {
+        errorMessage: dbError instanceof Error ? dbError.message : String(dbError),
+        errorStack: dbError instanceof Error ? dbError.stack : undefined,
+        shareToken
+      });
+      throw dbError;
+    }
+    
     if (!submission.length || !submission[0].meetingId) {
       return res.status(404).json({
         success: false,
@@ -9845,6 +9868,8 @@ router.post("/reanalyze-field", async (req, res) => {
     const fullName = submission[0].fullName || "Unknown";
     const businessName = submission[0].businessName || "Unknown Business";
 
+    SharedAnalysisLogger.info("About to query transcript");
+    
     // Get the transcript for this meeting
     const meetingData = await db
       .select({
@@ -9856,6 +9881,11 @@ router.post("/reanalyze-field", async (req, res) => {
       .where(eq(meetings.id, submissionMeetingId))
       .limit(1);
 
+    SharedAnalysisLogger.info("Transcript query completed", {
+      meetingDataCount: meetingData.length,
+      hasTranscript: meetingData.length > 0 ? !!meetingData[0].transcriptContent : false
+    });
+    
     if (!meetingData.length || !meetingData[0].transcriptContent) {
       return res.status(404).json({
         success: false,
@@ -9865,8 +9895,12 @@ router.post("/reanalyze-field", async (req, res) => {
 
     const transcriptContent = meetingData[0].transcriptContent;
 
+    SharedAnalysisLogger.info("About to create UnifiedAnalysisOrchestrator");
+    
     // Initialize the UnifiedAnalysisOrchestrator
     const orchestrator = new UnifiedAnalysisOrchestrator();
+    
+    SharedAnalysisLogger.info("UnifiedAnalysisOrchestrator created successfully");
 
     // Map field names to analysis methods
     const fieldAnalysisMap: Record<string, () => Promise<any>> = {
@@ -9884,7 +9918,7 @@ router.post("/reanalyze-field", async (req, res) => {
         );
         return result?.personality || null;
       },
-      techComfort: async () => {
+      techComfortLevel: async () => {
         const result = await orchestrator.analyzeTechComfort(
           transcriptContent,
           fullName

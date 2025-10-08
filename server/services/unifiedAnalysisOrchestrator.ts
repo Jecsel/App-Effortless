@@ -2095,16 +2095,42 @@ export class UnifiedAnalysisOrchestrator {
    */
   async analyzePassions(transcriptContent: string, fullName: string) {
     try {
+      SharedAnalysisLogger.info('Starting passion re-analysis', { fullName });
+      
       const service = new PassionAnalysisService();
-      const result = await service.analyzePassionsAndInterests(transcriptContent);
-      SharedAnalysisLogger.info('Passion re-analysis result', { 
+      SharedAnalysisLogger.info('PassionAnalysisService instantiated successfully');
+      
+      const result = await service.analyzePassionsAndInterests(transcriptContent, fullName);
+      SharedAnalysisLogger.info('Passion re-analysis service completed', { 
         hasResult: !!result, 
+        resultType: typeof result,
+        resultKeys: result ? Object.keys(result) : [],
         hasPassions: !!result?.passions 
       });
-      return result || { passions: null };
+      
+      // Ensure we always return an object with the expected structure
+      if (!result) {
+        SharedAnalysisLogger.warn('PassionAnalysisService returned null/undefined');
+        return { 
+          passions: null,
+          confidence: 0,
+          sourceQuotes: [],
+          summary: ''
+        };
+      }
+      
+      return result;
     } catch (error) {
-      SharedAnalysisLogger.error('Passion re-analysis error', error);
-      return { passions: null };
+      SharedAnalysisLogger.error('Passion re-analysis error in orchestrator', {
+        errorMessage: error instanceof Error ? error.message : String(error),
+        errorStack: error instanceof Error ? error.stack : undefined
+      });
+      return { 
+        passions: null,
+        confidence: 0,
+        sourceQuotes: [],
+        summary: ''
+      };
     }
   }
 
