@@ -7,6 +7,12 @@ const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY
 });
 
+interface TranscriptEntry {
+  speaker: string;
+  text: string;
+  timestamp?: string;
+}
+
 export interface FreeTimeAnalysisResult {
   freeTimeActivities: string;
   confidence: number;
@@ -25,13 +31,19 @@ export interface FreeTimeAnalysisResult {
 }
 
 export class FreeTimeAnalysisService {
-  async analyzeFreeTimeActivities(transcript: string): Promise<FreeTimeAnalysisResult> {
+  async analyzeFreeTimeActivities(transcript: string | TranscriptEntry[]): Promise<FreeTimeAnalysisResult> {
     SharedAnalysisLogger.info('Starting free time activities analysis', {
-      transcriptType: typeof transcript,
+      transcriptType: Array.isArray(transcript) ? 'structured' : 'text',
+      entryCount: Array.isArray(transcript) ? transcript.length : undefined
     });
 
+    // Convert transcript to text if it's an array
+    const transcriptText = Array.isArray(transcript) 
+      ? this.formatTranscriptEntries(transcript)
+      : transcript;
+
     try {
-      const prompt = await this.buildFreeTimePrompt(transcript);
+      const prompt = await this.buildFreeTimePrompt(transcriptText);
       
       const response = await anthropic.messages.create({
         model: 'claude-3-5-sonnet-20241022',
@@ -86,6 +98,12 @@ export class FreeTimeAnalysisService {
     }
 
     throw new Error('Failed to analyze free time activities');
+  }
+
+  private formatTranscriptEntries(entries: TranscriptEntry[]): string {
+    return entries
+      .map(entry => `[${entry.timestamp || 'Unknown'}] ${entry.speaker}: ${entry.text}`)
+      .join('\n');
   }
 
   private parseJSONWithRecovery(jsonText: string): any {
