@@ -2520,6 +2520,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Analysis button visibility API endpoints
+  app.get('/api/config/analysis-button', requireAuth, async (req: any, res: any) => {
+    try {
+      const { configService } = await import('./services/configService');
+      const showButton = await configService.showAnalysisButton();
+      res.json({ showButton });
+    } catch (error) {
+      console.error('Error fetching analysis button config:', error);
+      Sentry.captureException(error);
+      res.status(500).json({ error: 'Failed to fetch analysis button configuration' });
+    }
+  });
+  
+  app.put('/api/config/analysis-button', requireAuth, async (req: any, res: any) => {
+    try {
+      const { showButton } = req.body;
+      const userId = req.user?.id;
+      
+      if (typeof showButton !== 'boolean') {
+        return res.status(400).json({ error: 'showButton must be a boolean value' });
+      }
+      
+      const { configService } = await import('./services/configService');
+      await configService.setShowAnalysisButton(showButton, userId);
+      
+      res.json({ success: true, showButton });
+    } catch (error) {
+      console.error('Error updating analysis button config:', error);
+      Sentry.captureException(error);
+      res.status(500).json({ error: 'Failed to update analysis button configuration' });
+    }
+  });
+
   // Analysis Submission API endpoints
   app.get('/api/analysis-submissions', requireAuth, async (req: any, res: any) => {
     try {
