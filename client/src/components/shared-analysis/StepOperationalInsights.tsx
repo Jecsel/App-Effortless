@@ -131,6 +131,9 @@ export function StepOperationalInsights({
     return [];
   });
   
+  // State for custom challenge input
+  const [customChallengeInput, setCustomChallengeInput] = useState('');
+  
   const [timeAllocation, setTimeAllocation] = useState({
     adminWork: initialData?.timeAllocation?.adminWork || 25,
     clientWork: initialData?.timeAllocation?.clientWork || 50,
@@ -147,12 +150,12 @@ export function StepOperationalInsights({
   );
   
   const [ratings, setRatings] = useState({
-    quoteResponse: initialData?.busyImpact?.quoteResponseScore || 5,
-    jobUpdate: initialData?.busyImpact?.jobUpdateScore || 5,
-    customerCommunication: initialData?.busyImpact?.communicationScore || 5,
-    projectCompletion: initialData?.busyImpact?.projectCompletionScore || 5,
-    customerSatisfaction: initialData?.busyImpact?.customerSatisfactionScore || 5,
-    revenuePerformance: initialData?.busyImpact?.revenueImpactScore || 5,
+    quoteResponse: 5,
+    jobUpdate: 5,
+    customerCommunication: 5,
+    projectCompletion: 5,
+    customerSatisfaction: 5,
+    revenuePerformance: 5,
   });
   
   const [goals12Months, setGoals12Months] = useState<string[]>(() => {
@@ -180,6 +183,26 @@ export function StepOperationalInsights({
       return [...prev, challenge];
     });
   };
+
+  // Handle adding a custom challenge
+  const handleAddCustomChallenge = () => {
+    const trimmedChallenge = customChallengeInput.trim();
+    if (!trimmedChallenge) return;
+    
+    // Check if challenge already exists (either custom or predefined)
+    const alreadyExists = currentChallenges.includes(`custom:${trimmedChallenge}`) ||
+                         currentChallenges.includes(trimmedChallenge) ||
+                         CHALLENGE_OPTIONS.some(opt => opt.value === trimmedChallenge.toLowerCase().replace(/\s+/g, '_'));
+    
+    if (!alreadyExists) {
+      setCurrentChallenges(prev => [...prev, `custom:${trimmedChallenge}`]);
+      setCustomChallengeInput('');
+    }
+  };
+
+  // Helper to determine if a challenge is custom
+  const isCustomChallenge = (challenge: string) => challenge.startsWith('custom:');
+  const getCustomChallengeLabel = (challenge: string) => challenge.replace('custom:', '');
 
   // Handle adding a goal
   const handleAddGoal = () => {
@@ -209,7 +232,7 @@ export function StepOperationalInsights({
   useEffect(() => {
     const formData: Partial<OperationalInsights> = {
       currentChallenges: currentChallenges.map(challenge => ({ 
-        challenge, 
+        challenge: isCustomChallenge(challenge) ? getCustomChallengeLabel(challenge) : challenge, 
         source: 'inferred' as const 
       })),
       timeAllocation,
@@ -218,12 +241,31 @@ export function StepOperationalInsights({
         others: teamStructureDescription,
       },
       busyImpact: {
-        quoteResponseScore: ratings.quoteResponse,
-        jobUpdateScore: ratings.jobUpdate,
-        communicationScore: ratings.customerCommunication,
-        projectCompletionScore: ratings.projectCompletion,
-        customerSatisfactionScore: ratings.customerSatisfaction,
-        revenueImpactScore: ratings.revenuePerformance,
+        quoteResponseTimes: {
+          current: `${10 - ratings.quoteResponse} days`, // Convert score to days (inverse)
+          desired: '1-2 days',
+          impactLevel: ratings.quoteResponse <= 3 ? 'high' : ratings.quoteResponse <= 6 ? 'medium' : 'low'
+        },
+        jobUpdateFrequency: {
+          current: `Every ${10 - ratings.jobUpdate} days`,
+          desired: 'Daily updates',
+          communicationMethod: 'Email and SMS'
+        },
+        customerCommunication: {
+          current: `${ratings.customerCommunication}/10 satisfaction`,
+          challenges: ['Response time', 'Follow-up consistency'],
+          preferredMethods: ['Phone', 'Email', 'Text']
+        },
+        missedOpportunities: {
+          frequency: `${10 - ratings.projectCompletion} per month`,
+          reasons: ['Busy schedule', 'Capacity constraints'],
+          estimatedRevenueLoss: '$10,000-20,000'
+        },
+        overtimeWork: {
+          hoursPerWeek: (10 - ratings.revenuePerformance) * 5, // Convert to hours
+          frequency: ratings.revenuePerformance <= 5 ? 'daily' : 'weekly',
+          impact: 'Work-life balance affected'
+        }
       },
       goals12Months: {
         transcriptGoals: goals12Months,
@@ -274,7 +316,7 @@ export function StepOperationalInsights({
             Select all challenges your business is currently facing
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {CHALLENGE_OPTIONS.map(option => (
               <div key={option.value} className="flex items-center space-x-2">
@@ -292,6 +334,51 @@ export function StepOperationalInsights({
                 </label>
               </div>
             ))}
+          </div>
+          
+          {/* Custom challenges display */}
+          {currentChallenges.filter(isCustomChallenge).length > 0 && (
+            <div className="flex flex-wrap gap-2 pt-2 border-t">
+              {currentChallenges.filter(isCustomChallenge).map((challenge) => (
+                <Badge key={challenge} variant="secondary" className="flex items-center gap-1">
+                  {getCustomChallengeLabel(challenge)}
+                  <X
+                    className="w-3 h-3 cursor-pointer hover:text-destructive"
+                    onClick={() => setCurrentChallenges(prev => prev.filter(c => c !== challenge))}
+                  />
+                </Badge>
+              ))}
+            </div>
+          )}
+          
+          {/* Custom challenge input field - always visible */}
+          <div className="flex gap-2 pt-2">
+            <Input
+              type="text"
+              placeholder="e.g., Staff retention issues, Cash flow challenges..."
+              value={customChallengeInput}
+              onChange={(e) => setCustomChallengeInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddCustomChallenge();
+                }
+              }}
+              disabled={isLoading}
+              className="flex-1"
+              data-testid="input-custom-challenge"
+            />
+            <Button
+              type="button"
+              onClick={handleAddCustomChallenge}
+              disabled={isLoading || !customChallengeInput.trim()}
+              size="sm"
+              className="px-4"
+              data-testid="button-add-custom-challenge"
+            >
+              <Plus className="w-4 h-4 mr-1" />
+              Add
+            </Button>
           </div>
         </CardContent>
       </Card>
