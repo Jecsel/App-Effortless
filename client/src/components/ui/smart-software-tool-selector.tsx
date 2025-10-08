@@ -268,7 +268,7 @@ export function SmartSoftwareToolSelector({
     : priorityCategories;
 
   return (
-    <div className={cn("w-full", className)}>
+    <div className={cn("w-full space-y-2", className)}>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
@@ -505,10 +505,10 @@ export function SmartSoftwareToolSelector({
       )}
       
       {/* Custom input field - Always visible */}
-      <div className="flex gap-2 mt-2">
+      <div className="flex gap-2">
         <Input
           type="text"
-          placeholder="e.g., QuickBooks, Salesforce..."
+          placeholder="Enter custom tool name..."
           value={customToolInput}
           onChange={(e) => setCustomToolInput(e.target.value)}
           onKeyDown={(e) => {
@@ -525,10 +525,10 @@ export function SmartSoftwareToolSelector({
           onClick={handleCustomToolAdd}
           disabled={disabled || !customToolInput.trim()}
           size="sm"
-          className="px-4"
+          variant="secondary"
         >
           <Plus className="w-4 h-4 mr-1" />
-          Add
+          Add Tool
         </Button>
       </div>
     </div>
