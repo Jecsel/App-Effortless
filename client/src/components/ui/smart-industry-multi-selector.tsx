@@ -395,16 +395,15 @@ export function SmartIndustryMultiSelector({
         </PopoverContent>
       </Popover>
 
-      {/* Custom Input Field - Show when "Other" is selected or custom entries exist */}
-      {showCustomInput && (hasOther || customEntries.length > 0) && (
-        <div className="space-y-2">
-          <Label htmlFor="custom-industry" className="text-sm font-medium flex items-center gap-2">
-            <Sparkles className="h-3 w-3 text-blue-500" />
-            Add custom industries
-            <span className="text-xs text-muted-foreground font-normal">
-              ({customEntries.length} custom {customEntries.length === 1 ? 'entry' : 'entries'} added)
-            </span>
-          </Label>
+      {/* Custom Input Field - Always visible */}
+      <div className="space-y-2">
+        <Label htmlFor="custom-industry" className="text-sm font-medium flex items-center gap-2">
+          <Sparkles className="h-3 w-3 text-blue-500" />
+          Add custom industries
+          <span className="text-xs text-muted-foreground font-normal">
+            ({customEntries.length} custom {customEntries.length === 1 ? 'entry' : 'entries'} added)
+          </span>
+        </Label>
           <div className="flex gap-2">
             <div className="relative flex-1">
               <Input
@@ -440,28 +439,26 @@ export function SmartIndustryMultiSelector({
             </Button>
           </div>
           
-          {/* Remove all custom entries */}
-          {(hasOther || customEntries.length > 0) && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                const filtered = safeValue.filter(v => v !== 'Other' && !isCustomEntry(v));
-                onChange(filtered);
-                setShowCustomInput(false);
-                setCustomInput('');
-                setAiSuggestion(null);
-                setShowSuggestion(false);
-              }}
-              className="text-xs text-muted-foreground hover:text-foreground"
-              data-testid="button-remove-all-custom"
-            >
-              ← Remove all custom industries
-            </Button>
-          )}
-        </div>
-      )}
+        {/* Remove all custom entries */}
+        {customEntries.length > 0 && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              const filtered = safeValue.filter(v => v !== 'Other' && !isCustomEntry(v));
+              onChange(filtered);
+              setCustomInput('');
+              setAiSuggestion(null);
+              setShowSuggestion(false);
+            }}
+            className="text-xs text-muted-foreground hover:text-foreground"
+            data-testid="button-remove-all-custom"
+          >
+            ← Remove all custom industries
+          </Button>
+        )}
+      </div>
 
       {/* AI Suggestion Card */}
       {showSuggestion && aiSuggestion && (
