@@ -1,6 +1,8 @@
 // Team Structure Analysis Service - AI-powered extraction of team composition and operational impact
 import { Anthropic } from '@anthropic-ai/sdk';
 import type { TeamStructure, BusyImpactAnalysis } from '../../shared/types/operationalAnalysis';
+import { promptService } from './promptService';
+import { configService } from './configService';
 
 export interface TeamStructureAnalysisResult {
   teamStructure: TeamStructure & { evidence: string[]; confidence: number };
@@ -23,7 +25,7 @@ export class TeamStructureAnalysisService {
     try {
       
       
-      const prompt = this.buildTeamAnalysisPrompt();
+      const prompt = await this.buildTeamAnalysisPrompt();
       
       const response = await this.anthropicClient.messages.create({
         model: 'claude-3-5-sonnet-20241022',
@@ -53,7 +55,37 @@ export class TeamStructureAnalysisService {
     }
   }
 
-  private buildTeamAnalysisPrompt(): string {
+  private async buildTeamAnalysisPrompt(): Promise<string> {
+    // Check if we should use hardcoded prompts
+    const useHardcoded = await configService.useHardcodedPrompts();
+    
+    let finalPrompt: string;
+    
+    if (!useHardcoded) {
+      // Try to use database prompt
+      console.log('[TeamStructureAnalysisService] Attempting to use database prompt for team structure');
+      const dbPrompt = await promptService.getPromptWithVariables('team_structure_description', {
+        transcript: this.transcript,
+        timestamp: new Date().toISOString(),
+        transcriptLength: this.transcript.length
+      });
+      
+      if (dbPrompt) {
+        console.log('[TeamStructureAnalysisService] Using database prompt for team structure analysis');
+        finalPrompt = dbPrompt;
+      } else {
+        console.log('[TeamStructureAnalysisService] Database prompt not found, falling back to hardcoded prompt');
+        finalPrompt = this.getHardcodedPrompt();
+      }
+    } else {
+      console.log('[TeamStructureAnalysisService] Using hardcoded prompts for team structure analysis (toggle enabled)');
+      finalPrompt = this.getHardcodedPrompt();
+    }
+    
+    return finalPrompt;
+  }
+
+  private getHardcodedPrompt(): string {
     return `
 Analyze this business meeting transcript to extract comprehensive team structure information. Focus on operational details about team composition, specializations, and work arrangements.
 
