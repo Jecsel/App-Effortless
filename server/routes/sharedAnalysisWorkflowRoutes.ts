@@ -9875,35 +9875,35 @@ router.post("/reanalyze-field", async (req, res) => {
           transcriptContent,
           fullName
         );
-        return result.passions;
+        return result?.passions || null;
       },
       personality: async () => {
         const result = await orchestrator.analyzePersonality(
           transcriptContent,
           fullName
         );
-        return result.personality;
+        return result?.personality || null;
       },
       techComfort: async () => {
         const result = await orchestrator.analyzeTechComfort(
           transcriptContent,
           fullName
         );
-        return result.techComfort;
+        return result?.techComfortLevel || null;
       },
       freeTimeActivities: async () => {
         const result = await orchestrator.analyzeFreeTimeActivities(
           transcriptContent,
           fullName
         );
-        return result.freeTimeActivities;
+        return result?.freeTimeActivities || null;
       },
       currentReading: async () => {
         const result = await orchestrator.analyzeCurrentReading(
           transcriptContent,
           fullName
         );
-        return result.currentReading;
+        return result?.currentReading || null;
       },
       businessOverview: async () => {
         const result = await orchestrator.analyzeBusinessOverview(
@@ -9911,7 +9911,7 @@ router.post("/reanalyze-field", async (req, res) => {
           fullName,
           businessName
         );
-        return result.businessOverview;
+        return result?.businessOverview || null;
       },
     };
 
