@@ -51,12 +51,13 @@ interface MeetingRowData {
   onUpdateGhl: (meeting: Meeting) => void;
   analyzingMeetingId: number | null;
   meetingAnalysisStatus: Record<number, { exists: boolean; createdAt?: string }>;
+  showInteractiveButton: boolean;
 }
 
 interface MeetingRowProps extends ListChildComponentProps<MeetingRowData> {}
 
 function MeetingRow({ index, style, data }: MeetingRowProps) {
-  const { meetings, batchData, onViewAnalysis, onViewDetails, onViewInteractive, onSendSms, onSendEmail, onUpdateGhl, analyzingMeetingId, meetingAnalysisStatus } = data;
+  const { meetings, batchData, onViewAnalysis, onViewDetails, onViewInteractive, onSendSms, onSendEmail, onUpdateGhl, analyzingMeetingId, meetingAnalysisStatus, showInteractiveButton } = data;
   const meeting = meetings[index];
   const links = batchData?.[meeting.id]?.links || [];
   const isAnalyzing = analyzingMeetingId === meeting.id;
@@ -230,18 +231,20 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
               )}
             </Button> */}
             
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={(e) => {
-                e.stopPropagation();
-                onViewInteractive(meeting);
-              }}
-              className="h-7 px-2 bg-blue-50 hover:bg-blue-100 border-blue-200 text-blue-700"
-            >
-              <ListIcon className="w-3 h-3 mr-1" />
-              Interactive
-            </Button>
+            {showInteractiveButton && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onViewInteractive(meeting);
+                }}
+                className="h-7 px-2 bg-blue-50 hover:bg-blue-100 border-blue-200 text-blue-700"
+              >
+                <ListIcon className="w-3 h-3 mr-1" />
+                Interactive
+              </Button>
+            )}
             
             <Button
               variant="outline"
@@ -428,6 +431,12 @@ export function VirtualizedMeetingsTable({
   }>({
     queryKey: ['/api/zoom/accounts-status'],
     refetchInterval: false,
+  });
+
+  // Fetch interactive button configuration
+  const { data: buttonConfig } = useQuery<{showButton: boolean}>({
+    queryKey: ['/api/config/interactive-button'],
+    enabled: true
   });
 
   // Filter meetings based on local filters only (search is handled by backend)
@@ -1620,7 +1629,8 @@ export function VirtualizedMeetingsTable({
     onUpdateGhl: handleUpdateGhl,
     analyzingMeetingId,
     meetingAnalysisStatus,
-  }), [filteredMeetings, batchData, handleViewAnalysis, handleViewDetails, handleViewInteractive, handleSendSms, handleSendEmail, handleUpdateGhl, analyzingMeetingId, meetingAnalysisStatus]);
+    showInteractiveButton: buttonConfig?.showButton ?? true, // Default to true if not configured
+  }), [filteredMeetings, batchData, handleViewAnalysis, handleViewDetails, handleViewInteractive, handleSendSms, handleSendEmail, handleUpdateGhl, analyzingMeetingId, meetingAnalysisStatus, buttonConfig]);
 
   return (
     <Card className="transition-opacity duration-200">
