@@ -106,26 +106,43 @@ export class PassionAnalysisService {
     // Check if we should use hardcoded prompts
     const useHardcoded = await configService.useHardcodedPrompts();
     
+    SharedAnalysisLogger.info('🔍 [PASSION] Checking prompt mode', {
+      useHardcodedPrompts: useHardcoded,
+      participantName: participantName || 'none',
+      timestamp: new Date().toISOString()
+    });
+    
     const participantContext = participantName 
       ? `Focus specifically on ${participantName}'s statements, but consider all speakers for context.`
       : 'Analyze all participants, but focus on the main client/customer being interviewed.';
 
     if (!useHardcoded) {
       // Try to use database prompt
-      SharedAnalysisLogger.info('Attempting to use database prompt for passion analysis');
+      SharedAnalysisLogger.info('📊 [PASSION] Attempting to use DATABASE prompt', {
+        promptKey: 'passion',
+        hasParticipantName: !!participantName
+      });
+      
       const dbPrompt = await promptService.getPromptWithVariables('passion', {
         participantContext,
         transcript
       });
       
       if (dbPrompt) {
-        SharedAnalysisLogger.info('Using database prompt for passion analysis');
+        SharedAnalysisLogger.info('✅ [PASSION] Successfully using DATABASE prompt', {
+          promptLength: dbPrompt.length,
+          promptPreview: dbPrompt.substring(0, 100) + '...'
+        });
         return dbPrompt;
       }
       
-      SharedAnalysisLogger.warn('Database prompt not found, falling back to hardcoded prompt');
+      SharedAnalysisLogger.warn('⚠️ [PASSION] Database prompt not found, falling back to HARDCODED prompt', {
+        reason: 'No database prompt available for key: passion'
+      });
     } else {
-      SharedAnalysisLogger.info('Using hardcoded prompt for passion analysis (toggle enabled)');
+      SharedAnalysisLogger.info('📝 [PASSION] Using HARDCODED prompt (toggle enabled)', {
+        reason: 'useHardcodedPrompts toggle is set to true'
+      });
     }
 
     // Use hardcoded prompt

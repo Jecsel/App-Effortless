@@ -196,22 +196,40 @@ export class PersonalityAnalysisService {
     const useHardcoded = await configService.useHardcodedPrompts();
     const targetSpeaker = participantName || 'the client';
     
+    SharedAnalysisLogger.info('🔍 [PERSONALITY] Checking prompt mode', {
+      useHardcodedPrompts: useHardcoded,
+      participantName: participantName || 'none',
+      targetSpeaker,
+      timestamp: new Date().toISOString()
+    });
+    
     if (!useHardcoded) {
       // Try to use database prompt
-      SharedAnalysisLogger.info('Attempting to use database prompt for personality analysis');
+      SharedAnalysisLogger.info('📊 [PERSONALITY] Attempting to use DATABASE prompt', {
+        promptKey: 'personality',
+        hasParticipantName: !!participantName
+      });
+      
       const dbPrompt = await promptService.getPromptWithVariables('personality', {
         targetSpeaker,
         transcript
       });
       
       if (dbPrompt) {
-        SharedAnalysisLogger.info('Using database prompt for personality analysis');
+        SharedAnalysisLogger.info('✅ [PERSONALITY] Successfully using DATABASE prompt', {
+          promptLength: dbPrompt.length,
+          promptPreview: dbPrompt.substring(0, 100) + '...'
+        });
         return dbPrompt;
       }
       
-      SharedAnalysisLogger.warn('Database prompt not found, falling back to hardcoded prompt');
+      SharedAnalysisLogger.warn('⚠️ [PERSONALITY] Database prompt not found, falling back to HARDCODED prompt', {
+        reason: 'No database prompt available for key: personality'
+      });
     } else {
-      SharedAnalysisLogger.info('Using hardcoded prompt for personality analysis (toggle enabled)');
+      SharedAnalysisLogger.info('📝 [PERSONALITY] Using HARDCODED prompt (toggle enabled)', {
+        reason: 'useHardcodedPrompts toggle is set to true'
+      });
     }
     
     // Use hardcoded prompt with participant name if available
