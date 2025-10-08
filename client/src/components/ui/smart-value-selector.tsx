@@ -44,7 +44,6 @@ export function SmartValueSelector({
 }: SmartValueSelectorProps) {
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [showCustomInput, setShowCustomInput] = useState(false);
   const [customInput, setCustomInput] = useState('');
   const { toast } = useToast();
 
@@ -80,15 +79,7 @@ export function SmartValueSelector({
     return Array.from(valueSet);
   }, [industries]);
 
-  // Check if "Other" is selected to show custom input
-  useEffect(() => {
-    if (safeValue.includes('Other') || customEntries.length > 0) {
-      setShowCustomInput(true);
-    } else {
-      setShowCustomInput(false);
-      setCustomInput('');
-    }
-  }, [safeValue, customEntries.length]);
+  // No longer need to check for "Other" selection - always show custom input
 
   // Group values by category
   const groupedValues = useMemo(() => {
@@ -238,35 +229,33 @@ export function SmartValueSelector({
         </div>
       )}
       
-      {/* Custom input field */}
-      {showCustomInput && (
-        <div className="flex gap-2">
-          <Input
-            type="text"
-            placeholder="e.g., Innovation, Collaboration..."
-            value={customInput}
-            onChange={(e) => setCustomInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                handleCustomInputAdd();
-              }
-            }}
-            disabled={disabled}
-            className="flex-1"
-          />
-          <Button
-            type="button"
-            onClick={handleCustomInputAdd}
-            disabled={disabled || !customInput.trim()}
-            size="sm"
-            className="px-4"
-          >
-            <Plus className="w-4 h-4 mr-1" />
-            Add
-          </Button>
-        </div>
-      )}
+      {/* Custom input field - Always visible */}
+      <div className="flex gap-2">
+        <Input
+          type="text"
+          placeholder="e.g., Innovation, Collaboration..."
+          value={customInput}
+          onChange={(e) => setCustomInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              handleCustomInputAdd();
+            }
+          }}
+          disabled={disabled}
+          className="flex-1"
+        />
+        <Button
+          type="button"
+          onClick={handleCustomInputAdd}
+          disabled={disabled || !customInput.trim()}
+          size="sm"
+          className="px-4"
+        >
+          <Plus className="w-4 h-4 mr-1" />
+          Add
+        </Button>
+      </div>
 
       {/* Main Dropdown with Checkboxes */}
       <Popover open={open} onOpenChange={setOpen}>
