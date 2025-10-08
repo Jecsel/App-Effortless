@@ -80,7 +80,11 @@ export function StepBusinessCore({
     // Create initial key based on whether we have significant data
     const hasSignificantData = 
       (initialData?.primaryClientTypes?.length ?? 0) > 0 ||
-      (Array.isArray(initialData?.coreCompanyValues) ? initialData.coreCompanyValues.length : (typeof initialData?.coreCompanyValues === 'string' ? initialData.coreCompanyValues.length : 0)) > 0 ||
+      (Array.isArray(initialData?.coreCompanyValues) 
+        ? initialData.coreCompanyValues.length > 0
+        : typeof initialData?.coreCompanyValues === 'string' 
+          ? initialData.coreCompanyValues.length > 0
+          : false) ||
       (initialData?.currentSoftwareTools?.length ?? 0) > 0 ||
       initialData?.website ||
       initialData?.businessDescription;
@@ -493,14 +497,16 @@ export function StepBusinessCore({
   useEffect(() => {
     if (initialData?.coreCompanyValues) {
       const newValue = Array.isArray(initialData.coreCompanyValues)
-        ? initialData.coreCompanyValues.join(', ')  // Join with comma for single line
-        : initialData.coreCompanyValues;
+        ? initialData.coreCompanyValues
+        : typeof initialData.coreCompanyValues === 'string'
+          ? [initialData.coreCompanyValues]
+          : [];
       
-      if (newValue !== coreCompanyValues) {
+      if (JSON.stringify(newValue) !== JSON.stringify(coreCompanyValues)) {
         console.log('🔄 [StepBusinessCore] Updating coreCompanyValues from initialData:', newValue);
         setCoreCompanyValues(newValue);
         // Keep form value as array to match the schema
-        form.setValue('coreCompanyValues', initialData.coreCompanyValues || [], { shouldValidate: false, shouldDirty: false });
+        form.setValue('coreCompanyValues', newValue, { shouldValidate: false, shouldDirty: false });
       }
     }
   }, [initialData?.coreCompanyValues]);
@@ -546,7 +552,11 @@ export function StepBusinessCore({
     // Check if we have significant new data
     const hasSignificantNewData = 
       (initialData.primaryClientTypes?.length ?? 0) > 0 ||
-      (Array.isArray(initialData.coreCompanyValues) ? initialData.coreCompanyValues.length : (typeof initialData.coreCompanyValues === 'string' ? initialData.coreCompanyValues.length : 0)) > 0 ||
+      (Array.isArray(initialData.coreCompanyValues) 
+        ? initialData.coreCompanyValues.length > 0
+        : typeof initialData.coreCompanyValues === 'string' 
+          ? initialData.coreCompanyValues.length > 0
+          : false) ||
       (initialData.currentSoftwareTools?.length ?? 0) > 0 ||
       initialData.website ||
       initialData.businessDescription ||
@@ -566,7 +576,11 @@ export function StepBusinessCore({
     // Mark that auto-trigger has happened if we have data
     if (!hasAutoTriggered && (
       (initialData.primaryClientTypes?.length ?? 0) > 0 || 
-      (Array.isArray(initialData.coreCompanyValues) ? initialData.coreCompanyValues.length : (typeof initialData.coreCompanyValues === 'string' ? initialData.coreCompanyValues.length : 0)) > 0 || 
+      (Array.isArray(initialData.coreCompanyValues) 
+        ? initialData.coreCompanyValues.length > 0
+        : typeof initialData.coreCompanyValues === 'string' 
+          ? initialData.coreCompanyValues.length > 0
+          : false) || 
       (initialData.currentSoftwareTools?.length ?? 0) > 0
     )) {
       setHasAutoTriggered(true);
@@ -940,12 +954,14 @@ export function StepBusinessCore({
         form.setValue('primaryClientTypes', initialData.primaryClientTypes);
       }
       if (initialData.coreCompanyValues) {
-        const valuesString = Array.isArray(initialData.coreCompanyValues)
-          ? initialData.coreCompanyValues.join(', ')  // Join with comma for single line
-          : initialData.coreCompanyValues;
-        setCoreCompanyValues(valuesString);
+        const valuesArray = Array.isArray(initialData.coreCompanyValues)
+          ? initialData.coreCompanyValues
+          : typeof initialData.coreCompanyValues === 'string'
+            ? [initialData.coreCompanyValues]
+            : [];
+        setCoreCompanyValues(valuesArray);
         // Keep form value as array to match the schema
-        form.setValue('coreCompanyValues', initialData.coreCompanyValues || []);
+        form.setValue('coreCompanyValues', valuesArray);
       }
       if (initialData.currentSoftwareTools) {
         setCurrentSoftwareTools(initialData.currentSoftwareTools);
@@ -971,10 +987,8 @@ export function StepBusinessCore({
   
   useEffect(() => {
     try {
-      // Convert coreCompanyValues string to array for form data
-      const valuesArray = coreCompanyValues
-        ? coreCompanyValues.split(',').map(v => v.trim()).filter(v => v.length > 0)
-        : [];
+      // coreCompanyValues is already an array
+      const valuesArray = coreCompanyValues || [];
       
       const formData = {
         ...watchedData,
@@ -1026,8 +1040,12 @@ export function StepBusinessCore({
               setPrimaryClientTypes(value);
               appliedCount++;
             } else if (key === 'coreCompanyValues') {
-              const valuesString = Array.isArray(value) ? value.join(', ') : value;
-              setCoreCompanyValues(valuesString);
+              const valuesArray = Array.isArray(value) 
+                ? value 
+                : typeof value === 'string' 
+                  ? [value]
+                  : [];
+              setCoreCompanyValues(valuesArray);
               appliedCount++;
             } else if (key === 'currentSoftwareTools' && Array.isArray(value)) {
               setCurrentSoftwareTools(value);
