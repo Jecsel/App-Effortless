@@ -47,8 +47,28 @@ export class PromptService {
     promptKey: string, 
     variables: Record<string, any>
   ): Promise<string | null> {
+    SharedAnalysisLogger.info('📋 [PROMPT SERVICE] getPromptWithVariables called', {
+      promptKey,
+      variableKeys: Object.keys(variables),
+      timestamp: new Date().toISOString()
+    });
+    
     const template = await this.getPrompt(promptKey);
-    if (!template) return null;
+    
+    if (!template) {
+      SharedAnalysisLogger.warn('❌ [PROMPT SERVICE] Template not found', {
+        promptKey,
+        cacheSize: this.promptCache.size,
+        cacheKeys: Array.from(this.promptCache.keys())
+      });
+      return null;
+    }
+
+    SharedAnalysisLogger.info('✅ [PROMPT SERVICE] Template found', {
+      promptKey,
+      templateLength: template.length,
+      templatePreview: template.substring(0, 100) + '...'
+    });
 
     // Replace variables in the template
     let result = template;
@@ -56,6 +76,13 @@ export class PromptService {
       const placeholder = `{{${key}}}`;
       result = result.replace(new RegExp(placeholder, 'g'), String(value));
     }
+
+    SharedAnalysisLogger.info('🔄 [PROMPT SERVICE] Variables replaced', {
+      promptKey,
+      originalLength: template.length,
+      resultLength: result.length,
+      replacedVariables: Object.keys(variables)
+    });
 
     return result;
   }
@@ -105,17 +132,36 @@ export class PromptService {
    */
   private async refreshCache(): Promise<void> {
     try {
+      SharedAnalysisLogger.info('🔄 [PROMPT SERVICE] Starting cache refresh', {
+        previousCacheSize: this.promptCache.size,
+        timestamp: new Date().toISOString()
+      });
+      
       const prompts = await storage.getAnalysisPrompts();
+      
+      SharedAnalysisLogger.info('📊 [PROMPT SERVICE] Prompts fetched from database', {
+        count: prompts.length,
+        promptKeys: prompts.map(p => p.promptKey)
+      });
+      
       this.promptCache.clear();
       
       for (const prompt of prompts) {
         this.promptCache.set(prompt.promptKey, prompt);
+        SharedAnalysisLogger.debug(`[PROMPT SERVICE] Cached prompt: ${prompt.promptKey}`, {
+          category: prompt.category,
+          templateLength: prompt.promptTemplate?.length || 0
+        });
       }
       
       this.cacheTimestamp = Date.now();
-      SharedAnalysisLogger.info(`Prompt cache refreshed with ${prompts.length} prompts`);
+      SharedAnalysisLogger.info(`✅ [PROMPT SERVICE] Cache refreshed successfully`, {
+        promptCount: prompts.length,
+        cacheKeys: Array.from(this.promptCache.keys()),
+        timestamp: new Date().toISOString()
+      });
     } catch (error) {
-      SharedAnalysisLogger.error('Failed to refresh prompt cache:', error);
+      SharedAnalysisLogger.error('❌ [PROMPT SERVICE] Failed to refresh prompt cache:', error);
     }
   }
 
