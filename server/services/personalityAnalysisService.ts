@@ -1035,11 +1035,40 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
           parsed.summary || parsed.descriptive_analysis || personality || "";
       } else {
         // Fall back to flat structure (expected response format)
-        personality =
-          parsed.personality ||
-          parsed.personality_traits ||
-          parsed.communication_style ||
-          "";
+        // Handle various field names and structures for personality
+        let extractedPersonality = '';
+        
+        if (parsed.personality) {
+          if (typeof parsed.personality === 'string') {
+            extractedPersonality = parsed.personality;
+          } else if (typeof parsed.personality === 'object') {
+            // Handle nested structure
+            if (parsed.personality.text) {
+              extractedPersonality = String(parsed.personality.text);
+            } else if (parsed.personality.content) {
+              extractedPersonality = String(parsed.personality.content);
+            } else if (Array.isArray(parsed.personality)) {
+              extractedPersonality = parsed.personality.join(' ');
+            } else {
+              extractedPersonality = JSON.stringify(parsed.personality);
+            }
+          }
+        } else if (parsed.personality_traits) {
+          extractedPersonality = String(parsed.personality_traits);
+        } else if (parsed.communication_style) {
+          extractedPersonality = String(parsed.communication_style);
+        }
+        
+        personality = extractedPersonality;
+        
+        // Log the extracted personality for debugging
+        SharedAnalysisLogger.info('Extracted personality field from flat structure', {
+          fieldType: typeof personality,
+          fieldLength: personality.length,
+          fieldPreview: personality.substring(0, 200),
+          parsedKeys: Object.keys(parsed)
+        });
+        
         confidence =
           parsed.confidence ||
           parsed.confidence_score ||
@@ -1047,7 +1076,7 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
           (personality ? 0.8 : 0.5);
         sourceQuotes =
           parsed.sourceQuotes || parsed.source_quotes || parsed.quotes || [];
-        summary = parsed.summary || parsed.personality || personality || "";
+        summary = parsed.summary || personality || "";
       }
 
       // Log what we extracted for debugging
@@ -1147,8 +1176,44 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
     }
   }
 
-  private removeConversationalPrefixes(text: string): string {
-    if (!text || typeof text !== "string") return "";
+  private removeConversationalPrefixes(text: any): string {
+    // Handle non-string inputs
+    if (!text) return '';
+    
+    // Convert to string if not already
+    let textStr = '';
+    if (typeof text === 'string') {
+      textStr = text;
+    } else if (typeof text === 'object') {
+      // Handle object/array responses from AI
+      if (Array.isArray(text)) {
+        // If it's an array, join the elements
+        textStr = text.map(item => typeof item === 'string' ? item : JSON.stringify(item)).join(' ');
+      } else if (text.text) {
+        // If it has a text property, use that
+        textStr = String(text.text);
+      } else if (text.content) {
+        // If it has a content property, use that
+        textStr = String(text.content);
+      } else if (text.personality) {
+        // If it has a personality property (nested structure), use that
+        textStr = String(text.personality);
+      } else {
+        // Otherwise convert to string
+        textStr = JSON.stringify(text);
+      }
+    } else {
+      // For any other type, convert to string
+      textStr = String(text);
+    }
+    
+    // Log the conversion for debugging
+    SharedAnalysisLogger.info('Converting personality text for prefix removal', {
+      originalType: typeof text,
+      isArray: Array.isArray(text),
+      convertedLength: textStr.length,
+      preview: textStr.substring(0, 100)
+    });
 
     // Common prefixes to remove (case insensitive)
     const prefixPatterns = [
@@ -1169,7 +1234,7 @@ Remember: Just pure JSON, no other text. If evidence is limited, keep confidence
       /^Throughout the conversation,?\s*/i,
     ];
 
-    let cleanedText = text.trim();
+    let cleanedText = textStr.trim();
 
     // Remove any matching prefix
     for (const pattern of prefixPatterns) {

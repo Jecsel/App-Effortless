@@ -249,14 +249,49 @@ Remember: Just pure JSON, no other text. If you can't find enough evidence, keep
         }
       }
       
-      // Handle field name variations
-      const passions = parsed.passions || parsed.passion || parsed.interests || '';
+      // Handle field name variations and extract passions field
+      let passions = '';
+      
+      // Try different field names and structures
+      if (parsed.passions) {
+        if (typeof parsed.passions === 'string') {
+          passions = parsed.passions;
+        } else if (typeof parsed.passions === 'object') {
+          // Handle nested structure
+          if (parsed.passions.text) {
+            passions = String(parsed.passions.text);
+          } else if (parsed.passions.content) {
+            passions = String(parsed.passions.content);
+          } else if (Array.isArray(parsed.passions)) {
+            passions = parsed.passions.join(' ');
+          } else {
+            passions = JSON.stringify(parsed.passions);
+          }
+        }
+      } else if (parsed.passion) {
+        passions = String(parsed.passion);
+      } else if (parsed.interests) {
+        passions = String(parsed.interests);
+      }
+      
+      // Log the extracted passions for debugging
+      SharedAnalysisLogger.info('Extracted passions field', {
+        fieldType: typeof passions,
+        fieldLength: passions.length,
+        fieldPreview: passions.substring(0, 200),
+        parsedKeys: Object.keys(parsed)
+      });
+      
       const confidence = parsed.confidence || parsed.confidence_score || parsed.score || 0;
       const sourceQuotes = parsed.sourceQuotes || parsed.source_quotes || parsed.quotes || [];
-      const summary = parsed.summary || parsed.passions || passions || '';
+      const summary = parsed.summary || passions || '';
       
       // Validate we have at least some content
       if (!passions && !summary) {
+        SharedAnalysisLogger.error('No passion content found', {
+          parsedKeys: Object.keys(parsed),
+          parsedStructure: JSON.stringify(parsed).substring(0, 500)
+        });
         throw new Error('No passion content found in parsed response');
       }
 
@@ -287,8 +322,44 @@ Remember: Just pure JSON, no other text. If you can't find enough evidence, keep
     }
   }
 
-  private removeConversationalPrefixes(text: string): string {
-    if (!text) return text;
+  private removeConversationalPrefixes(text: any): string {
+    // Handle non-string inputs
+    if (!text) return '';
+    
+    // Convert to string if not already
+    let textStr = '';
+    if (typeof text === 'string') {
+      textStr = text;
+    } else if (typeof text === 'object') {
+      // Handle object/array responses from AI
+      if (Array.isArray(text)) {
+        // If it's an array, join the elements
+        textStr = text.map(item => typeof item === 'string' ? item : JSON.stringify(item)).join(' ');
+      } else if (text.text) {
+        // If it has a text property, use that
+        textStr = String(text.text);
+      } else if (text.content) {
+        // If it has a content property, use that
+        textStr = String(text.content);
+      } else if (text.passions) {
+        // If it has a passions property (nested structure), use that
+        textStr = String(text.passions);
+      } else {
+        // Otherwise convert to string
+        textStr = JSON.stringify(text);
+      }
+    } else {
+      // For any other type, convert to string
+      textStr = String(text);
+    }
+    
+    // Log the conversion for debugging
+    SharedAnalysisLogger.info('Converting text for prefix removal', {
+      originalType: typeof text,
+      isArray: Array.isArray(text),
+      convertedLength: textStr.length,
+      preview: textStr.substring(0, 100)
+    });
     
     // Common prefixes to remove (case insensitive)
     const prefixPatterns = [
@@ -309,7 +380,7 @@ Remember: Just pure JSON, no other text. If you can't find enough evidence, keep
       /^Throughout the conversation,?\s*/i
     ];
     
-    let cleanedText = text.trim();
+    let cleanedText = textStr.trim();
     
     // Remove any matching prefix
     for (const pattern of prefixPatterns) {
