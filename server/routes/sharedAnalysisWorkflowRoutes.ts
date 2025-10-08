@@ -9813,4 +9813,130 @@ router.get("/submission/by-meeting/:meetingId", async (req, res) => {
   }
 });
 
+// Endpoint for re-analyzing a single field (for testing)
+router.post("/reanalyze-field", async (req, res) => {
+  try {
+    const { shareToken, fieldName, meetingId } = req.body;
+    
+    SharedAnalysisLogger.info("Single field re-analysis requested", { 
+      shareToken, 
+      fieldName, 
+      meetingId 
+    });
+
+    // Get the meeting and transcript
+    const meetingData = await db
+      .select({
+        id: meetings.id,
+        transcriptContent: transcripts.content,
+        fullName: sharedAnalysisWorkflowSubmissions.fullName,
+        businessName: sharedAnalysisWorkflowSubmissions.businessName,
+      })
+      .from(meetings)
+      .leftJoin(transcripts, eq(meetings.id, transcripts.meetingId))
+      .leftJoin(
+        sharedAnalysisWorkflowSubmissions,
+        eq(meetings.id, sharedAnalysisWorkflowSubmissions.meetingId)
+      )
+      .where(eq(meetings.id, meetingId))
+      .limit(1);
+
+    if (!meetingData.length || !meetingData[0].transcriptContent) {
+      return res.status(404).json({
+        success: false,
+        message: "Meeting or transcript not found",
+      });
+    }
+
+    const transcriptContent = meetingData[0].transcriptContent;
+    const fullName = meetingData[0].fullName || "Unknown";
+    const businessName = meetingData[0].businessName || "Unknown Business";
+
+    // Initialize the UnifiedAnalysisOrchestrator
+    const orchestrator = new UnifiedAnalysisOrchestrator();
+
+    // Map field names to analysis methods
+    const fieldAnalysisMap: Record<string, () => Promise<any>> = {
+      passions: async () => {
+        const result = await orchestrator.analyzePassions(
+          transcriptContent,
+          fullName
+        );
+        return result.passion;
+      },
+      personality: async () => {
+        const result = await orchestrator.analyzePersonality(
+          transcriptContent,
+          fullName
+        );
+        return result.personality;
+      },
+      techComfort: async () => {
+        const result = await orchestrator.analyzeTechComfort(
+          transcriptContent,
+          fullName
+        );
+        return result.techComfort;
+      },
+      freeTimeActivities: async () => {
+        const result = await orchestrator.analyzeFreeTimeActivities(
+          transcriptContent,
+          fullName
+        );
+        return result.freeTimeActivities;
+      },
+      currentReading: async () => {
+        const result = await orchestrator.analyzeCurrentReading(
+          transcriptContent,
+          fullName
+        );
+        return result.currentReading;
+      },
+      businessOverview: async () => {
+        const result = await orchestrator.analyzeBusinessOverview(
+          transcriptContent,
+          fullName,
+          businessName
+        );
+        return result.businessOverview;
+      },
+    };
+
+    // Check if we have an analyzer for this field
+    const analyzer = fieldAnalysisMap[fieldName];
+    if (!analyzer) {
+      return res.status(400).json({
+        success: false,
+        message: `No analyzer available for field: ${fieldName}`,
+      });
+    }
+
+    // Run the analysis
+    const analysisResult = await analyzer();
+    
+    SharedAnalysisLogger.info("Single field re-analysis completed", {
+      fieldName,
+      resultLength: analysisResult ? analysisResult.length : 0,
+    });
+
+    // Return the analysis result
+    res.json({
+      success: true,
+      value: analysisResult,
+      message: `Successfully re-analyzed ${fieldName}`,
+    });
+  } catch (error) {
+    SharedAnalysisLogger.error("Single field re-analysis failed", error, {
+      shareToken: req.body.shareToken,
+      fieldName: req.body.fieldName,
+    });
+    
+    res.status(500).json({
+      success: false,
+      message: "Re-analysis failed",
+      error: error instanceof Error ? error.message : "Unknown error",
+    });
+  }
+});
+
 export default router;
