@@ -2043,7 +2043,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       setIsReAnalyzingField(true);
       
       // Call the backend endpoint for single field re-analysis
-      const response = await apiRequest('/api/share-analysis/reanalyze-field', {
+      const response = await apiRequest('/api/shared-workflow/reanalyze-field', {
         method: 'POST',
         data: {
           shareToken,
