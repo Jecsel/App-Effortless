@@ -44,7 +44,6 @@ export function SmartSoftwareSelector({
 }: SmartSoftwareSelectorProps) {
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [showCustomInput, setShowCustomInput] = useState(false);
   const [customToolName, setCustomToolName] = useState('');
 
   // Ensure value is always an array
@@ -114,19 +113,10 @@ export function SmartSoftwareSelector({
   }, [searchQuery, recommendedTools]);
 
   const handleToolToggle = (toolValue: string) => {
-    if (toolValue === 'Other - Custom Tool') {
-      // Toggle the custom input display
-      setShowCustomInput(!showCustomInput);
-      // If turning off, also remove "Other - Custom Tool" from selection
-      if (showCustomInput) {
-        onChange(safeValue.filter(v => v !== 'Other - Custom Tool'));
-      }
+    if (safeValue.includes(toolValue)) {
+      onChange(safeValue.filter(v => v !== toolValue));
     } else {
-      if (safeValue.includes(toolValue)) {
-        onChange(safeValue.filter(v => v !== toolValue));
-      } else {
-        onChange([...safeValue, toolValue]);
-      }
+      onChange([...safeValue, toolValue]);
     }
   };
 
@@ -258,64 +248,40 @@ export function SmartSoftwareSelector({
                 </CommandGroup>
               ))}
               
-              {/* Other - Custom option */}
-              <CommandGroup heading="Other">
-                <CommandItem
-                  value="other-custom"
-                  onSelect={() => handleToolToggle('Other - Custom Tool')}
-                  className="cursor-pointer"
-                >
-                  <div className={cn(
-                    "mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary",
-                    showCustomInput 
-                      ? "bg-primary text-primary-foreground" 
-                      : "opacity-50"
-                  )}>
-                    <Check className={cn(
-                      "h-4 w-4",
-                      showCustomInput ? "opacity-100" : "opacity-0"
-                    )} />
-                  </div>
-                  <div className="flex-1">
-                    <div className="text-sm">Other - Custom Tool</div>
-                    <div className="text-xs text-muted-foreground">Add a tool not listed here</div>
-                  </div>
-                </CommandItem>
-              </CommandGroup>
             </div>
           </Command>
         </PopoverContent>
       </Popover>
 
-      {/* Custom Tool Input Field */}
-      {showCustomInput && (
-        <div className="flex items-center gap-2">
-          <Input
-            type="text"
-            placeholder="Enter custom tool name..."
-            value={customToolName}
-            onChange={(e) => setCustomToolName(e.target.value)}
-            onKeyPress={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                handleAddCustomTool();
-              }
-            }}
-            disabled={disabled}
-            className="flex-1"
-          />
-          <Button
-            type="button"
-            onClick={handleAddCustomTool}
-            disabled={disabled || !customToolName.trim()}
-            size="sm"
-            className="shrink-0"
-          >
-            <Plus className="h-4 w-4 mr-1" />
-            Add Tool
-          </Button>
-        </div>
-      )}
+      {/* Custom Tool Input Field - Always Visible */}
+      <div className="flex items-center gap-2">
+        <Input
+          type="text"
+          placeholder="Enter custom tool name..."
+          value={customToolName}
+          onChange={(e) => setCustomToolName(e.target.value)}
+          onKeyPress={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              handleAddCustomTool();
+            }
+          }}
+          disabled={disabled}
+          className="flex-1"
+          data-testid="input-custom-software-tool"
+        />
+        <Button
+          type="button"
+          onClick={handleAddCustomTool}
+          disabled={disabled || !customToolName.trim()}
+          size="sm"
+          className="shrink-0"
+          data-testid="button-add-custom-tool"
+        >
+          <Plus className="h-4 w-4 mr-1" />
+          Add Tool
+        </Button>
+      </div>
     </div>
   );
 }
