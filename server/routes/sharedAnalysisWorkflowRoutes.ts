@@ -5504,25 +5504,12 @@ router.post("/:token/complete", async (req, res) => {
         if (shareLink.length > 0) {
           const meetingId = shareLink[0].meetingId;
 
-          // TEMPORARILY DISABLED: GHL sync causing production errors
-          // syncResult = await syncContactToTaskSync(
-          //   submissionData,
-          //   meetingId,
-          //   token,
-          // );
-          
-          // Return mock success to avoid error messages
-          syncResult = {
-            success: true,
-            taskCount: submissionData.keyTasks?.length || 0,
-            itemsAdded: 0,
-            error: 'Sync temporarily disabled'
-          };
-          
-          console.log('[TaskSync] Workflow complete - sync temporarily disabled', {
+          // Sync to GoHighLevel
+          syncResult = await syncContactToTaskSync(
+            submissionData,
+            meetingId,
             token,
-            taskCount: syncResult.taskCount
-          });
+          );
 
           if (!syncResult.success) {
             // Log the failure but don't block workflow completion
