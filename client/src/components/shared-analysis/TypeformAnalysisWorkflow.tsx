@@ -2499,9 +2499,35 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       // Save final section
       await saveCurrentSection();
       
+      // CRITICAL: Ensure Key Tasks data is saved before marking Step 5 complete
+      console.log('Ensuring Key Tasks data is saved...');
+      const keyTasks = responses.keyTasks || [];
+      const coreOutcomes = responses.coreOutcomes || [];
+      
+      // Verify we have Key Tasks data
+      if (!keyTasks.length && !coreOutcomes.length) {
+        throw new Error('Key Tasks must be generated before completing the workflow.');
+      }
+      
+      // Explicitly save Key Tasks data to Step 5
+      try {
+        console.log('Saving Key Tasks data to backend...');
+        await updateStepData(5, {
+          keyTasks: keyTasks,
+          coreOutcomes: coreOutcomes
+        });
+        console.log('Key Tasks data saved successfully');
+        
+        // Wait for backend to fully process the save
+        await new Promise(resolve => setTimeout(resolve, 2000));
+      } catch (error) {
+        console.error('Failed to save Key Tasks data:', error);
+        throw new Error('Unable to save Key Tasks. Please try again.');
+      }
+      
       // CRITICAL: Ensure Step 5 is marked as complete before proceeding
       console.log('Validating Step 5 completion status...');
-      const maxRetries = 3;
+      const maxRetries = 5; // Increased from 3 to 5 retries
       let step5Marked = false;
       
       for (let retry = 0; retry < maxRetries; retry++) {
@@ -2511,7 +2537,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           break;
         }
         
-        console.log(`Attempt ${retry + 1} to mark Step 5 as complete...`);
+        console.log(`Attempt ${retry + 1}/${maxRetries} to mark Step 5 as complete...`);
         try {
           await markStepComplete(5);
           setCompletedSteps(prev => {
@@ -2523,16 +2549,26 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           step5Marked = true;
           
           // Wait a bit for the backend to process
-          await new Promise(resolve => setTimeout(resolve, 1000));
+          await new Promise(resolve => setTimeout(resolve, 1500));
           break;
         } catch (error) {
           console.error(`Attempt ${retry + 1} failed to mark Step 5:`, error);
           if (retry === maxRetries - 1) {
-            // Last retry failed
-            throw new Error('Step 5 (Key Tasks) must be approved before completing the workflow. Please ensure you have reviewed and approved the tasks.');
+            // Last retry failed - but give more context about the data
+            const hasKeyTasks = keyTasks && keyTasks.length > 0;
+            const hasCoreOutcomes = coreOutcomes && coreOutcomes.length > 0;
+            console.error('Final attempt failed. Data status:', {
+              hasKeyTasks,
+              keyTasksCount: keyTasks.length,
+              hasCoreOutcomes,
+              coreOutcomesCount: coreOutcomes.length
+            });
+            throw new Error('Unable to mark Step 5 as complete after saving Key Tasks. Please refresh the page and try again.');
           }
-          // Wait before retry
-          await new Promise(resolve => setTimeout(resolve, 500));
+          // Increased wait time between retries (progressive backoff)
+          const waitTime = 1000 * (retry + 1); // 1s, 2s, 3s, 4s
+          console.log(`Waiting ${waitTime}ms before retry ${retry + 2}...`);
+          await new Promise(resolve => setTimeout(resolve, waitTime));
         }
       }
       
