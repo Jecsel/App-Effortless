@@ -35,6 +35,7 @@ import { Badge } from '@/components/ui/badge';
 import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { useToast } from '@/hooks/use-toast';
+import * as Sentry from '@sentry/react';
 import { apiRequest } from '@/lib/queryClient';
 
 interface TypeformQuestion {
@@ -2499,31 +2500,103 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       // Save final section
       await saveCurrentSection();
       
-      // CRITICAL: Ensure Key Tasks data is saved before marking Step 5 complete
+      // CRITICAL: Ensure Key Tasks data is saved and verified before marking Step 5 complete
       console.log('Ensuring Key Tasks data is saved...');
       const keyTasks = responses.keyTasks || [];
       const coreOutcomes = responses.coreOutcomes || [];
       
-      // Verify we have Key Tasks data
+      // Verify we have Key Tasks data in memory
       if (!keyTasks.length && !coreOutcomes.length) {
         throw new Error('Key Tasks must be generated before completing the workflow.');
       }
       
-      // Explicitly save Key Tasks data to Step 5
-      try {
-        console.log('Saving Key Tasks data to backend...');
-        await updateStepData(5, {
-          keyTasks: keyTasks,
-          coreOutcomes: coreOutcomes
-        });
-        console.log('Key Tasks data saved successfully');
-        
-        // Wait for backend to fully process the save
-        await new Promise(resolve => setTimeout(resolve, 2000));
-      } catch (error) {
-        console.error('Failed to save Key Tasks data:', error);
-        throw new Error('Unable to save Key Tasks. Please try again.');
+      // Write-Read-Verify pattern: Save, then verify the save worked
+      const maxSaveRetries = 3;
+      let dataSaved = false;
+      
+      for (let saveAttempt = 0; saveAttempt < maxSaveRetries; saveAttempt++) {
+        try {
+          console.log(`Save attempt ${saveAttempt + 1}/${maxSaveRetries}: Saving Key Tasks data to backend...`);
+          
+          // Step 1: Write - Save the data
+          await updateStepData(5, {
+            keyTasks: keyTasks,
+            coreOutcomes: coreOutcomes
+          });
+          console.log('Save request completed, verifying...');
+          
+          // Wait a moment for the save to process
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          
+          // Step 2: Read - Fetch the data back to verify it was saved
+          console.log('Fetching Step 5 data to verify save...');
+          const savedData = await getStepData(5);
+          
+          // Step 3: Verify - Check if the data was actually saved
+          if (savedData && savedData.keyTasks && savedData.keyTasks.length > 0) {
+            console.log(`✅ Save verified! Found ${savedData.keyTasks.length} Key Tasks in backend`);
+            dataSaved = true;
+            break;
+          } else if (savedData && savedData.coreOutcomes && savedData.coreOutcomes.length > 0) {
+            console.log(`✅ Save verified! Found ${savedData.coreOutcomes.length} Core Outcomes in backend`);
+            dataSaved = true;
+            break;
+          } else {
+            // Log verification failure for debugging
+            const verificationError = {
+              message: 'Key Tasks save verification failed',
+              attempt: saveAttempt + 1,
+              savedData,
+              hasKeyTasks: savedData?.keyTasks?.length > 0,
+              hasCoreOutcomes: savedData?.coreOutcomes?.length > 0,
+              expectedKeyTasks: keyTasks.length,
+              expectedCoreOutcomes: coreOutcomes.length
+            };
+            
+            console.warn('Data fetch succeeded but no Key Tasks found, retrying...', verificationError);
+            
+            // Log to Sentry for production monitoring
+            Sentry.captureMessage('Key Tasks save verification failed', {
+              level: 'warning' as const,
+              extra: verificationError
+            });
+            
+            if (saveAttempt < maxSaveRetries - 1) {
+              // Wait longer before next retry with progressive backoff
+              const waitTime = 2000 * (saveAttempt + 1); // 2s, 4s, 6s
+              console.log(`Waiting ${waitTime}ms before retry...`);
+              await new Promise(resolve => setTimeout(resolve, waitTime));
+            }
+          }
+        } catch (error) {
+          console.error(`Save attempt ${saveAttempt + 1} failed:`, error);
+          
+          if (saveAttempt < maxSaveRetries - 1) {
+            // Wait before retry
+            const waitTime = 2000 * (saveAttempt + 1);
+            console.log(`Waiting ${waitTime}ms before retry...`);
+            await new Promise(resolve => setTimeout(resolve, waitTime));
+          } else {
+            // Last attempt failed
+            console.error('All save attempts failed. Data in memory:', {
+              keyTasksCount: keyTasks.length,
+              coreOutcomesCount: coreOutcomes.length
+            });
+            throw new Error('Unable to save Key Tasks after multiple attempts. Please refresh the page and try again.');
+          }
+        }
       }
+      
+      // If data wasn't successfully saved and verified, don't proceed
+      if (!dataSaved) {
+        console.error('Failed to verify Key Tasks save after all retries');
+        throw new Error('Unable to verify Key Tasks were saved. The data may not have been persisted correctly. Please try again.');
+      }
+      
+      console.log('Key Tasks data successfully saved and verified');
+      
+      // Extra safety: Wait a moment to ensure backend is fully synced
+      await new Promise(resolve => setTimeout(resolve, 1000));
       
       // CRITICAL: Ensure Step 5 is marked as complete before proceeding
       console.log('Validating Step 5 completion status...');
@@ -2553,17 +2626,39 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           break;
         } catch (error) {
           console.error(`Attempt ${retry + 1} failed to mark Step 5:`, error);
-          if (retry === maxRetries - 1) {
-            // Last retry failed - but give more context about the data
-            const hasKeyTasks = keyTasks && keyTasks.length > 0;
-            const hasCoreOutcomes = coreOutcomes && coreOutcomes.length > 0;
-            console.error('Final attempt failed. Data status:', {
-              hasKeyTasks,
-              keyTasksCount: keyTasks.length,
-              hasCoreOutcomes,
-              coreOutcomesCount: coreOutcomes.length
+          
+          // Try to fetch current state for debugging
+          try {
+            const currentData = await getStepData(5);
+            console.log('Current Step 5 data state:', {
+              hasData: !!currentData,
+              keyTasksCount: currentData?.keyTasks?.length || 0,
+              coreOutcomesCount: currentData?.coreOutcomes?.length || 0
             });
-            throw new Error('Unable to mark Step 5 as complete after saving Key Tasks. Please refresh the page and try again.');
+          } catch (fetchError) {
+            console.error('Could not fetch Step 5 data for debugging:', fetchError);
+          }
+          
+          if (retry === maxRetries - 1) {
+            // Last retry failed - log comprehensive error information
+            const errorContext = {
+              message: 'Failed to mark Step 5 complete after verified save',
+              hasKeyTasks: keyTasks && keyTasks.length > 0,
+              keyTasksCount: keyTasks.length,
+              hasCoreOutcomes: coreOutcomes && coreOutcomes.length > 0,
+              coreOutcomesCount: coreOutcomes.length,
+              dataSavedFlag: dataSaved,
+              error: error instanceof Error ? error.message : String(error)
+            };
+            
+            console.error('Final attempt failed. Context:', errorContext);
+            
+            // Log to Sentry for production monitoring
+            Sentry.captureException(error, {
+              extra: errorContext
+            });
+            
+            throw new Error('Unable to mark Step 5 as complete even though Key Tasks were saved. This may be a temporary issue. Please refresh the page and try again.');
           }
           // Increased wait time between retries (progressive backoff)
           const waitTime = 1000 * (retry + 1); // 1s, 2s, 3s, 4s
