@@ -1437,12 +1437,16 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           }
           
           // Handle objectives - can be either array or object with coreObjectives array
+          // Store in both locations to ensure consistency with rendering
           if (Array.isArray(step4Data.objectives)) {
             loadedResponses.objectives = step4Data.objectives;
+            loadedResponses.coreObjectives = step4Data.objectives;
           } else if (Array.isArray(step4Data.coreObjectives)) {
             loadedResponses.objectives = step4Data.coreObjectives;
+            loadedResponses.coreObjectives = step4Data.coreObjectives;
           } else {
             loadedResponses.objectives = [];
+            loadedResponses.coreObjectives = [];
           }
           
           // Handle keyTasks
