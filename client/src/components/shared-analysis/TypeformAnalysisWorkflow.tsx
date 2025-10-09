@@ -43,13 +43,14 @@ interface TypeformQuestion {
   fieldPath: string;
   question: string;
   description?: string;
-  type: 'text' | 'email' | 'textarea' | 'select' | 'multi-input' | 'industry-selector' | 'number' | 'objectives' | 'tasks';
+  type: 'text' | 'email' | 'textarea' | 'select' | 'multi-input' | 'industry-selector' | 'number' | 'objectives' | 'tasks' | 'busyImpactRatings';
   required: boolean;
   placeholder?: string;
   options?: { value: string; label: string }[];
   validation?: (value: any) => string | undefined;
   aiAnalysisField?: string;
   hint?: string;
+  groupedFields?: string[];
 }
 
 interface TypeformAnalysisWorkflowProps {
@@ -1345,7 +1346,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
               loadedResponses.teamDescription = step3Data.teamStructure.teamDescription;
             } else if (step3Data.teamStructure.roles && Array.isArray(step3Data.teamStructure.roles) && step3Data.teamStructure.roles.length > 0) {
               // Format roles array as a readable description (remove duplicates)
-              const uniqueRoles = [...new Set(step3Data.teamStructure.roles)];
+              const uniqueRoles = Array.from(new Set(step3Data.teamStructure.roles));
               loadedResponses.teamDescription = `Roles: ${uniqueRoles.join(', ')}`;
               if (step3Data.teamStructure.others || step3Data.teamStructure.otherTeamDetails) {
                 loadedResponses.teamDescription += `\nAdditional details: ${step3Data.teamStructure.others || step3Data.teamStructure.otherTeamDetails}`;
@@ -2786,7 +2787,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             {/* Add re-analyze button for AI fields */}
             {currentQuestion.aiAnalysisField && (
               <Button
-                onClick={() => handleReAnalyzeField(currentQuestion.id, currentQuestion.aiAnalysisField)}
+                onClick={() => handleReAnalyzeField(currentQuestion.id, currentQuestion.aiAnalysisField!)}
                 disabled={isReAnalyzingField}
                 variant="outline"
                 size="sm"
