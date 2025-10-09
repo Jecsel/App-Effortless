@@ -1350,12 +1350,13 @@ export const StepKeyTasks = memo(function StepKeyTasks({
               </p>
             </div>
             
-            {/* Re-analyze button */}
-            <div className="flex justify-center mb-4">
-              <Button 
-                variant="outline" 
-                size="sm"
-                onClick={() => {
+            {/* Re-analyze button - only in development */}
+            {import.meta.env.MODE === 'development' && (
+              <div className="flex justify-center mb-4">
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={() => {
                   if (!isInVideoContext) {
                     setIsAnalysisModalOpen(true);
                     setAnalysisStage('initializing');
@@ -1370,7 +1371,8 @@ export const StepKeyTasks = memo(function StepKeyTasks({
                 <Loader2 className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
                 Re-analyze Key Tasks
               </Button>
-            </div>
+              </div>
+            )}
             
             {/* Render grouped outcomes with loading state */}
             <div className="space-y-8">
