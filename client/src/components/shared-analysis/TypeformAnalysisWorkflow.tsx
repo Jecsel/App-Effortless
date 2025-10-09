@@ -1993,9 +1993,10 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           message: 'Analysis complete! Advancing to Key Tasks...'
         });
         
-        // Auto-advance to the Key Tasks question (index 32)
+        // Auto-advance to the Key Tasks question
+        const keyTasksIndex = questions.findIndex(q => q.id === 'keyTasks');
         setTimeout(() => {
-          setCurrentQuestionIndex(32);
+          setCurrentQuestionIndex(keyTasksIndex);
           setIsAnalyzing(false);
         }, 2500); // Show success state for 2.5 seconds before advancing
       }
@@ -3777,8 +3778,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       {currentQuestion && (
         <TypeformStepWrapper
           questionNumber={
-            currentQuestion.id === 'objectives' ? 32 : 
-            currentQuestion.id === 'keyTasks' ? 33 :
+            currentQuestion.id === 'objectives' ? countableQuestions.length + 1 : 
+            currentQuestion.id === 'keyTasks' ? countableQuestions.length + 2 :
             Math.min(currentQuestionIndex + 1, countableQuestions.length)
           }
           totalQuestions={countableQuestions.length}
