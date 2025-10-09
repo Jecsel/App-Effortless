@@ -2389,8 +2389,11 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       }
     }
     
+    // Check if this is the last question in the entire form (including objectives and keyTasks)
+    const isLastQuestion = currentQuestion.id === 'keyTasks';
+    
     // Move to next question or complete
-    if (currentQuestionIndex < questions.length - 1) {
+    if (!isLastQuestion) {
       let nextIndex = currentQuestionIndex + 1;
       
       // Skip sub-industry question if no industries are selected
