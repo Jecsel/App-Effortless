@@ -3804,11 +3804,11 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       {currentQuestion && (
         <TypeformStepWrapper
           questionNumber={
-            currentQuestion.id === 'objectives' ? 32 : 
-            currentQuestion.id === 'keyTasks' ? 33 :
+            currentQuestion.id === 'objectives' ? countableQuestions.length + 1 : 
+            currentQuestion.id === 'keyTasks' ? countableQuestions.length + 2 :
             Math.min(currentQuestionIndex + 1, countableQuestions.length)
           }
-          totalQuestions={countableQuestions.length}
+          totalQuestions={countableQuestions.length + 2}
           question={isTimeAllocationField ? 'How do you currently spend your working time?' : currentQuestion.question}
           description={isTimeAllocationField ? 'Allocate percentages across different work activities. Percentages must total 100%.' : currentQuestion.description}
           onNext={handleNext}
