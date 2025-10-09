@@ -3100,8 +3100,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         const objectives = responses.coreObjectives || value || [];
         return (
           <div className="space-y-4">
-            {/* Add re-analyze button for objectives */}
-            {objectives.length > 0 && (
+            {/* Add re-analyze button for objectives - only in development */}
+            {objectives.length > 0 && import.meta.env.MODE === 'development' && (
               <Button
                 onClick={handleReAnalyzeObjectives}
                 disabled={isReAnalyzing}
