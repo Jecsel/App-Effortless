@@ -3430,8 +3430,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         if (coreOutcomes.length > 0 && coreOutcomes[0].outcomeName) {
           return (
             <div className="space-y-6">
-              {/* Add re-analyze button for tasks */}
-              {coreOutcomes.length > 0 && (
+              {/* Add re-analyze button for tasks - only in development */}
+              {coreOutcomes.length > 0 && import.meta.env.MODE === 'development' && (
                 <Button
                   onClick={handleReAnalyzeTasks}
                   disabled={isReAnalyzing}
@@ -3643,8 +3643,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         
         return (
           <div className="space-y-6">
-            {/* Add re-analyze button for tasks */}
-            {tasks.length > 0 && (
+            {/* Add re-analyze button for tasks - only in development */}
+            {tasks.length > 0 && import.meta.env.MODE === 'development' && (
               <Button
                 onClick={handleReAnalyzeTasks}
                 disabled={isReAnalyzing}
