@@ -50,24 +50,40 @@ class NewTaskSyncService {
   private mockMode: boolean = false;
 
   constructor() {
-    // Use test API key for development environment
-    this.apiKey = process.env.TASKSYNC_API_KEY || process.env.TASKSYNC_PRODUCTION_API_KEY || '';
+    // Detect environment and use appropriate API key
+    const isProductionEnv = process.env.NODE_ENV === 'production' || 
+                          process.env.REPL_ID !== undefined; // Replit production detection
+    
+    // Select API key based on environment
+    if (isProductionEnv) {
+      this.apiKey = process.env.TASKSYNC_PRODUCTION_API_KEY || '';
+      console.log(`🚀 [TaskSync] Running in PRODUCTION environment`);
+    } else {
+      this.apiKey = process.env.TASKSYNC_API_KEY || '';
+      console.log(`🔧 [TaskSync] Running in DEVELOPMENT environment`);
+    }
+    
     if (!this.apiKey) {
-      console.warn('⚠️ [TaskSync] No API key found - enabling mock mode');
+      console.warn(`⚠️ [TaskSync] No API key found for ${isProductionEnv ? 'production' : 'development'} - enabling mock mode`);
       this.mockMode = true;
       this.baseURL = '';
     } else {
       // Detect environment based on API key format
-      const isProduction = this.apiKey.startsWith('pk_live_');
-      const isDevelopment = this.apiKey.startsWith('pk_test_');
+      const isProductionKey = this.apiKey.startsWith('pk_live_');
+      const isDevelopmentKey = this.apiKey.startsWith('pk_test_');
       
-      if (isProduction) {
+      if (isProductionKey) {
         this.baseURL = 'https://task-flow-sync.replit.app';
-        console.log(`🚀 [TaskSync] Production mode - Base URL: ${this.baseURL}`);
-      } else {
-        // Default to development URL
+        console.log(`✅ [TaskSync] Using PRODUCTION API key (pk_live_) - Syncing to production Task management`);
+        console.log(`📍 [TaskSync] Base URL: ${this.baseURL}`);
+      } else if (isDevelopmentKey) {
+        // Development URL
         this.baseURL = 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
-        console.log(`🔧 [TaskSync] Development mode - Base URL: ${this.baseURL}`);
+        console.log(`✅ [TaskSync] Using DEVELOPMENT API key (pk_test_) - Syncing to development Task management`);
+        console.log(`📍 [TaskSync] Base URL: ${this.baseURL}`);
+      } else {
+        console.warn(`⚠️ [TaskSync] Unknown API key format - defaulting to development URL`);
+        this.baseURL = 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
       }
 
       console.log(`🔑 [TaskSync] API Key: ${this.apiKey.substring(0, 8)}...`);
