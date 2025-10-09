@@ -10276,15 +10276,18 @@ router.post("/test/production-task-sync", async (req, res) => {
       try {
         SharedAnalysisLogger.info(`Trying endpoint: ${endpoint}`);
         const response = await testClient.post(endpoint, {
-          contacts: [{
-            ...testData.contact,
-            meetings: [{
-              meetingId: testData.meetingId,
-              title: testData.tasks[0].meetingTitle,
-              date: testData.tasks[0].meetingDate,
-              keyTasks: testData.tasks
+          success: true,
+          data: {
+            contacts: [{
+              ...testData.contact,
+              meetingsWithTasks: [{
+                meetingId: testData.meetingId,
+                title: testData.tasks[0].meetingTitle,
+                date: testData.tasks[0].meetingDate,
+                keyTasks: testData.tasks
+              }]
             }]
-          }]
+          }
         });
         
         syncResult = {
