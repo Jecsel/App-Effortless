@@ -11,11 +11,22 @@ router.get("/api/debug/tasksync/health", async (req, res) => {
   try {
     const { newTaskSyncService } = await import("../services/newTaskSyncService");
     
-    // Check API key configuration
+    // Check environment detection
+    const isProductionEnv = process.env.NODE_ENV === 'production' || 
+                          process.env.REPL_ID !== undefined;
+    const detectedEnv = isProductionEnv ? 'PRODUCTION' : 'DEVELOPMENT';
+    
+    // Check which API key should be used based on environment
+    const expectedKeyVar = isProductionEnv ? 'TASKSYNC_PRODUCTION_API_KEY' : 'TASKSYNC_API_KEY';
+    const actualApiKey = process.env[expectedKeyVar] || '';
+    
+    // Check what key is actually being used (fallback logic)
     const apiKey = process.env.TASKSYNC_API_KEY || process.env.TASKSYNC_PRODUCTION_API_KEY || '';
     const keyType = apiKey.startsWith('pk_live_') ? 'PRODUCTION' : apiKey.startsWith('pk_test_') ? 'DEVELOPMENT' : 'UNKNOWN';
     const keyPresent = apiKey.length > 0;
     
+    console.log(`🔍 [TaskSync Debug] Environment: ${detectedEnv}`);
+    console.log(`🔍 [TaskSync Debug] Expected Key Var: ${expectedKeyVar}`);
     console.log(`🔍 [TaskSync Debug] API Key Type: ${keyType}, Present: ${keyPresent}`);
     console.log(`🔍 [TaskSync Debug] First 8 chars: ${apiKey.substring(0, 8)}...`);
     
@@ -24,10 +35,17 @@ router.get("/api/debug/tasksync/health", async (req, res) => {
     
     res.json({
       success: true,
+      environment: {
+        detected: detectedEnv,
+        nodeEnv: process.env.NODE_ENV || 'not set',
+        hasReplId: process.env.REPL_ID !== undefined,
+        expectedKeyVar: expectedKeyVar
+      },
       config: {
         apiKeyPresent: keyPresent,
         apiKeyType: keyType,
-        apiKeyPrefix: apiKey.substring(0, 8)
+        apiKeyPrefix: apiKey.substring(0, 8),
+        correctKeySelected: actualApiKey.length > 0
       },
       healthCheck: isHealthy,
       timestamp: new Date().toISOString()
