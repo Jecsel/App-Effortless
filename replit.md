@@ -6,6 +6,13 @@ This AI-powered business intelligence platform enhances professional communicati
 
 ## Recent Changes
 
+**2025-10-09**: Fixed TaskSync production sync issue
+- Identified root cause: TaskSync was always using development API key regardless of environment
+- Updated newTaskSyncService.ts to properly detect environment (NODE_ENV or REPL_ID) and select appropriate key
+- Added detailed logging to show environment detection, API key type, and sync target
+- Enhanced debug endpoints to show environment detection and key selection for troubleshooting
+- IMPORTANT: TASKSYNC_PRODUCTION_API_KEY must contain a production key (pk_live_) for production syncing to work
+
 **2025-10-09**: Temporarily disabled GoHighLevel task sync to prevent production errors
 - Disabled GHL task sync in 3 locations: Step 5 completion handler, manual sync endpoint, workflow complete endpoint
 - Configured mock success responses to prevent error messages from appearing to users
