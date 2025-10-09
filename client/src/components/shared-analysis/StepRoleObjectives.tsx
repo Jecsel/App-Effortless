@@ -1435,7 +1435,7 @@ export function StepRoleObjectives({
                   />
                 )}
               </div>
-              {objectives.length > 0 && (
+              {objectives.length > 0 && import.meta.env.MODE === 'development' && (
                 <Button
                   onClick={handleReAnalyze}
                   disabled={isReAnalyzing}
