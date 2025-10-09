@@ -1913,9 +1913,12 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           message: 'Analysis complete! Advancing to Core Role Objectives...'
         });
         
-        // Auto-advance to the Core Role Objectives question (index 31)
+        // Auto-advance to the Core Role Objectives question (find it dynamically)
         setTimeout(() => {
-          setCurrentQuestionIndex(31);
+          const objectivesIndex = questions.findIndex(q => q.id === 'objectives');
+          if (objectivesIndex >= 0) {
+            setCurrentQuestionIndex(objectivesIndex);
+          }
           setIsAnalyzing(false);
         }, 2500); // Show success state for 2.5 seconds before advancing
       }
@@ -2016,9 +2019,12 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           message: 'Analysis complete! Advancing to Key Tasks...'
         });
         
-        // Auto-advance to the Key Tasks question (index 32)
+        // Auto-advance to the Key Tasks question (find it dynamically)
         setTimeout(() => {
-          setCurrentQuestionIndex(32);
+          const keyTasksIndex = questions.findIndex(q => q.id === 'keyTasks');
+          if (keyTasksIndex >= 0) {
+            setCurrentQuestionIndex(keyTasksIndex);
+          }
           setIsAnalyzing(false);
         }, 2500); // Show success state for 2.5 seconds before advancing
       }
