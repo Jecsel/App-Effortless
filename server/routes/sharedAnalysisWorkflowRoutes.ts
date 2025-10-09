@@ -10185,4 +10185,153 @@ router.post("/reanalyze-field", async (req, res) => {
   }
 });
 
+// Test endpoint for production TaskSync service
+router.post("/test/production-task-sync", async (req, res) => {
+  try {
+    const forceProduction = req.body.forceProduction === true;
+    SharedAnalysisLogger.info("Testing TaskSync service", { forceProduction });
+    
+    // Create a custom production client for testing
+    const axios = (await import('axios')).default;
+    
+    // Determine which URL to use
+    let testUrl: string;
+    let apiKey: string;
+    
+    if (forceProduction) {
+      testUrl = 'https://task-flow-sync.replit.app';
+      // Use production key if forcing production, otherwise use test key
+      apiKey = process.env.TASKSYNC_PRODUCTION_API_KEY || process.env.TASKSYNC_API_KEY || '';
+      SharedAnalysisLogger.info("Forcing production URL for test", { url: testUrl });
+    } else {
+      // Import the service normally for development testing
+      const { newTaskSyncService } = await import("../services/newTaskSyncService");
+      const status = newTaskSyncService.getStatus();
+      testUrl = status.baseURL;
+      apiKey = process.env.TASKSYNC_API_KEY || process.env.TASKSYNC_PRODUCTION_API_KEY || '';
+      SharedAnalysisLogger.info("Using service default URL", { url: testUrl, status });
+    }
+    
+    // Create test client
+    const testClient = axios.create({
+      baseURL: testUrl,
+      timeout: 15000,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-API-Key': apiKey,
+        'User-Agent': 'APP.EVA-TaskSync-Test/1.0'
+      }
+    });
+    
+    // Test health check
+    let healthCheckResult = { success: false, message: '', url: testUrl };
+    try {
+      const healthResponse = await testClient.get('/health');
+      healthCheckResult.success = healthResponse.status === 200;
+      healthCheckResult.message = 'Health check passed';
+      SharedAnalysisLogger.info("Health check response", healthResponse.data);
+    } catch (healthError: any) {
+      healthCheckResult.message = `Health check failed: ${healthError.message}`;
+      SharedAnalysisLogger.warn("Health check failed", { 
+        error: healthError.message,
+        status: healthError.response?.status 
+      });
+    }
+    
+    // Create test data
+    const testData = {
+      contact: {
+        firstName: "Test",
+        lastName: "User",
+        email: req.body.email || "test@example.com",
+        phone: req.body.phone || "+1234567890",
+        company: req.body.company || "Test Company",
+        ghlContactId: req.body.ghlContactId || undefined
+      },
+      tasks: [{
+        title: `Test Task from APP.EVA ${forceProduction ? 'Production' : 'Development'} Sync Test`,
+        description: `This is a test task to verify ${forceProduction ? 'production' : 'development'} sync is working correctly`,
+        priority: "medium" as const,
+        impactRating: 5,
+        effortRating: 3,
+        estimatedHours: 2,
+        meetingTitle: `${forceProduction ? 'Production' : 'Development'} Sync Test Meeting`,
+        meetingDate: new Date().toISOString()
+      }],
+      meetingId: `test-${Date.now()}`
+    };
+    
+    SharedAnalysisLogger.info("Sending test sync data", { testData, url: testUrl });
+    
+    // Attempt sync with different endpoints
+    let syncResult: any = null;
+    const endpointsToTry = [
+      '/api/v1/sync/contacts',
+      '/api/sync/contacts',
+      '/sync/contacts',
+      '/api/v1/contacts/sync'
+    ];
+    
+    for (const endpoint of endpointsToTry) {
+      try {
+        SharedAnalysisLogger.info(`Trying endpoint: ${endpoint}`);
+        const response = await testClient.post(endpoint, {
+          contacts: [{
+            ...testData.contact,
+            meetings: [{
+              meetingId: testData.meetingId,
+              title: testData.tasks[0].meetingTitle,
+              date: testData.tasks[0].meetingDate,
+              keyTasks: testData.tasks
+            }]
+          }]
+        });
+        
+        syncResult = {
+          success: true,
+          endpoint,
+          response: response.data,
+          statusCode: response.status
+        };
+        SharedAnalysisLogger.info(`Success with endpoint: ${endpoint}`, response.data);
+        break;
+      } catch (endpointError: any) {
+        SharedAnalysisLogger.warn(`Failed with endpoint: ${endpoint}`, {
+          error: endpointError.message,
+          status: endpointError.response?.status,
+          data: endpointError.response?.data
+        });
+      }
+    }
+    
+    if (!syncResult) {
+      syncResult = {
+        success: false,
+        message: "All endpoints failed",
+        triedEndpoints: endpointsToTry
+      };
+    }
+    
+    res.json({
+      testMode: forceProduction ? 'production' : 'development',
+      serviceUrl: testUrl,
+      apiKeyPrefix: apiKey.substring(0, 8) + '...',
+      healthCheck: healthCheckResult,
+      syncResult,
+      testData,
+      timestamp: new Date().toISOString()
+    });
+    
+  } catch (error) {
+    SharedAnalysisLogger.error("TaskSync test failed", error);
+    
+    res.status(500).json({
+      success: false,
+      message: "TaskSync test failed",
+      error: error instanceof Error ? error.message : "Unknown error",
+      errorDetails: error instanceof Error ? error.stack : undefined
+    });
+  }
+});
+
 export default router;
