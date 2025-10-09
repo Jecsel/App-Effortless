@@ -2312,41 +2312,21 @@ router.post("/:token/step/:stepNumber/analyze", async (req, res) => {
             stepData.keyTasks.length > 0
           ) {
             try {
-              const { taskSyncService } = await import(
-                "../services/taskSyncService"
+              // Get meeting ID from submission
+              const meetingId = currentSubmission[0].meetingId || 0;
+              
+              // Use the helper function that uses the fixed newTaskSyncService
+              const syncResult = await syncContactToTaskSync(
+                currentSubmission[0],
+                meetingId,
+                token
               );
-
-              // Prepare contact data for immediate sync
-              const contactSyncData = {
-                name: currentSubmission[0].fullName || "Unknown Contact",
-                email: currentSubmission[0].email || "",
-                phone: currentSubmission[0].mobile || "",
-                company: currentSubmission[0].website || "",
-                tasks: stepData.keyTasks.map((task: any) => ({
-                  title:
-                    typeof task === "string" ? task : task.title || task.name,
-                  description:
-                    typeof task === "string"
-                      ? `Auto-generated from AI analysis (Step 5)`
-                      : task.description || `Task: ${task.title || task.name}`,
-                  status: "pending" as const,
-                  priority:
-                    (task.priority as "low" | "medium" | "high") ||
-                    ("medium" as const),
-                  estimatedHours: task.estimatedHours || null,
-                  tags: ["ai-analysis", "step5-completion", "auto-generated"],
-                })),
-              };
-
-              // Trigger immediate sync (non-blocking)
-              await taskSyncService.syncContact(contactSyncData);
 
               SharedAnalysisLogger.info(
                 "Real-time TaskSync triggered after Step 5 AI analysis",
                 {
                   token,
-                  contactName: contactSyncData.name,
-                  taskCount: contactSyncData.tasks.length,
+                  syncResult: syncResult.success,
                   confidence: analysisResult.overallConfidence,
                 },
               );
@@ -2751,40 +2731,22 @@ router.post("/:token/step/:stepNumber/complete", async (req, res) => {
           submission[0].keyTasks.length > 0
         ) {
           const submissionData = submission[0];
-          const { taskSyncService } = await import(
-            "../services/taskSyncService"
+          
+          // Get meeting ID from submission
+          const meetingId = submissionData.meetingId || 0;
+          
+          // Use the helper function that uses the fixed newTaskSyncService
+          const syncResult = await syncContactToTaskSync(
+            submissionData,
+            meetingId,
+            token
           );
-
-          // Prepare contact data for immediate sync
-          const contactSyncData = {
-            name: submissionData.fullName || "Unknown Contact",
-            email: submissionData.email || "",
-            phone: submissionData.mobile || "",
-            company: submissionData.website || "",
-            tasks: (submissionData.keyTasks || []).map((task: any) => ({
-              title: typeof task === "string" ? task : task.title || task.name,
-              description:
-                typeof task === "string"
-                  ? `Auto-generated from step 5 completion`
-                  : task.description || `Task: ${task.title || task.name}`,
-              status: "pending" as const,
-              priority:
-                (task.priority as "low" | "medium" | "high") ||
-                ("medium" as const),
-              estimatedHours: task.estimatedHours || null,
-              tags: ["step5-completion", "manual-complete", "real-time-sync"],
-            })),
-          };
-
-          // Sync to GoHighLevel Task Sync
-          await taskSyncService.syncContact(contactSyncData);
 
           SharedAnalysisLogger.info(
             "TaskSync completed for Step 5",
             {
               token,
-              contactName: contactSyncData.name,
-              taskCount: contactSyncData.tasks.length,
+              syncResult: syncResult?.success || false,
             },
           );
         }
