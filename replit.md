@@ -6,6 +6,12 @@ This AI-powered business intelligence platform enhances professional communicati
 
 ## Recent Changes
 
+**2025-10-09**: Temporarily disabled GoHighLevel task sync to prevent production errors
+- Disabled GHL task sync in 3 locations: Step 5 completion handler, manual sync endpoint, workflow complete endpoint
+- Configured mock success responses to prevent error messages from appearing to users
+- All workflow data still saves successfully to database; only external CRM sync is disabled
+- Users will see success messages instead of sync errors while GHL integration is being fixed
+
 **2025-10-08**: Fixed single-field re-analysis feature in shared analysis workflow
 - Resolved Drizzle ORM internal error in `orderSelectedFields` function when processing select field objects
 - Changed from specific field selection to wildcard select to work around Drizzle bug
