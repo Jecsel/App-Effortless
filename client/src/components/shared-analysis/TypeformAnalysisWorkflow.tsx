@@ -2947,8 +2947,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
               className="text-lg p-3 resize-none"
               data-testid={`textarea-${currentQuestion.id}`}
             />
-            {/* Add re-analyze button for AI fields */}
-            {currentQuestion.aiAnalysisField && (
+            {/* Add re-analyze button for AI fields - only in development */}
+            {currentQuestion.aiAnalysisField && import.meta.env.MODE === 'development' && (
               <Button
                 onClick={() => handleReAnalyzeField(currentQuestion.id, currentQuestion.aiAnalysisField!)}
                 disabled={isReAnalyzingField}
