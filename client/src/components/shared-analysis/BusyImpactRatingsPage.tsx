@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Slider } from '@/components/ui/slider';
-import { Brain } from 'lucide-react';
-import { BrainIconModal } from './BrainIconModal';
+import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 
 interface BusyImpactRatingsPageProps {
   responses: Record<string, any>;
@@ -21,8 +20,6 @@ export function BusyImpactRatingsPage({
   onUpdate,
   aiMetadata = {}
 }: BusyImpactRatingsPageProps) {
-  const [showBrainModal, setShowBrainModal] = useState(false);
-  const [selectedFieldForBrain, setSelectedFieldForBrain] = useState<string | null>(null);
 
   // Define all rating fields
   const ratingFields: RatingField[] = [
@@ -106,22 +103,25 @@ export function BusyImpactRatingsPage({
             <div key={field.id} className="bg-card rounded-lg border p-6 space-y-4">
               {/* Field Header */}
               <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <h3 className="font-semibold">{field.label}</h3>
+                <div className="flex items-start justify-between">
+                  <div className="flex-1">
+                    <h3 className="font-semibold">{field.label}</h3>
+                    <p className="text-sm text-muted-foreground mt-1">{field.description}</p>
+                  </div>
                   {hasAiMetadata && (
-                    <button
-                      onClick={() => {
-                        setSelectedFieldForBrain(field.id);
-                        setShowBrainModal(true);
-                      }}
-                      className="text-muted-foreground hover:text-primary transition-colors"
-                      title="View AI Analysis"
-                    >
-                      <Brain className="h-4 w-4" />
-                    </button>
+                    <AIFieldIndicator
+                      fieldName={field.label}
+                      fieldValue={field.value.toString()}
+                      confidence={aiMetadata[field.id]?.confidence || aiMetadata.busyImpact?.confidence || 0}
+                      evidence={aiMetadata[field.id]?.evidence || aiMetadata.busyImpact?.evidence || []}
+                      summary={aiMetadata[field.id]?.summary || aiMetadata.busyImpact?.summary}
+                      dataSource={aiMetadata[field.id]?.dataSource || aiMetadata.busyImpact?.dataSource || 'unknown'}
+                      analysisTimestamp={aiMetadata[field.id]?.analysisTimestamp || aiMetadata.busyImpact?.analysisTimestamp}
+                      hasAnalysis={true}
+                      details={aiMetadata[field.id]?.details || aiMetadata.busyImpact?.details}
+                    />
                   )}
                 </div>
-                <p className="text-sm text-muted-foreground">{field.description}</p>
               </div>
 
               {/* Slider and Value Display */}
@@ -159,19 +159,6 @@ export function BusyImpactRatingsPage({
         })}
       </div>
 
-      {/* Brain Icon Modal */}
-      {showBrainModal && selectedFieldForBrain && (
-        <BrainIconModal
-          isOpen={showBrainModal}
-          onClose={() => {
-            setShowBrainModal(false);
-            setSelectedFieldForBrain(null);
-          }}
-          fieldName={selectedFieldForBrain}
-          analysisData={aiMetadata[selectedFieldForBrain] || aiMetadata.busyImpact}
-          value={responses[selectedFieldForBrain]}
-        />
-      )}
     </div>
   );
 }
