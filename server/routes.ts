@@ -33,6 +33,7 @@ import simpleFieldVersionRoutes from "./routes/simpleFieldVersionRoutes";
 import apiKeyRoutes from "./routes/apiKeyRoutes";
 import externalApiRoutes from "./routes/externalApiRoutes";
 import newTaskSyncRoutes from "./routes/newTaskSyncRoutes";
+import taskSyncDebugRoutes from "./routes/taskSyncDebugRoutes";
 import generalAnalysisRoutes from "./routes/generalAnalysisRoutes";
 import { salesAnalysisService } from "./services/salesAnalysisService";
 import { zoomUserMappingService } from "./services/zoomUserMappingService";
@@ -2312,6 +2313,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.use('/api/task-sync', newTaskSyncRoutes);
+  
+  // TaskSync Debug Routes (development only)
+  if (process.env.NODE_ENV !== 'production') {
+    app.use(taskSyncDebugRoutes);
+  }
 
   // Analysis Prompts API endpoints
   app.get('/api/analysis-prompts', requireAuth, async (req: any, res: any) => {
