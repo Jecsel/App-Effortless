@@ -311,10 +311,54 @@ Return ONLY valid JSON in this structure:
       });
 
       const content = this.cleanJsonResponse(response.content);
-      return JSON.parse(content) as Phase2Analysis;
+      
+      // Try to parse the response
+      let result: Phase2Analysis;
+      try {
+        result = JSON.parse(content) as Phase2Analysis;
+      } catch (parseError) {
+        console.error('Failed to parse Phase 2 JSON response:', parseError);
+        console.error('Raw response:', content);
+        
+        // Try to recover by extracting JSON from the response
+        const jsonMatch = content.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          try {
+            result = JSON.parse(jsonMatch[0]) as Phase2Analysis;
+            console.log('Successfully recovered JSON from malformed response');
+          } catch (recoveryError) {
+            console.error('Recovery failed, returning fallback objectives');
+            // Return fallback objectives structure
+            return this.getFallbackObjectives(phase1Data);
+          }
+        } else {
+          console.error('No JSON found in response, returning fallback objectives');
+          return this.getFallbackObjectives(phase1Data);
+        }
+      }
+      
+      // Validate the response has the required structure
+      if (!result.coreRoleObjectives || !Array.isArray(result.coreRoleObjectives)) {
+        console.error('Invalid objectives structure, returning fallback');
+        return this.getFallbackObjectives(phase1Data);
+      }
+      
+      // Ensure we have exactly 4 objectives with the correct categories
+      const requiredCategories = ['Communication', 'Bookkeeping', 'Operations/Compliance', 'Systems/Processes'];
+      const hasAllCategories = requiredCategories.every(cat => 
+        result.coreRoleObjectives.some(obj => obj.keyPriority === cat)
+      );
+      
+      if (!hasAllCategories || result.coreRoleObjectives.length !== 4) {
+        console.error('Missing required objective categories, fixing...');
+        result = this.ensureRequiredObjectives(result, phase1Data);
+      }
+      
+      return result;
     } catch (error) {
       console.error('Phase 2 analysis failed:', error);
-      throw new Error('Failed to generate core objectives');
+      console.error('Returning fallback objectives due to error');
+      return this.getFallbackObjectives(phase1Data);
     }
   }
 
@@ -443,6 +487,110 @@ CRITICAL REQUIREMENTS:
   }
 
   /**
+   * Generate fallback objectives when AI parsing fails
+   */
+  private getFallbackObjectives(phase1Data: Phase1Analysis): Phase2Analysis {
+    const industry = phase1Data.businessIntelligence?.industryType?.[0] || 'Business';
+    
+    return {
+      coreRoleObjectives: [
+        {
+          keyPriority: 'Communication',
+          coreResponsibilities: [
+            'Respond to all customer inquiries within 4 hours',
+            'Follow up on quotes and proposals',
+            'Keep clients informed with regular updates',
+            'Manage email inbox and prioritize messages',
+            'Schedule and coordinate meetings'
+          ],
+          successMetrics: [
+            'All inquiries answered within SLA',
+            'Improved customer satisfaction scores',
+            'Zero missed communications',
+            'Reduced response time by 50%',
+            'Organized communication system implemented'
+          ]
+        },
+        {
+          keyPriority: 'Bookkeeping',
+          coreResponsibilities: [
+            'Match invoices to completed work',
+            'Generate and send invoices promptly',
+            'Follow up on overdue payments',
+            'Maintain accurate financial records',
+            'Process and categorize expenses'
+          ],
+          successMetrics: [
+            'Accurate job costing and reporting',
+            'Reduced invoice processing time',
+            'Improved cash flow management',
+            'Zero financial discrepancies',
+            'Timely payment collection'
+          ]
+        },
+        {
+          keyPriority: 'Operations/Compliance',
+          coreResponsibilities: [
+            'Organize and maintain project documentation',
+            'Schedule and coordinate work activities',
+            'Ensure compliance with regulations',
+            'Monitor quality control standards',
+            'Track operational metrics'
+          ],
+          successMetrics: [
+            'All documentation properly filed',
+            'Zero scheduling conflicts',
+            '100% compliance maintained',
+            'Improved operational efficiency',
+            'Regular reporting established'
+          ]
+        },
+        {
+          keyPriority: 'Systems/Processes',
+          coreResponsibilities: [
+            'Document all business processes',
+            'Create standard operating procedures',
+            'Develop templates and checklists',
+            'Improve workflows regularly',
+            'Train team on new processes'
+          ],
+          successMetrics: [
+            'All processes documented',
+            'SOPs created and maintained',
+            'Reduced process errors',
+            'Team adoption of standards',
+            'Continuous improvement culture'
+          ]
+        }
+      ]
+    };
+  }
+
+  /**
+   * Ensure all required objective categories are present
+   */
+  private ensureRequiredObjectives(result: Phase2Analysis, phase1Data: Phase1Analysis): Phase2Analysis {
+    const requiredCategories = ['Communication', 'Bookkeeping', 'Operations/Compliance', 'Systems/Processes'];
+    const existingCategories = result.coreRoleObjectives.map(obj => obj.keyPriority);
+    const fallback = this.getFallbackObjectives(phase1Data);
+    
+    // Add missing categories
+    requiredCategories.forEach(category => {
+      if (!existingCategories.includes(category)) {
+        const fallbackObjective = fallback.coreRoleObjectives.find(obj => obj.keyPriority === category);
+        if (fallbackObjective) {
+          result.coreRoleObjectives.push(fallbackObjective);
+        }
+      }
+    });
+    
+    // Ensure we have exactly 4 objectives
+    result.coreRoleObjectives = result.coreRoleObjectives.slice(0, 4);
+    
+    return result;
+  }
+
+  /**
    * Clean JSON response from AI
    */
   private cleanJsonResponse(content: string): string {
@@ -461,8 +609,22 @@ CRITICAL REQUIREMENTS:
     // Fix common JSON issues
     jsonText = jsonText.replace(/,(\s*[}\]])/g, '$1');
     
+    // Remove any non-JSON content before the first {
+    const firstBrace = jsonText.indexOf('{');
+    if (firstBrace > 0) {
+      jsonText = jsonText.substring(firstBrace);
+    }
+    
+    // Remove any non-JSON content after the last }
+    const lastBrace = jsonText.lastIndexOf('}');
+    if (lastBrace > -1 && lastBrace < jsonText.length - 1) {
+      jsonText = jsonText.substring(0, lastBrace + 1);
+    }
+    
     return jsonText;
   }
 }
+
+export default new ProgressiveAnalysisService();
 
 export const progressiveAnalysisService = new ProgressiveAnalysisService();

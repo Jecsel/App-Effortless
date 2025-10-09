@@ -8219,11 +8219,25 @@ router.post("/:token/analyze-objectives", async (req, res) => {
   } catch (error) {
     SharedAnalysisLogger.error("Failed to generate objectives", error, {
       token: req.params.token,
+      errorDetails: {
+        message: error instanceof Error ? error.message : "Unknown error",
+        stack: error instanceof Error ? error.stack : undefined
+      }
     });
+    
+    // Send more detailed error to frontend
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    const userMessage = errorMessage.includes('JSON') 
+      ? "The AI response format was invalid. The system will use fallback objectives."
+      : errorMessage.includes('timeout')
+      ? "The AI request timed out. Please try again in a moment."
+      : "Failed to generate objectives. Please try again.";
+    
     res.status(500).json({
       success: false,
-      message: "Failed to generate objectives",
-      error: error instanceof Error ? error.message : "Unknown error",
+      message: userMessage,
+      error: errorMessage,
+      hint: "The system has fallback mechanisms in place. Please try again."
     });
   }
 });
@@ -8399,11 +8413,25 @@ router.post("/:token/generate-objectives", async (req, res) => {
   } catch (error) {
     SharedAnalysisLogger.error("Failed to generate objectives", error, {
       token: req.params.token,
+      errorDetails: {
+        message: error instanceof Error ? error.message : "Unknown error",
+        stack: error instanceof Error ? error.stack : undefined
+      }
     });
+    
+    // Send more detailed error to frontend
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    const userMessage = errorMessage.includes('JSON') 
+      ? "The AI response format was invalid. The system will use fallback objectives."
+      : errorMessage.includes('timeout')
+      ? "The AI request timed out. Please try again in a moment."
+      : "Failed to generate objectives. Please try again.";
+    
     res.status(500).json({
       success: false,
-      message: "Failed to generate objectives",
-      error: error instanceof Error ? error.message : "Unknown error",
+      message: userMessage,
+      error: errorMessage,
+      hint: "The system has fallback mechanisms in place. Please try again."
     });
   }
 });
