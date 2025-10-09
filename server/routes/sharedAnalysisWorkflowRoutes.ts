@@ -2776,16 +2776,11 @@ router.post("/:token/step/:stepNumber/complete", async (req, res) => {
             })),
           };
 
-          // TEMPORARILY DISABLED: GHL sync causing production errors
-          // await taskSyncService.syncContact(contactSyncData);
-          
-          console.log('[TaskSync] Temporarily disabled - skipping sync to prevent production errors', {
-            contactName: contactSyncData.name,
-            taskCount: contactSyncData.tasks.length
-          });
+          // Sync to GoHighLevel Task Sync
+          await taskSyncService.syncContact(contactSyncData);
 
           SharedAnalysisLogger.info(
-            "TaskSync temporarily disabled - data saved locally",
+            "TaskSync completed for Step 5",
             {
               token,
               contactName: contactSyncData.name,
