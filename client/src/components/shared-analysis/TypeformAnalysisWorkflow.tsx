@@ -16,7 +16,6 @@ import { SmartClientTypeSelector } from '@/components/ui/smart-client-type-selec
 import { SmartSoftwareSelector } from '@/components/ui/smart-software-selector';
 import { SmartChallengeSelector } from '@/components/ui/smart-challenge-selector';
 import { TimeAllocationSection } from './TimeAllocationSection';
-import { BusyImpactRatingsPage } from './BusyImpactRatingsPage';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import RefinementDialog from './RefinementDialog';
@@ -43,14 +42,13 @@ interface TypeformQuestion {
   fieldPath: string;
   question: string;
   description?: string;
-  type: 'text' | 'email' | 'textarea' | 'select' | 'multi-input' | 'industry-selector' | 'number' | 'objectives' | 'tasks' | 'busyImpactRatings';
+  type: 'text' | 'email' | 'textarea' | 'select' | 'multi-input' | 'industry-selector' | 'number' | 'objectives' | 'tasks';
   required: boolean;
   placeholder?: string;
   options?: { value: string; label: string }[];
   validation?: (value: any) => string | undefined;
   aiAnalysisField?: string;
   hint?: string;
-  groupedFields?: string[];
 }
 
 interface TypeformAnalysisWorkflowProps {
@@ -470,24 +468,70 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       placeholder: 'Describe key roles, specializations, remote/hybrid arrangements...'
     },
     {
-      id: 'busyImpactRatings',
+      id: 'quoteResponseScore',
       section: 'Operational Insights',
-      fieldPath: 'step3.busyImpact',
-      question: 'Rate Your Business Operations',
-      description: 'On a scale of 1-10, how would you rate these aspects of your business?',
-      type: 'busyImpactRatings',
+      fieldPath: 'step3.busyImpact.quoteResponseScore',
+      question: 'Rate your quote response times (1-10)',
+      description: 'How quickly can you respond to customer inquiries and provide quotes?',
+      type: 'number',
       required: false,
-      placeholder: '',
-      hint: '1 = Terrible, 10 = Excellent',
-      // Track which fields are part of this grouped question
-      groupedFields: [
-        'quoteResponseScore',
-        'jobUpdateScore', 
-        'communicationScore',
-        'projectCompletionScore',
-        'customerSatisfactionScore',
-        'revenueImpactScore'
-      ]
+      placeholder: '0',
+      hint: '1 = Terrible, 10 = Excellent'
+    },
+    {
+      id: 'jobUpdateScore',
+      section: 'Operational Insights',
+      fieldPath: 'step3.busyImpact.jobUpdateScore',
+      question: 'Rate your job update frequency (1-10)',
+      description: 'How often do you provide progress updates to your clients?',
+      type: 'number',
+      required: false,
+      placeholder: '0',
+      hint: '1 = Terrible, 10 = Excellent'
+    },
+    {
+      id: 'communicationScore',
+      section: 'Operational Insights',
+      fieldPath: 'step3.busyImpact.communicationScore',
+      question: 'Rate your customer communication (1-10)',
+      description: 'How effective is your overall communication with customers?',
+      type: 'number',
+      required: false,
+      placeholder: '0',
+      hint: '1 = Terrible, 10 = Excellent'
+    },
+    {
+      id: 'projectCompletionScore',
+      section: 'Operational Insights',
+      fieldPath: 'step3.busyImpact.projectCompletionScore',
+      question: 'Rate your project completion times (1-10)',
+      description: 'How well do you meet project deadlines and complete work on time?',
+      type: 'number',
+      required: false,
+      placeholder: '0',
+      hint: '1 = Terrible, 10 = Excellent'
+    },
+    {
+      id: 'customerSatisfactionScore',
+      section: 'Operational Insights',
+      fieldPath: 'step3.busyImpact.customerSatisfactionScore',
+      question: 'Rate your customer satisfaction (1-10)',
+      description: 'How satisfied are your customers with your service overall?',
+      type: 'number',
+      required: false,
+      placeholder: '0',
+      hint: '1 = Terrible, 10 = Excellent'
+    },
+    {
+      id: 'revenueImpactScore',
+      section: 'Operational Insights',
+      fieldPath: 'step3.busyImpact.revenueImpactScore',
+      question: 'Rate your revenue performance (1-10)',
+      description: 'How well is your business performing in terms of revenue growth?',
+      type: 'number',
+      required: false,
+      placeholder: '0',
+      hint: '1 = Terrible, 10 = Excellent'
     },
     {
       id: 'goals12Months',
@@ -1346,7 +1390,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
               loadedResponses.teamDescription = step3Data.teamStructure.teamDescription;
             } else if (step3Data.teamStructure.roles && Array.isArray(step3Data.teamStructure.roles) && step3Data.teamStructure.roles.length > 0) {
               // Format roles array as a readable description (remove duplicates)
-              const uniqueRoles = Array.from(new Set(step3Data.teamStructure.roles));
+              const uniqueRoles = [...new Set(step3Data.teamStructure.roles)];
               loadedResponses.teamDescription = `Roles: ${uniqueRoles.join(', ')}`;
               if (step3Data.teamStructure.others || step3Data.teamStructure.otherTeamDetails) {
                 loadedResponses.teamDescription += `\nAdditional details: ${step3Data.teamStructure.others || step3Data.teamStructure.otherTeamDetails}`;
@@ -1438,16 +1482,12 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           }
           
           // Handle objectives - can be either array or object with coreObjectives array
-          // Store in both locations to ensure consistency with rendering
           if (Array.isArray(step4Data.objectives)) {
             loadedResponses.objectives = step4Data.objectives;
-            loadedResponses.coreObjectives = step4Data.objectives;
           } else if (Array.isArray(step4Data.coreObjectives)) {
             loadedResponses.objectives = step4Data.coreObjectives;
-            loadedResponses.coreObjectives = step4Data.coreObjectives;
           } else {
             loadedResponses.objectives = [];
-            loadedResponses.coreObjectives = [];
           }
           
           // Handle keyTasks
@@ -1993,10 +2033,9 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           message: 'Analysis complete! Advancing to Key Tasks...'
         });
         
-        // Auto-advance to the Key Tasks question
-        const keyTasksIndex = questions.findIndex(q => q.id === 'keyTasks');
+        // Auto-advance to the Key Tasks question (index 32)
         setTimeout(() => {
-          setCurrentQuestionIndex(keyTasksIndex);
+          setCurrentQuestionIndex(32);
           setIsAnalyzing(false);
         }, 2500); // Show success state for 2.5 seconds before advancing
       }
@@ -2788,7 +2827,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             {/* Add re-analyze button for AI fields */}
             {currentQuestion.aiAnalysisField && (
               <Button
-                onClick={() => handleReAnalyzeField(currentQuestion.id, currentQuestion.aiAnalysisField!)}
+                onClick={() => handleReAnalyzeField(currentQuestion.id, currentQuestion.aiAnalysisField)}
                 disabled={isReAnalyzingField}
                 variant="outline"
                 size="sm"
@@ -2931,22 +2970,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
               {currentQuestion.placeholder}
             </Button>
           </div>
-        );
-        
-      case 'busyImpactRatings':
-        return (
-          <BusyImpactRatingsPage
-            responses={responses}
-            onUpdate={(updates) => {
-              // Update all responses at once
-              setResponses(prev => ({ ...prev, ...updates }));
-              // Save each field to backend
-              Object.entries(updates).forEach(([key, value]) => {
-                saveFieldToBackend(key, value as string);
-              });
-            }}
-            aiMetadata={aiMetadata}
-          />
         );
         
       case 'objectives':
@@ -3778,8 +3801,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       {currentQuestion && (
         <TypeformStepWrapper
           questionNumber={
-            currentQuestion.id === 'objectives' ? countableQuestions.length + 1 : 
-            currentQuestion.id === 'keyTasks' ? countableQuestions.length + 2 :
+            currentQuestion.id === 'objectives' ? 32 : 
+            currentQuestion.id === 'keyTasks' ? 33 :
             Math.min(currentQuestionIndex + 1, countableQuestions.length)
           }
           totalQuestions={countableQuestions.length}
