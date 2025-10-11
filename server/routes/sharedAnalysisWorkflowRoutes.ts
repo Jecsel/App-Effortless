@@ -118,7 +118,46 @@ function normalizeBusinessCoreData(input: any): any {
 
   const normalized = { ...input };
 
-  // Handle industryType field (can be string array from frontend)
+  // Handle industryType field - normalize string or array inputs
+  if (normalized.industryType !== undefined) {
+    let industryData = normalized.industryType;
+    
+    // Handle legacy JSON stringified data like '{"Building - Commercial"}'
+    if (typeof industryData === 'string') {
+      // Try to parse JSON strings
+      if (industryData.startsWith('{') || industryData.startsWith('[')) {
+        try {
+          const parsed = JSON.parse(industryData);
+          // If it's an object like {"0": "Building - Commercial"}, extract values
+          if (typeof parsed === 'object' && !Array.isArray(parsed)) {
+            industryData = Object.values(parsed);
+          } else {
+            industryData = parsed;
+          }
+        } catch (e) {
+          // If JSON parsing fails, clean up the string manually
+          // Remove curly braces and quotes, then create an array
+          industryData = industryData
+            .replace(/[{}"]/g, '') // Remove {, }, and quotes
+            .split(',')
+            .map((s: string) => s.trim())
+            .filter((s: string) => s.length > 0);
+        }
+      } else {
+        // Single string value, convert to array
+        industryData = [industryData];
+      }
+    }
+    
+    // Ensure it's an array
+    if (!Array.isArray(industryData)) {
+      industryData = [];
+    }
+    
+    normalized.industryType = industryData;
+  }
+
+  // Continue with the existing array processing logic
   if (Array.isArray(normalized.industryType)) {
     const selectedIndustries: string[] = [];
     const customIndustries: string[] = [];

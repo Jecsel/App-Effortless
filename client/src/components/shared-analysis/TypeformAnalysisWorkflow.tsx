@@ -2997,9 +2997,44 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         );
         
       case 'industry-selector':
+        // Normalize the value to ensure it's always an array
+        let normalizedValue = value || [];
+        
+        // Handle legacy JSON stringified data like '{"Building - Commercial"}'
+        if (typeof normalizedValue === 'string') {
+          // Try to parse JSON strings
+          if (normalizedValue.startsWith('{') || normalizedValue.startsWith('[')) {
+            try {
+              const parsed = JSON.parse(normalizedValue);
+              // If it's an object like {"0": "Building - Commercial"}, extract values
+              if (typeof parsed === 'object' && !Array.isArray(parsed)) {
+                normalizedValue = Object.values(parsed);
+              } else {
+                normalizedValue = parsed;
+              }
+            } catch (e) {
+              // If JSON parsing fails, clean up the string manually
+              // Remove curly braces and quotes, then create an array
+              normalizedValue = normalizedValue
+                .replace(/[{}"]/g, '') // Remove {, }, and quotes
+                .split(',')
+                .map((s: string) => s.trim())
+                .filter((s: string) => s.length > 0);
+            }
+          } else {
+            // Single string value, convert to array
+            normalizedValue = [normalizedValue];
+          }
+        }
+        
+        // Ensure it's an array
+        if (!Array.isArray(normalizedValue)) {
+          normalizedValue = [];
+        }
+        
         return (
           <SmartIndustryMultiSelector
-            value={value || []}
+            value={normalizedValue}
             onChange={handleResponseChange}
             placeholder="Select industries"
             meetingId={meetingId}
