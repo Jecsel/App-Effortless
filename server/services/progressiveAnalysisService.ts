@@ -50,12 +50,55 @@ export interface Phase1Analysis {
 }
 
 export interface Phase2Analysis {
-  // Step 4: Core Role Objectives
+  // Step 4: Core Role Objectives with Recruitment Intelligence
   coreRoleObjectives: Array<{
     keyPriority: string;
+    title?: string; // Role title for this outcome
+    // A. Role Justification
+    justification?: {
+      transcriptEvidence: string[];
+      businessImpact: string;
+      currentGap: string;
+      roiPotential: string;
+    };
+    // B. Recruitment Challenges
+    recruitmentChallenges?: {
+      marketAvailability: string;
+      skillRequirements: string[];
+      experienceLevel: string;
+      compensationRange: string;
+      competitionFactors: string;
+      trainingTimeline: string;
+    };
+    // C. Role Structure Analysis
+    roleStructure?: {
+      workloadAssessment: string;
+      skillDiversity: string;
+      growthTrajectory: string;
+      budgetConsideration: string;
+      recommendation: 'SINGLE ROLE' | 'SPLIT INTO 2-3 ROLES' | 'PHASED APPROACH';
+      splitDetails?: string;
+    };
+    // D. Core Responsibilities (existing)
     coreResponsibilities: string[];
+    // E. Success Metrics (existing)
     successMetrics: string[];
   }>;
+  // Additional Recruitment Strategy Summary
+  recruitmentStrategy?: {
+    hiringPriority: Array<{role: number; reason: string}>;
+    overallChallenges: {
+      biggestChallenge: string;
+      marketConditions: string;
+      totalBudget: string;
+      timelineExpectation: string;
+    };
+    structureRecommendations: {
+      immediateNeeds: string[];
+      combinableRoles: string[];
+      futureSplitPoints: Record<string, string>;
+    };
+  };
   // Metadata about the analysis
   analysisPrompt?: string;
   aiModel?: string;
@@ -610,6 +653,29 @@ CRITICAL REQUIREMENTS:
       coreRoleObjectives: [
         {
           keyPriority: 'Communication',
+          title: 'Communication & Client Management',
+          justification: {
+            transcriptEvidence: ['Client communication challenges identified'],
+            businessImpact: 'Improved client satisfaction and retention',
+            currentGap: 'No dedicated communication management',
+            roiPotential: '30% increase in client retention'
+          },
+          recruitmentChallenges: {
+            marketAvailability: 'Common',
+            skillRequirements: ['Customer service', 'Email management', 'CRM systems'],
+            experienceLevel: '2-3 years customer service',
+            compensationRange: '$35,000-$45,000',
+            competitionFactors: 'High demand in service industry',
+            trainingTimeline: '2-4 weeks'
+          },
+          roleStructure: {
+            workloadAssessment: '20-25 hours/week',
+            skillDiversity: 'Common skill combination',
+            growthTrajectory: 'Stable workload expected',
+            budgetConsideration: 'Cost-effective single role',
+            recommendation: 'SINGLE ROLE',
+            splitDetails: undefined
+          },
           coreResponsibilities: [
             'Respond to all customer inquiries within 4 hours',
             'Follow up on quotes and proposals',
@@ -627,6 +693,29 @@ CRITICAL REQUIREMENTS:
         },
         {
           keyPriority: 'Bookkeeping',
+          title: 'Financial Operations Specialist',
+          justification: {
+            transcriptEvidence: ['Invoice processing delays mentioned'],
+            businessImpact: 'Improved cash flow and financial accuracy',
+            currentGap: 'Manual financial processes causing delays',
+            roiPotential: '25% improvement in cash flow'
+          },
+          recruitmentChallenges: {
+            marketAvailability: 'Moderate',
+            skillRequirements: ['QuickBooks/Xero', 'Basic accounting', 'Attention to detail'],
+            experienceLevel: '3-5 years bookkeeping experience',
+            compensationRange: '$40,000-$55,000',
+            competitionFactors: 'Requires accounting knowledge',
+            trainingTimeline: '3-6 weeks'
+          },
+          roleStructure: {
+            workloadAssessment: '15-20 hours/week',
+            skillDiversity: 'Specialized accounting skills',
+            growthTrajectory: 'May need support as business grows',
+            budgetConsideration: 'Worth investment for accuracy',
+            recommendation: 'SINGLE ROLE',
+            splitDetails: undefined
+          },
           coreResponsibilities: [
             'Match invoices to completed work',
             'Generate and send invoices promptly',
@@ -644,6 +733,29 @@ CRITICAL REQUIREMENTS:
         },
         {
           keyPriority: 'Operations/Compliance',
+          title: 'Operations Coordinator',
+          justification: {
+            transcriptEvidence: ['Operational inefficiencies identified'],
+            businessImpact: 'Streamlined operations and compliance',
+            currentGap: 'No systematic operations management',
+            roiPotential: '40% efficiency improvement'
+          },
+          recruitmentChallenges: {
+            marketAvailability: 'Moderate',
+            skillRequirements: ['Project management', 'Compliance knowledge', 'Documentation'],
+            experienceLevel: '3-4 years operations experience',
+            compensationRange: '$45,000-$60,000',
+            competitionFactors: 'Industry-specific knowledge needed',
+            trainingTimeline: '4-8 weeks'
+          },
+          roleStructure: {
+            workloadAssessment: '25-30 hours/week',
+            skillDiversity: 'Diverse operational skills needed',
+            growthTrajectory: 'Will expand with business growth',
+            budgetConsideration: 'Consider splitting in future',
+            recommendation: 'SINGLE ROLE',
+            splitDetails: undefined
+          },
           coreResponsibilities: [
             'Organize and maintain project documentation',
             'Schedule and coordinate work activities',
@@ -661,6 +773,29 @@ CRITICAL REQUIREMENTS:
         },
         {
           keyPriority: 'Systems/Processes',
+          title: 'Process Improvement Specialist',
+          justification: {
+            transcriptEvidence: ['Lack of documented processes mentioned'],
+            businessImpact: 'Scalable and efficient operations',
+            currentGap: 'No standardized processes',
+            roiPotential: '35% reduction in errors'
+          },
+          recruitmentChallenges: {
+            marketAvailability: 'Rare',
+            skillRequirements: ['Process documentation', 'Training skills', 'Systems thinking'],
+            experienceLevel: '4-6 years process improvement',
+            compensationRange: '$50,000-$65,000',
+            competitionFactors: 'Requires analytical skills',
+            trainingTimeline: '6-12 weeks'
+          },
+          roleStructure: {
+            workloadAssessment: '10-15 hours/week initially',
+            skillDiversity: 'Specialized improvement skills',
+            growthTrajectory: 'Front-loaded then maintenance',
+            budgetConsideration: 'Could combine with operations',
+            recommendation: 'PHASED APPROACH',
+            splitDetails: 'Start combined with operations, split after 6 months'
+          },
           coreResponsibilities: [
             'Document all business processes',
             'Create standard operating procedures',
@@ -676,7 +811,26 @@ CRITICAL REQUIREMENTS:
             'Continuous improvement culture'
           ]
         }
-      ]
+      ],
+      recruitmentStrategy: {
+        hiringPriority: [
+          {role: 1, reason: 'Communication is immediate need for client satisfaction'},
+          {role: 3, reason: 'Operations critical for business efficiency'},
+          {role: 2, reason: 'Bookkeeping important but can be phased'},
+          {role: 4, reason: 'Process improvement can be combined initially'}
+        ],
+        overallChallenges: {
+          biggestChallenge: 'Finding candidates with industry-specific knowledge',
+          marketConditions: 'Competitive market for skilled VAs',
+          totalBudget: '$170,000-$225,000 annually for all roles',
+          timelineExpectation: '3-6 months to fill all positions'
+        },
+        structureRecommendations: {
+          immediateNeeds: ['Communication role must be separate', 'Operations needs dedicated person'],
+          combinableRoles: ['Operations and Process roles could start combined'],
+          futureSplitPoints: {'6months': 'Split Operations and Process', '12months': 'Add assistant roles'}
+        }
+      }
     };
   }
 
