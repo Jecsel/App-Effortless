@@ -164,20 +164,41 @@ Analyze the transcript now and provide the JSON response:`;
 
   private parseAnalysisResponse(responseText: string): CurrentChallengesAnalysisResult {
     try {
-      // Extract JSON from response
+      // First, try to extract JSON from response
       const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) {
-        throw new Error('No JSON found in response');
-      }
-
-      const parsed = JSON.parse(jsonMatch[0]);
       
-      return {
-        challenges: Array.isArray(parsed.challenges) ? parsed.challenges : [],
-        confidence: parsed.confidence || 0.5,
-        sourceQuotes: Array.isArray(parsed.sourceQuotes) ? parsed.sourceQuotes : [],
-        summary: parsed.summary || 'Analysis of current business challenges'
-      };
+      if (jsonMatch) {
+        // Try to parse as JSON
+        try {
+          const parsed = JSON.parse(jsonMatch[0]);
+          
+          return {
+            challenges: Array.isArray(parsed.challenges) ? parsed.challenges : [],
+            confidence: parsed.confidence || 0.5,
+            sourceQuotes: Array.isArray(parsed.sourceQuotes) ? parsed.sourceQuotes : [],
+            summary: parsed.summary || 'Analysis of current business challenges'
+          };
+        } catch (jsonError) {
+          // JSON parsing failed, treat as text
+          console.log('[CurrentChallengesAnalysisService] JSON parsing failed, treating as text response');
+        }
+      }
+      
+      // If no JSON found or parsing failed, treat as structured text response
+      if (responseText && responseText.trim().length > 0) {
+        console.log('[CurrentChallengesAnalysisService] Handling as structured text response');
+        
+        // Return the full text as a single "challenge" entry
+        // The frontend will display this as-is in the textarea
+        return {
+          challenges: [responseText.trim()],
+          confidence: 0.85, // High confidence for structured text responses
+          sourceQuotes: [],
+          summary: 'Comprehensive business challenges analysis in structured format'
+        };
+      }
+      
+      throw new Error('Empty response received');
     } catch (error) {
       console.error('[CurrentChallengesAnalysisService] Failed to parse response:', error);
       return this.getDefaultAnalysis();
