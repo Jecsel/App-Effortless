@@ -2215,7 +2215,22 @@ export class UnifiedAnalysisOrchestrator {
   async analyzeCurrentChallenges(transcriptContent: string, meetingId: number) {
     try {
       SharedAnalysisLogger.info('Starting current challenges re-analysis');
-      const service = new CurrentChallengesAnalysisService(meetingId, transcriptContent);
+      
+      // Convert JSON transcript to readable text if needed
+      let transcriptText = transcriptContent;
+      try {
+        const transcriptArray = JSON.parse(transcriptContent);
+        if (Array.isArray(transcriptArray)) {
+          transcriptText = transcriptArray
+            .map((entry: any) => `${entry.speaker}: ${entry.text}`)
+            .join('\n');
+        }
+      } catch (e) {
+        // If it's not JSON, assume it's already text format
+        transcriptText = transcriptContent;
+      }
+      
+      const service = new CurrentChallengesAnalysisService(meetingId, transcriptText);
       const result = await service.analyzeCurrentChallenges();
       SharedAnalysisLogger.info('Current challenges re-analysis result', { 
         hasResult: !!result, 

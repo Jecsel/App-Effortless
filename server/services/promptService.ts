@@ -74,7 +74,9 @@ export class PromptService {
     let result = template;
     for (const [key, value] of Object.entries(variables)) {
       const placeholder = `{{${key}}}`;
-      result = result.replace(new RegExp(placeholder, 'g'), String(value));
+      // Escape special regex characters in the placeholder
+      const escapedPlaceholder = placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      result = result.replace(new RegExp(escapedPlaceholder, 'g'), String(value));
     }
 
     SharedAnalysisLogger.info('🔄 [PROMPT SERVICE] Variables replaced', {

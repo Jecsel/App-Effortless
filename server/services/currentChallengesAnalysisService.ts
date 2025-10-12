@@ -80,7 +80,7 @@ export class CurrentChallengesAnalysisService {
       // Try to use database prompt
       console.log('[CurrentChallengesAnalysisService] Attempting to use database prompt for current challenges');
       const dbPrompt = await promptService.getPromptWithVariables('current_challenges', {
-        transcript: this.transcript,
+        transcriptText: this.transcript,
         timestamp: new Date().toISOString()
       });
       
