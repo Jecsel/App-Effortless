@@ -1347,11 +1347,28 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             });
           }
           // Ensure array fields are actually arrays
-          // Handle currentChallenges - can be strings or objects with challenge property
-          loadedResponses.step3.currentChallenges = Array.isArray(step3Data.currentChallenges) 
-            ? step3Data.currentChallenges.map((c: any) => 
-                typeof c === 'string' ? c : (c.challenge || c.value || c))
-            : [];
+          // Handle currentChallenges - convert array to string for textarea display
+          if (Array.isArray(step3Data.currentChallenges)) {
+            // Convert array to numbered list string for textarea
+            if (step3Data.currentChallenges.length > 0) {
+              const challengesText = step3Data.currentChallenges
+                .map((c: any, i: number) => {
+                  const challenge = typeof c === 'string' ? c : (c.challenge || c.value || c);
+                  return `${i + 1}. ${challenge}`;
+                })
+                .join('\n');
+              loadedResponses.step3.currentChallenges = challengesText;
+            } else {
+              // Empty array should become empty string for textarea
+              loadedResponses.step3.currentChallenges = '';
+            }
+          } else if (typeof step3Data.currentChallenges === 'string') {
+            // If it's already a string, use it directly
+            loadedResponses.step3.currentChallenges = step3Data.currentChallenges;
+          } else {
+            // Default to empty string
+            loadedResponses.step3.currentChallenges = '';
+          }
           
           // Handle goals12Months - format for textarea display
           if (Array.isArray(step3Data.goals12Months) && step3Data.goals12Months.length > 0) {
@@ -3240,19 +3257,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           );
         }
         
-        // Special case for business challenges - use the SmartChallengeSelector
-        if (currentQuestion.id === 'currentChallenges') {
-          const industries = responses['industryType'] || [];
-          return (
-            <SmartChallengeSelector
-              value={items}
-              onChange={handleResponseChange}
-              industries={industries}
-              placeholder="Select business challenges..."
-              disabled={false}
-            />
-          );
-        }
+        // Note: currentChallenges is now handled as a regular textarea, not a multi-input
         
         // Default multi-input for other fields
         return (
