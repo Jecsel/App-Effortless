@@ -219,7 +219,11 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   });
   
   // Define all questions in sequence
-  const questions: TypeformQuestion[] = useMemo(() => [
+  const questions: TypeformQuestion[] = useMemo(() => {
+    // Get the participant's name for dynamic descriptions
+    const participantName = responses.step1?.fullName?.trim() || '';
+    
+    return [
     // Personal Profile Section (Step 1)
     {
       id: 'fullName',
@@ -534,7 +538,9 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       section: 'Core Role Objectives',
       fieldPath: 'step4.objectives',
       question: 'Core Role Objectives',
-      description: 'Define the key responsibilities and outcomes for this role',
+      description: participantName 
+        ? `Core Role Outcomes for ${participantName}'s VA Position`
+        : 'Core Role Outcomes for this VA Position',
       type: 'objectives',
       required: false,
       placeholder: 'Add an objective',
@@ -551,7 +557,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       placeholder: 'Add a task',
       aiAnalysisField: 'keyTasks'
     }
-  ], []);
+  ];
+  }, [responses]);
   
   // Filter out Core Role Objectives and Key Tasks from regular question count
   // These are handled differently and shouldn't be counted as regular questions
