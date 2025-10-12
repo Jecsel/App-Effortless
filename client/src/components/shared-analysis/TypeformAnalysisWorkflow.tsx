@@ -1851,8 +1851,18 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
               priority: obj.priority,
               category,
               confidence: obj.confidence || 0.85,
-              source: obj.source || 'user-input'
-            }
+              source: obj.source || 'user-input',
+              // Include new recruitment intelligence fields if present
+              justification: obj.justification,
+              recruitmentChallenges: obj.recruitmentChallenges,
+              roleStructure: obj.roleStructure,
+              coreResponsibilities: obj.coreResponsibilities || obj.fullObjective?.coreResponsibilities,
+              successMetrics: obj.successMetrics || obj.fullObjective?.successMetrics
+            },
+            // Also include these fields at the top level for easier access
+            justification: obj.justification,
+            recruitmentChallenges: obj.recruitmentChallenges,
+            roleStructure: obj.roleStructure
           };
         }) : [];
         
