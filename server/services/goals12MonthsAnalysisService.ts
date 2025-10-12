@@ -86,7 +86,7 @@ export class Goals12MonthsAnalysisService {
       // Try to use database prompt
       console.log('[Goals12MonthsAnalysisService] Attempting to use database prompt for 12-month goals');
       const dbPrompt = await promptService.getPromptWithVariables('goals_12_months', {
-        transcript: this.transcript,
+        transcriptText: this.transcript,
         timestamp: new Date().toISOString()
       });
       

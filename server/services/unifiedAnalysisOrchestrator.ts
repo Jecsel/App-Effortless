@@ -2272,10 +2272,53 @@ export class UnifiedAnalysisOrchestrator {
     }
   }
 
-  async analyzeGoals12Months(transcriptContent: string, meetingId: number) {
+  async analyzeGoals12Months(transcriptContent: any, meetingId: number) {
     try {
-      SharedAnalysisLogger.info('Starting 12-month goals re-analysis');
-      const service = new Goals12MonthsAnalysisService(meetingId, transcriptContent);
+      SharedAnalysisLogger.info('Starting 12-month goals re-analysis', {
+        transcriptType: typeof transcriptContent,
+        isArray: Array.isArray(transcriptContent),
+        transcriptPreview: typeof transcriptContent === 'string' 
+          ? transcriptContent.substring(0, 100) 
+          : JSON.stringify(transcriptContent).substring(0, 100)
+      });
+      
+      // Convert JSON transcript to readable text if needed
+      let transcriptText = transcriptContent;
+      
+      // Check if it's already a parsed object/array or a string
+      if (typeof transcriptContent === 'object' && Array.isArray(transcriptContent)) {
+        // It's already an array of speaker objects
+        transcriptText = transcriptContent
+          .map((entry: any) => `${entry.speaker}: ${entry.text}`)
+          .join('\n');
+        SharedAnalysisLogger.info('Transcript converted from JSON array to text', {
+          originalType: 'json_array',
+          entryCount: transcriptContent.length,
+          textLength: transcriptText.length
+        });
+      } else if (typeof transcriptContent === 'string') {
+        // It's a string - try to parse it
+        try {
+          const transcriptArray = JSON.parse(transcriptContent);
+          if (Array.isArray(transcriptArray)) {
+            transcriptText = transcriptArray
+              .map((entry: any) => `${entry.speaker}: ${entry.text}`)
+              .join('\n');
+            SharedAnalysisLogger.info('Transcript parsed and converted from JSON string to text', {
+              originalType: 'json_string',
+              entryCount: transcriptArray.length,
+              textLength: transcriptText.length
+            });
+          }
+        } catch (e) {
+          // It's already a text transcript, use as-is
+          SharedAnalysisLogger.info('Using transcript as plain text', {
+            textLength: transcriptContent.length
+          });
+        }
+      }
+      
+      const service = new Goals12MonthsAnalysisService(meetingId, transcriptText);
       const result = await service.analyzeGoals12Months();
       SharedAnalysisLogger.info('12-month goals re-analysis result', { 
         hasResult: !!result, 
