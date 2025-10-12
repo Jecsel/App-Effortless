@@ -1,0 +1,127 @@
+# Core Role Objectives Analysis with Recruitment Intelligence
+
+## Context Information
+[Include existing context about business type, team structure, challenges, etc.]
+
+## Meeting Transcript
+{{transcriptText}}
+
+## Core Role Outcomes Analysis Framework
+
+Generate exactly 4 Core Role Outcomes following this comprehensive structure:
+
+### For Each Core Role Outcome:
+
+**[Outcome Number]. [Role Title/Outcome Name]**
+
+**A. ROLE JUSTIFICATION** (Why this role is needed):
+- Transcript Evidence: [Quote specific problems, pain points, or opportunities from transcript]
+- Business Impact: [How this role addresses their stated challenges]
+- Current Gap: [What's currently missing that this role would fill]
+- ROI Potential: [Expected return if this role is filled successfully]
+
+**B. RECRUITMENT CHALLENGES** (Hiring difficulties to expect):
+- Market Availability: [How common/rare these skills are in the market]
+- Skill Requirements: [Specific technical/soft skills needed - be realistic]
+- Experience Level: [Years of experience and specific industry knowledge required]
+- Compensation Expectations: [Market rate considerations for this skill set]
+- Competition Factors: [Why candidates might be hard to attract/retain]
+- Training Timeline: [How long to get someone productive in this role]
+
+**C. ROLE STRUCTURE ANALYSIS** (Single vs Multiple Roles):
+- Workload Assessment: [Can one person realistically handle this?]
+- Skill Diversity: [Are the required skills typically found in one person?]
+- Growth Trajectory: [Will this need to split as business grows?]
+- Budget Consideration: [Cost of one senior vs multiple junior roles]
+- Recommendation: [SINGLE ROLE / SPLIT INTO 2-3 ROLES / PHASED APPROACH]
+- If Split Recommended: [Define sub-roles and responsibilities]
+
+**D. KEY RESPONSIBILITIES**:
+* [Task 1 with specific context from transcript]
+* [Task 2 addressing mentioned pain point]
+* [Task 3 supporting business goals discussed]
+* [Task 4 enabling growth mentioned]
+
+**E. SUCCESS METRICS**:
+* [Quantifiable metric tied to business problem from transcript]
+* [Measurable outcome addressing stated goal]
+* [Clear KPI linked to their challenges]
+
+## RECRUITMENT STRATEGY SUMMARY
+
+After analyzing all 4 Core Role Outcomes, provide:
+
+### Hiring Priority Order:
+1. [Which role to hire first and why]
+2. [Second priority with justification]
+3. [Third priority with dependencies]
+4. [Fourth priority or combine with others]
+
+### Overall Recruitment Challenges:
+- Biggest Challenge: [Primary hiring obstacle across all roles]
+- Market Conditions: [Current talent availability]
+- Budget Reality Check: [Total investment needed]
+- Timeline Expectations: [Realistic hiring timeline]
+
+### Structure Recommendations:
+- Immediate Need: [Roles that must be separate people]
+- Combinable Roles: [Which outcomes could one person handle]
+- Future Split Points: [When to divide roles as business grows]
+
+## JSON Response Format:
+{
+  "coreRoleOutcomes": [
+    {
+      "outcomeNumber": 1,
+      "title": "Strategic Operations Manager",
+      "justification": {
+        "transcriptEvidence": ["Quote 1", "Quote 2"],
+        "businessImpact": "Addresses X challenge by...",
+        "currentGap": "Currently lacking...",
+        "roiPotential": "Expected to save/generate..."
+      },
+      "recruitmentChallenges": {
+        "marketAvailability": "Rare/Common/Moderate",
+        "skillRequirements": ["Skill 1", "Skill 2"],
+        "experienceLevel": "5-7 years in...",
+        "compensationRange": "$X-Y",
+        "competitionFactors": "High demand from...",
+        "trainingTimeline": "3-6 months to full productivity"
+      },
+      "roleStructure": {
+        "workloadAssessment": "40-50 hours/week estimated",
+        "skillDiversity": "Requires both X and Y rarely found together",
+        "growthTrajectory": "Will need assistant by year 2",
+        "budgetConsideration": "One senior ($X) vs two junior ($Y each)",
+        "recommendation": "SINGLE ROLE",
+        "splitDetails": null
+      },
+      "responsibilities": [
+        "Specific task from transcript context",
+        "Another task addressing their pain point"
+      ],
+      "successMetrics": [
+        "Reduce X by 30% in 6 months",
+        "Increase Y to $Z by Q4"
+      ]
+    }
+    // ... 3 more core role outcomes
+  ],
+  "recruitmentStrategy": {
+    "hiringPriority": [
+      {"role": 1, "reason": "Most critical for..."},
+      {"role": 2, "reason": "Dependent on role 1..."}
+    ],
+    "overallChallenges": {
+      "biggestChallenge": "Finding candidates with both X and Y skills",
+      "marketConditions": "Tight market for...",
+      "totalBudget": "$X-Y annually",
+      "timelineExpectation": "3-6 months for all hires"
+    },
+    "structureRecommendations": {
+      "immediateNeeds": ["Role 1 and 2 must be separate"],
+      "combinableRoles": ["Outcomes 3 and 4 could start as one person"],
+      "futureSplitPoints": {"6months": "Split X", "12months": "Add Y"}
+    }
+  }
+}
