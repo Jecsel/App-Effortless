@@ -189,7 +189,83 @@ Return ONLY valid JSON in this exact structure:
    * Generates Step 4 of the shared analysis workflow
    */
   async analyzePhase2(phase1Data: Phase1Analysis, transcriptText: string): Promise<Phase2Analysis> {
-    const prompt = `You are an expert business strategist creating role objectives for a virtual assistant.
+    // Import the services we need
+    const { configService } = await import('./configService');
+    const { promptService } = await import('./promptService');
+    
+    let prompt = '';
+    
+    // Check if we should use database prompts
+    const useHardcoded = await configService.useHardcodedPrompts();
+    
+    if (!useHardcoded) {
+      // Try to get prompt from database
+      console.log('Attempting to use database prompt for core role objectives in progressive analysis');
+      
+      const variables = {
+        transcript: transcriptText,
+        industry: phase1Data.businessIntelligence.industryType?.join(', ') || 'Not specified',
+        businessDescription: phase1Data.businessIntelligence.businessDescription || 'Not specified',
+        values: phase1Data.businessIntelligence.coreCompanyValues?.join(', ') || 'Not specified',
+        clientTypes: phase1Data.businessIntelligence.primaryClientTypes?.join(', ') || 'Not specified',
+        challenges: phase1Data.goalsAndChallenges.currentChallenges?.map(c => 
+          `- ${c.challenge} (${c.impact} impact, ${c.category})`
+        ).join('\n') || 'No challenges specified',
+        goals: phase1Data.goalsAndChallenges.twelveMonthGoals?.map(g => 
+          `- ${g.goal} (${g.priority} priority)`
+        ).join('\n') || 'No goals specified'
+      };
+      
+      const dbPrompt = await promptService.getPromptWithVariables('core_role_objectives', variables);
+      
+      if (dbPrompt) {
+        console.log('Using database prompt for core role objectives');
+        prompt = dbPrompt + `
+
+Return ONLY valid JSON in this structure:
+{
+  "coreRoleObjectives": [
+    {
+      "keyPriority": "Communication & Client Management",
+      "coreResponsibilities": [
+        "Specific responsibility 1",
+        "Specific responsibility 2",
+        "Specific responsibility 3",
+        "Specific responsibility 4",
+        "Specific responsibility 5"
+      ],
+      "successMetrics": [
+        "Measurable metric 1",
+        "Measurable metric 2",
+        "Measurable metric 3",
+        "Measurable metric 4"
+      ]
+    },
+    {
+      "keyPriority": "Financial Operations & Bookkeeping",
+      "coreResponsibilities": ["...5 items..."],
+      "successMetrics": ["...4 items..."]
+    },
+    {
+      "keyPriority": "Operations & Compliance Management",
+      "coreResponsibilities": ["...5 items..."],
+      "successMetrics": ["...4 items..."]
+    },
+    {
+      "keyPriority": "Systems & Process Documentation",
+      "coreResponsibilities": ["...5 items..."],
+      "successMetrics": ["...4 items..."]
+    }
+  ]
+}`;
+      } else {
+        console.log('Database prompt not found, using fallback prompt');
+      }
+    }
+    
+    // If no database prompt, use hardcoded
+    if (!prompt) {
+      prompt = `You are an expert business strategist creating role objectives for a virtual assistant.
 Based on the confirmed business information and challenges, generate the core role outcome priorities.
 
 CONFIRMED BUSINESS CONTEXT:
@@ -226,7 +302,10 @@ Success metrics should follow these examples:
 - Clients not asking for job status updates and no delays in responses
 - Accurate job costing and reporting
 - Passing random audits on job requirement checklists
-- All core processes documented with step-by-step guides
+- All core processes documented with step-by-step guides`;
+    }
+    
+    prompt += `
 
 Return ONLY valid JSON in this structure:
 {
@@ -344,9 +423,18 @@ Return ONLY valid JSON in this structure:
       }
       
       // Ensure we have exactly 4 objectives with the correct categories
-      const requiredCategories = ['Communication', 'Bookkeeping', 'Operations/Compliance', 'Systems/Processes'];
-      const hasAllCategories = requiredCategories.every(cat => 
-        result.coreRoleObjectives.some(obj => obj.keyPriority === cat)
+      // Accept both old and new naming formats
+      const requiredCategories = [
+        ['Communication', 'Communication & Client Management'],
+        ['Bookkeeping', 'Financial Operations & Bookkeeping'],
+        ['Operations/Compliance', 'Operations & Compliance Management'],
+        ['Systems/Processes', 'Systems & Process Documentation']
+      ];
+      
+      const hasAllCategories = requiredCategories.every(categoryPair => 
+        result.coreRoleObjectives.some(obj => 
+          categoryPair.includes(obj.keyPriority)
+        )
       );
       
       if (!hasAllCategories || result.coreRoleObjectives.length !== 4) {
