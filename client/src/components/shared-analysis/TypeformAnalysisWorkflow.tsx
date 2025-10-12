@@ -1896,10 +1896,26 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           objectives: generatedObjectives
         }));
         
+        // Store the metadata for AI insights display
+        if (result.metadata) {
+          setAiMetadata(prev => ({
+            ...prev,
+            objectivesMetadata: {
+              analysisPrompt: result.metadata.analysisPrompt,
+              aiModel: result.metadata.aiModel,
+              aiProvider: result.metadata.aiProvider,
+              confidence: result.metadata.confidence || 0.85,
+              source: result.metadata.source,
+              analysisTimestamp: new Date().toISOString()
+            }
+          }));
+        }
+        
         // Log for debugging
         console.log('Generated objectives set in responses:', {
           coreObjectives: generatedObjectives,
-          objectives: generatedObjectives
+          objectives: generatedObjectives,
+          metadata: result.metadata
         });
         
         toast({

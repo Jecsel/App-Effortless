@@ -6,6 +6,13 @@ This AI-powered business intelligence platform enhances professional communicati
 
 ## Recent Changes
 
+**2025-10-12**: Updated Core Role Objectives display format and AI transparency
+- Changed objectives display from colon-separated format to numbered list (1., 2., 3., 4.)
+- Fixed shared analysis workflow to use database prompts instead of hardcoded prompts for Core Role Objectives
+- Added actual database prompt display in AI Generation Details modal for true transparency
+- Progressive Analysis Service now includes analysisPrompt, aiModel, and aiProvider metadata in responses
+- Frontend stores and displays the actual prompt used from database when generating objectives
+
 **2025-10-09**: Fixed TaskSync production sync issue
 - Identified root cause: TaskSync was always using development API key regardless of environment
 - Updated newTaskSyncService.ts to properly detect environment (NODE_ENV or REPL_ID) and select appropriate key

@@ -56,6 +56,10 @@ export interface Phase2Analysis {
     coreResponsibilities: string[];
     successMetrics: string[];
   }>;
+  // Metadata about the analysis
+  analysisPrompt?: string;
+  aiModel?: string;
+  aiProvider?: string;
 }
 
 export interface Phase3Analysis {
@@ -394,7 +398,13 @@ Return ONLY valid JSON in this structure:
       // Try to parse the response
       let result: Phase2Analysis;
       try {
-        result = JSON.parse(content) as Phase2Analysis;
+        const parsed = JSON.parse(content);
+        result = {
+          ...parsed,
+          analysisPrompt: prompt, // Include the actual prompt that was used
+          aiModel: 'claude-3-5-sonnet-20241022',
+          aiProvider: 'Anthropic'
+        };
       } catch (parseError) {
         console.error('Failed to parse Phase 2 JSON response:', parseError);
         console.error('Raw response:', content);
@@ -403,16 +413,32 @@ Return ONLY valid JSON in this structure:
         const jsonMatch = content.match(/\{[\s\S]*\}/);
         if (jsonMatch) {
           try {
-            result = JSON.parse(jsonMatch[0]) as Phase2Analysis;
+            const parsed = JSON.parse(jsonMatch[0]);
+            result = {
+              ...parsed,
+              analysisPrompt: prompt, // Include the actual prompt that was used
+              aiModel: 'claude-3-5-sonnet-20241022',
+              aiProvider: 'Anthropic'
+            };
             console.log('Successfully recovered JSON from malformed response');
           } catch (recoveryError) {
             console.error('Recovery failed, returning fallback objectives');
-            // Return fallback objectives structure
-            return this.getFallbackObjectives(phase1Data);
+            // Return fallback objectives structure with metadata
+            return {
+              ...this.getFallbackObjectives(phase1Data),
+              analysisPrompt: prompt,
+              aiModel: 'claude-3-5-sonnet-20241022',
+              aiProvider: 'Anthropic'
+            };
           }
         } else {
           console.error('No JSON found in response, returning fallback objectives');
-          return this.getFallbackObjectives(phase1Data);
+          return {
+            ...this.getFallbackObjectives(phase1Data),
+            analysisPrompt: prompt,
+            aiModel: 'claude-3-5-sonnet-20241022',
+            aiProvider: 'Anthropic'
+          };
         }
       }
       

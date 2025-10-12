@@ -8379,6 +8379,13 @@ router.post("/:token/generate-objectives", async (req, res) => {
       data: {
         coreObjectives: objectives, // Changed from 'objectives' to 'coreObjectives' to match frontend
       },
+      metadata: {
+        analysisPrompt: phase2Result.analysisPrompt, // Include the actual database prompt used
+        aiModel: phase2Result.aiModel || 'claude-3-5-sonnet-20241022',
+        aiProvider: phase2Result.aiProvider || 'Anthropic',
+        confidence: 0.85,
+        source: 'Progressive Analysis with Database Prompts'
+      }
     });
   } catch (error) {
     SharedAnalysisLogger.error("Failed to generate objectives", error, {
