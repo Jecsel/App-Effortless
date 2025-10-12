@@ -2165,10 +2165,28 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         let fieldValue = response.value;
         if (aiField === 'currentChallenges' && response.value.challenges) {
           // The backend returns {challenges: [text], confidence: ...}
-          // We just need the text for the textarea
-          fieldValue = Array.isArray(response.value.challenges) && response.value.challenges.length > 0
-            ? response.value.challenges[0] 
-            : '';
+          // We need to handle both populated and empty challenge arrays
+          if (Array.isArray(response.value.challenges) && response.value.challenges.length > 0) {
+            // If challenges were found, use the first one (which contains all challenges as formatted text)
+            fieldValue = response.value.challenges[0];
+          } else {
+            // If no challenges were found, provide meaningful feedback
+            const confidence = response.value.confidence || 0;
+            if (confidence > 0.5) {
+              // High confidence that there are truly no challenges mentioned
+              fieldValue = 'No specific business challenges were discussed in this meeting.\n\nThe conversation focused on solutions and strategies rather than problems.';
+            } else {
+              // Low confidence - transcript may not contain enough context
+              fieldValue = 'Unable to identify specific challenges from the meeting transcript.\n\nTry manually entering your current business challenges.';
+            }
+            
+            // Show a toast to inform the user
+            toast({
+              title: 'Analysis Complete',
+              description: 'No explicit challenges were found in the transcript. You may want to manually enter your current challenges.',
+              variant: 'default'
+            });
+          }
         } else if (aiField === 'goals12Months' && (response.value.transcriptGoals || response.value.industryBenchmarkGoals || response.value.suggestedGoals)) {
           // The backend returns {transcriptGoals: [], industryBenchmarkGoals: [], suggestedGoals: []}
           // Format all goals into a readable text string for the textarea
