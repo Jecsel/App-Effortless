@@ -2212,22 +2212,51 @@ export class UnifiedAnalysisOrchestrator {
     }
   }
 
-  async analyzeCurrentChallenges(transcriptContent: string, meetingId: number) {
+  async analyzeCurrentChallenges(transcriptContent: any, meetingId: number) {
     try {
-      SharedAnalysisLogger.info('Starting current challenges re-analysis');
+      SharedAnalysisLogger.info('Starting current challenges re-analysis', {
+        transcriptType: typeof transcriptContent,
+        isArray: Array.isArray(transcriptContent),
+        transcriptPreview: typeof transcriptContent === 'string' 
+          ? transcriptContent.substring(0, 100) 
+          : JSON.stringify(transcriptContent).substring(0, 100)
+      });
       
       // Convert JSON transcript to readable text if needed
       let transcriptText = transcriptContent;
-      try {
-        const transcriptArray = JSON.parse(transcriptContent);
-        if (Array.isArray(transcriptArray)) {
-          transcriptText = transcriptArray
-            .map((entry: any) => `${entry.speaker}: ${entry.text}`)
-            .join('\n');
+      
+      // Check if it's already a parsed object/array or a string
+      if (typeof transcriptContent === 'object' && Array.isArray(transcriptContent)) {
+        // It's already an array of speaker objects
+        transcriptText = transcriptContent
+          .map((entry: any) => `${entry.speaker}: ${entry.text}`)
+          .join('\n');
+        SharedAnalysisLogger.info('Transcript converted from JSON array to text', {
+          originalType: 'json_array',
+          entryCount: transcriptContent.length,
+          textLength: transcriptText.length
+        });
+      } else if (typeof transcriptContent === 'string') {
+        // It's a string - try to parse it
+        try {
+          const transcriptArray = JSON.parse(transcriptContent);
+          if (Array.isArray(transcriptArray)) {
+            transcriptText = transcriptArray
+              .map((entry: any) => `${entry.speaker}: ${entry.text}`)
+              .join('\n');
+            SharedAnalysisLogger.info('Transcript converted from JSON string to text', {
+              originalType: 'json_string',
+              entryCount: transcriptArray.length,
+              textLength: transcriptText.length
+            });
+          }
+        } catch (e) {
+          // If it's not JSON, assume it's already text format
+          SharedAnalysisLogger.info('Transcript is already text format', {
+            originalLength: transcriptContent.length
+          });
+          transcriptText = transcriptContent;
         }
-      } catch (e) {
-        // If it's not JSON, assume it's already text format
-        transcriptText = transcriptContent;
       }
       
       const service = new CurrentChallengesAnalysisService(meetingId, transcriptText);
