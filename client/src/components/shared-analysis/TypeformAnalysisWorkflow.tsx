@@ -913,7 +913,13 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       if (!isInitialized || dataInitialized) return;
       
       console.log('Loading step data for typeform workflow...');
-      const loadedResponses: Record<string, any> = {};
+      const loadedResponses: Record<string, any> = {
+        step1: {},
+        step2: {},
+        step3: {},
+        step4: {},
+        step5: {}
+      };
       const loadedMetadata: Record<string, any> = {};
       
       try {
@@ -928,26 +934,26 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           console.log('Full name from API:', step1Data.fullName);
           // Basic contact info - from GHL - Set all fields even if empty strings
           if (step1Data.fullName !== undefined && step1Data.fullName !== null) {
-            loadedResponses.fullName = step1Data.fullName;
-            console.log('Setting fullName in loadedResponses:', step1Data.fullName);
+            loadedResponses.step1.fullName = step1Data.fullName;
+            console.log('Setting fullName in loadedResponses.step1:', step1Data.fullName);
           }
           if (step1Data.email !== undefined && step1Data.email !== null) {
-            loadedResponses.email = step1Data.email;
+            loadedResponses.step1.email = step1Data.email;
           }
           if ((step1Data.mobile !== undefined && step1Data.mobile !== null) || 
               (step1Data.phone !== undefined && step1Data.phone !== null)) {
-            loadedResponses.mobile = step1Data.mobile || step1Data.phone;
+            loadedResponses.step1.mobile = step1Data.mobile || step1Data.phone;
           }
           if (step1Data.birthday !== undefined && step1Data.birthday !== null) {
-            loadedResponses.birthday = step1Data.birthday;
+            loadedResponses.step1.birthday = step1Data.birthday;
           }
           
           // Personal insights - from AI analysis - Set all fields even if empty strings
           if (step1Data.passions !== undefined && step1Data.passions !== null) {
-            loadedResponses.passions = step1Data.passions;
+            loadedResponses.step1.passions = step1Data.passions;
           }
           if (step1Data.personality !== undefined && step1Data.personality !== null) {
-            loadedResponses.personality = step1Data.personality;
+            loadedResponses.step1.personality = step1Data.personality;
           }
           
           // Map tech comfort level enum to form option values - Set even if empty
@@ -960,18 +966,18 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             };
             const mappedValue = techComfortMapping[step1Data.techComfortLevel];
             if (mappedValue) {
-              loadedResponses.techComfort = mappedValue;
+              loadedResponses.step1.techComfort = mappedValue;
             } else {
               // Set the raw value if no mapping exists
-              loadedResponses.techComfort = step1Data.techComfortLevel;
+              loadedResponses.step1.techComfort = step1Data.techComfortLevel;
             }
           }
           
           if (step1Data.currentReading !== undefined && step1Data.currentReading !== null) {
-            loadedResponses.currentReading = step1Data.currentReading;
+            loadedResponses.step1.currentReading = step1Data.currentReading;
           }
           if (step1Data.freeTimeActivities !== undefined && step1Data.freeTimeActivities !== null) {
-            loadedResponses.freeTime = step1Data.freeTimeActivities;
+            loadedResponses.step1.freeTime = step1Data.freeTimeActivities;
           }
           
           // Load AI metadata from response
@@ -1142,21 +1148,21 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           }
           // Ensure industryType is always an array
           if (Array.isArray(step2Data.industryType)) {
-            loadedResponses.industryType = step2Data.industryType;
+            loadedResponses.step2.industryType = step2Data.industryType;
           } else if (typeof step2Data.industryType === 'string' && step2Data.industryType) {
             // If it's a string, convert to array
-            loadedResponses.industryType = [step2Data.industryType];
+            loadedResponses.step2.industryType = [step2Data.industryType];
           } else {
-            loadedResponses.industryType = [];
+            loadedResponses.step2.industryType = [];
           }
-          loadedResponses.businessDescription = step2Data.businessDescription || '';
-          loadedResponses.businessRunningLength = step2Data.businessRunningLength || '';
-          loadedResponses.website = step2Data.website || '';
+          loadedResponses.step2.businessDescription = step2Data.businessDescription || '';
+          loadedResponses.step2.businessRunningLength = step2Data.businessRunningLength || '';
+          loadedResponses.step2.website = step2Data.website || '';
           // Ensure all array fields are actually arrays
-          loadedResponses.socialPages = Array.isArray(step2Data.socialPages) ? step2Data.socialPages : [];
-          loadedResponses.primaryClientTypes = Array.isArray(step2Data.primaryClientTypes) ? step2Data.primaryClientTypes : [];
-          loadedResponses.coreCompanyValues = Array.isArray(step2Data.coreCompanyValues) ? step2Data.coreCompanyValues : [];
-          loadedResponses.currentSoftwareTools = Array.isArray(step2Data.currentSoftwareTools) ? step2Data.currentSoftwareTools : [];
+          loadedResponses.step2.socialPages = Array.isArray(step2Data.socialPages) ? step2Data.socialPages : [];
+          loadedResponses.step2.primaryClientTypes = Array.isArray(step2Data.primaryClientTypes) ? step2Data.primaryClientTypes : [];
+          loadedResponses.step2.coreCompanyValues = Array.isArray(step2Data.coreCompanyValues) ? step2Data.coreCompanyValues : [];
+          loadedResponses.step2.currentSoftwareTools = Array.isArray(step2Data.currentSoftwareTools) ? step2Data.currentSoftwareTools : [];
         }
         
         // Fetch step 3 data with metadata
@@ -1344,89 +1350,97 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           }
           // Ensure array fields are actually arrays
           // Handle currentChallenges - can be strings or objects with challenge property
-          loadedResponses.currentChallenges = Array.isArray(step3Data.currentChallenges) 
+          loadedResponses.step3.currentChallenges = Array.isArray(step3Data.currentChallenges) 
             ? step3Data.currentChallenges.map((c: any) => 
                 typeof c === 'string' ? c : (c.challenge || c.value || c))
             : [];
           
           // Handle goals12Months - can be either array or object format
           if (Array.isArray(step3Data.goals12Months)) {
-            loadedResponses.goals12Months = step3Data.goals12Months;
+            loadedResponses.step3.goals12Months = step3Data.goals12Months;
           } else if (step3Data.goals12Months && typeof step3Data.goals12Months === 'object') {
             // Handle object format with transcriptGoals and industryBenchmarkGoals
             if (Array.isArray(step3Data.goals12Months.transcriptGoals)) {
-              loadedResponses.goals12Months = step3Data.goals12Months.transcriptGoals;
+              loadedResponses.step3.goals12Months = step3Data.goals12Months.transcriptGoals;
             } else if (Array.isArray(step3Data.goals12Months.industryBenchmarkGoals)) {
-              loadedResponses.goals12Months = step3Data.goals12Months.industryBenchmarkGoals;
+              loadedResponses.step3.goals12Months = step3Data.goals12Months.industryBenchmarkGoals;
             } else {
-              loadedResponses.goals12Months = [];
+              loadedResponses.step3.goals12Months = [];
             }
           } else {
-            loadedResponses.goals12Months = [];
+            loadedResponses.step3.goals12Months = [];
           }
           
+          // Store timeAllocation as nested object
           if (step3Data.timeAllocation) {
-            loadedResponses.adminWork = step3Data.timeAllocation.adminWork || '';
-            loadedResponses.clientWork = step3Data.timeAllocation.clientWork || '';
-            loadedResponses.businessDevelopment = step3Data.timeAllocation.businessDevelopment || '';
-            loadedResponses.other = step3Data.timeAllocation.other || '';
+            loadedResponses.step3.timeAllocation = {
+              adminWork: step3Data.timeAllocation.adminWork || '',
+              clientWork: step3Data.timeAllocation.clientWork || '',
+              businessDevelopment: step3Data.timeAllocation.businessDevelopment || '',
+              other: step3Data.timeAllocation.other || ''
+            };
           }
           
-          // Handle team structure fields
+          // Handle team structure fields as nested object
           if (step3Data.teamStructure) {
-            loadedResponses.totalEmployees = step3Data.teamStructure.totalEmployees || '';
+            loadedResponses.step3.teamStructure = {
+              totalEmployees: step3Data.teamStructure.totalEmployees || '',
+              teamDescription: ''
+            };
             
             // Convert roles array to teamDescription string if teamDescription is not present
             if (step3Data.teamStructure.teamDescription) {
-              loadedResponses.teamDescription = step3Data.teamStructure.teamDescription;
+              loadedResponses.step3.teamStructure.teamDescription = step3Data.teamStructure.teamDescription;
             } else if (step3Data.teamStructure.roles && Array.isArray(step3Data.teamStructure.roles) && step3Data.teamStructure.roles.length > 0) {
               // Format roles array as a readable description (remove duplicates)
               const uniqueRoles = Array.from(new Set(step3Data.teamStructure.roles));
-              loadedResponses.teamDescription = `Roles: ${uniqueRoles.join(', ')}`;
+              loadedResponses.step3.teamStructure.teamDescription = `Roles: ${uniqueRoles.join(', ')}`;
               if (step3Data.teamStructure.others || step3Data.teamStructure.otherTeamDetails) {
-                loadedResponses.teamDescription += `\nAdditional details: ${step3Data.teamStructure.others || step3Data.teamStructure.otherTeamDetails}`;
+                loadedResponses.step3.teamStructure.teamDescription += `\nAdditional details: ${step3Data.teamStructure.others || step3Data.teamStructure.otherTeamDetails}`;
               }
             } else if (step3Data.teamStructure.otherTeamDetails) {
               // Use otherTeamDetails when roles array is empty or missing (this is where the actual data is)
-              loadedResponses.teamDescription = step3Data.teamStructure.otherTeamDetails;
+              loadedResponses.step3.teamStructure.teamDescription = step3Data.teamStructure.otherTeamDetails;
             } else if (step3Data.teamStructure.others) {
-              loadedResponses.teamDescription = step3Data.teamStructure.others;
+              loadedResponses.step3.teamStructure.teamDescription = step3Data.teamStructure.others;
             } else {
-              loadedResponses.teamDescription = '';
+              loadedResponses.step3.teamStructure.teamDescription = '';
             }
           }
           
-          // Handle busy impact scores
+          // Handle busy impact scores as nested object
           if (step3Data.busyImpact) {
-            loadedResponses.quoteResponseScore = step3Data.busyImpact.quoteResponseScore || '';
-            loadedResponses.jobUpdateScore = step3Data.busyImpact.jobUpdateScore || '';
-            loadedResponses.communicationScore = step3Data.busyImpact.communicationScore || '';
-            loadedResponses.projectCompletionScore = step3Data.busyImpact.projectCompletionScore || '';
-            loadedResponses.customerSatisfactionScore = step3Data.busyImpact.customerSatisfactionScore || '';
-            loadedResponses.revenueImpactScore = step3Data.busyImpact.revenueImpactScore || '';
+            loadedResponses.step3.busyImpact = {
+              quoteResponseScore: step3Data.busyImpact.quoteResponseScore || '',
+              jobUpdateScore: step3Data.busyImpact.jobUpdateScore || '',
+              communicationScore: step3Data.busyImpact.communicationScore || '',
+              projectCompletionScore: step3Data.busyImpact.projectCompletionScore || '',
+              customerSatisfactionScore: step3Data.busyImpact.customerSatisfactionScore || '',
+              revenueImpactScore: step3Data.busyImpact.revenueImpactScore || ''
+            };
           }
           
           // Load the 7 new operational fields
           if (step3Data.currentTools) {
-            loadedResponses.currentTools = Array.isArray(step3Data.currentTools) ? step3Data.currentTools : [];
+            loadedResponses.step3.currentTools = Array.isArray(step3Data.currentTools) ? step3Data.currentTools : [];
           }
           if (step3Data.processImprovements) {
-            loadedResponses.processImprovements = Array.isArray(step3Data.processImprovements) ? step3Data.processImprovements : [];
+            loadedResponses.step3.processImprovements = Array.isArray(step3Data.processImprovements) ? step3Data.processImprovements : [];
           }
           if (step3Data.efficiencyMetrics) {
-            loadedResponses.efficiencyMetrics = Array.isArray(step3Data.efficiencyMetrics) ? step3Data.efficiencyMetrics : [];
+            loadedResponses.step3.efficiencyMetrics = Array.isArray(step3Data.efficiencyMetrics) ? step3Data.efficiencyMetrics : [];
           }
           if (step3Data.workflowOptimization) {
-            loadedResponses.workflowOptimization = Array.isArray(step3Data.workflowOptimization) ? step3Data.workflowOptimization : [];
+            loadedResponses.step3.workflowOptimization = Array.isArray(step3Data.workflowOptimization) ? step3Data.workflowOptimization : [];
           }
           if (step3Data.technologyGaps) {
-            loadedResponses.technologyGaps = Array.isArray(step3Data.technologyGaps) ? step3Data.technologyGaps : [];
+            loadedResponses.step3.technologyGaps = Array.isArray(step3Data.technologyGaps) ? step3Data.technologyGaps : [];
           }
           if (step3Data.resourceConstraints) {
-            loadedResponses.resourceConstraints = Array.isArray(step3Data.resourceConstraints) ? step3Data.resourceConstraints : [];
+            loadedResponses.step3.resourceConstraints = Array.isArray(step3Data.resourceConstraints) ? step3Data.resourceConstraints : [];
           }
           if (step3Data.performanceBottlenecks) {
-            loadedResponses.performanceBottlenecks = Array.isArray(step3Data.performanceBottlenecks) ? step3Data.performanceBottlenecks : [];
+            loadedResponses.step3.performanceBottlenecks = Array.isArray(step3Data.performanceBottlenecks) ? step3Data.performanceBottlenecks : [];
           }
         }
         
@@ -1474,18 +1488,23 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           
           // Handle objectives - can be either array or object with coreObjectives array
           if (Array.isArray(step4Data.objectives)) {
-            loadedResponses.objectives = step4Data.objectives;
+            loadedResponses.step4.objectives = step4Data.objectives;
           } else if (Array.isArray(step4Data.coreObjectives)) {
-            loadedResponses.objectives = step4Data.coreObjectives;
+            loadedResponses.step4.objectives = step4Data.coreObjectives;
           } else {
-            loadedResponses.objectives = [];
+            loadedResponses.step4.objectives = [];
+          }
+          
+          // Also set at root level for backward compatibility
+          if (Array.isArray(step4Data.coreObjectives)) {
+            loadedResponses.step4.coreObjectives = step4Data.coreObjectives;
           }
           
           // Handle keyTasks
           if (Array.isArray(step4Data.keyTasks)) {
-            loadedResponses.keyTasks = step4Data.keyTasks;
+            loadedResponses.step4.keyTasks = step4Data.keyTasks;
           } else {
-            loadedResponses.keyTasks = [];
+            loadedResponses.step4.keyTasks = [];
           }
         }
         
@@ -1495,7 +1514,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           console.log('Step 5 data loaded:', step5Data);
           Object.keys(step5Data).forEach(key => {
             if (step5Data[key] !== undefined) {
-              loadedResponses[key] = step5Data[key];
+              loadedResponses.step5[key] = step5Data[key];
             }
           });
         }
