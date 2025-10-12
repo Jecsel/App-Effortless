@@ -8353,8 +8353,8 @@ router.post("/:token/generate-objectives", async (req, res) => {
 
     // Transform objectives to the format expected by the database and frontend
     const objectives = (phase2Result.coreRoleObjectives || []).map(
-      (obj: any) => ({
-        text: `${obj.keyPriority}: ${obj.coreResponsibilities[0]}`, // Create a summary text
+      (obj: any, index: number) => ({
+        text: `${index + 1}. ${obj.keyPriority}`, // Create a numbered list without description
         isApproved: true, // Default to approved
         fullObjective: obj, // Store the complete objective structure
       }),
