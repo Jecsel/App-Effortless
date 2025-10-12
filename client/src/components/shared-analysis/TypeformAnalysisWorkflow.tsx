@@ -2111,30 +2111,54 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       });
       
       if (response.success && response.value) {
-        // Update the field value in responses
-        setResponses(prev => ({
-          ...prev,
-          [fieldId]: response.value
-        }));
+        // Find the question to get its fieldPath for nested updates
+        const question = questions.find(q => q.id === fieldId);
         
-        // Also update AI insights if metadata was returned
+        // Special handling for currentChallenges - extract text from challenges array
+        let fieldValue = response.value;
+        if (aiField === 'currentChallenges' && response.value.challenges) {
+          // The backend returns {challenges: [text], confidence: ...}
+          // We just need the text for the textarea
+          fieldValue = Array.isArray(response.value.challenges) && response.value.challenges.length > 0
+            ? response.value.challenges[0] 
+            : '';
+        }
+        
+        // Update the field using the proper nested path
+        if (question?.fieldPath) {
+          const pathParts = question.fieldPath.split('.');
+          setResponses(prev => {
+            const newResponses = { ...prev };
+            let target: any = newResponses;
+            
+            // Navigate to nested location
+            for (let i = 0; i < pathParts.length - 1; i++) {
+              const part = pathParts[i];
+              if (!target[part]) {
+                target[part] = {};
+              }
+              target = target[part];
+            }
+            
+            // Set the final value
+            target[pathParts[pathParts.length - 1]] = fieldValue;
+            
+            return newResponses;
+          });
+        } else {
+          // Fallback to top-level update if no fieldPath
+          setResponses(prev => ({
+            ...prev,
+            [fieldId]: fieldValue
+          }));
+        }
+        
+        // Update AI metadata (but don't show dialog for currentChallenges)
         if (response.metadata) {
           setAiMetadata(prev => ({
             ...prev,
             [`${aiField}Analysis`]: response.metadata
           }));
-          
-          // If the metadata contains the analysis prompt, show it in a dialog
-          if (response.metadata.analysisPrompt) {
-            setLastAnalysisPrompt({
-              fieldName: fieldId,
-              prompt: response.metadata.analysisPrompt,
-              aiModel: response.metadata.aiModel,
-              aiProvider: response.metadata.aiProvider,
-              confidence: response.metadata.confidence
-            });
-            setShowPromptDialog(true);
-          }
         }
         
         toast({
@@ -2154,7 +2178,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     } finally {
       setIsReAnalyzingField(false);
     }
-  }, [shareToken, toast]);
+  }, [shareToken, toast, questions]);
 
   const handleReAnalyzeObjectives = useCallback(async () => {
     console.log('🚀 Re-analyze button clicked!', {
