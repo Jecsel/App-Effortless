@@ -6,6 +6,12 @@ This AI-powered business intelligence platform enhances professional communicati
 
 ## Recent Changes
 
+**2025-10-12**: Fixed recruitment intelligence display in Core Role Objectives
+- Fixed backend Step 4 data retrieval to preserve fullObjective field containing recruitment intelligence
+- Recruitment intelligence sections (Role Justification, Recruitment Challenges, Role Structure Analysis) now properly display in shared analysis workflow
+- Added debug logging to track presence of fullObjective field when loading objectives
+- Frontend UI components were already built correctly - issue was data not being passed from backend
+
 **2025-10-12**: Updated Core Role Objectives display format and AI transparency
 - Changed objectives display from colon-separated format to numbered list (1., 2., 3., 4.)
 - Fixed shared analysis workflow to use database prompts instead of hardcoded prompts for Core Role Objectives
