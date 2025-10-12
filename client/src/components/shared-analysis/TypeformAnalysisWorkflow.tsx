@@ -538,9 +538,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       section: 'Core Role Objectives',
       fieldPath: 'step4.objectives',
       question: 'Core Role Objectives',
-      description: participantName 
-        ? `Core Role Outcomes for ${participantName}'s VA Position`
-        : 'Core Role Outcomes for this VA Position',
+      description: 'Define the key responsibilities and outcomes for this role',
       type: 'objectives',
       required: false,
       placeholder: 'Add an objective',
