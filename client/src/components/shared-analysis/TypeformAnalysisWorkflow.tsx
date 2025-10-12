@@ -2362,8 +2362,10 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       await forceProgressiveSave();
     }
     
-    // Validate current response
-    const value = responses[currentQuestion.id];
+    // Validate current response - use fieldPath if available
+    const value = currentQuestion.fieldPath 
+      ? getResponseByPath(currentQuestion.fieldPath, responses)
+      : responses[currentQuestion.id];
     if (currentQuestion.required && (!value || value.length === 0)) {
       setErrors({ ...errors, [currentQuestion.id]: 'This field is required' });
       return;
@@ -2886,6 +2888,25 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         objectives: value,
         coreObjectives: value  // Sync with backend field name
       });
+    } else if (currentQuestion.fieldPath) {
+      // Handle nested paths like 'step1.fullName'
+      const pathParts = currentQuestion.fieldPath.split('.');
+      const newResponses = { ...responses };
+      
+      // Navigate to the nested location and set the value
+      let target: any = newResponses;
+      for (let i = 0; i < pathParts.length - 1; i++) {
+        if (!target[pathParts[i]]) {
+          target[pathParts[i]] = {};
+        }
+        target = target[pathParts[i]];
+      }
+      target[pathParts[pathParts.length - 1]] = value;
+      
+      // Also set the flat field for backward compatibility
+      newResponses[currentQuestion.id] = value;
+      
+      setResponses(newResponses);
     } else {
       setResponses({ ...responses, [currentQuestion.id]: value });
     }
@@ -2908,15 +2929,18 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const renderInput = () => {
     if (!currentQuestion) return null;
     
-    const value = responses[currentQuestion.id];
+    // Use fieldPath if available, otherwise fall back to id
+    const value = currentQuestion.fieldPath 
+      ? getResponseByPath(currentQuestion.fieldPath, responses)
+      : responses[currentQuestion.id];
     
     // Special handling for time allocation fields - show all 4 together
     if (isTimeAllocationField) {
       const timeAllocationData = {
-        adminWork: parseInt(responses['adminWork'] || '0'),
-        clientWork: parseInt(responses['clientWork'] || '0'),
-        businessDevelopment: parseInt(responses['businessDevelopment'] || '0'),
-        other: parseInt(responses['other'] || '0')
+        adminWork: parseInt(getResponseByPath('step3.timeAllocation.adminWork', responses) || responses['adminWork'] || '0'),
+        clientWork: parseInt(getResponseByPath('step3.timeAllocation.clientWork', responses) || responses['clientWork'] || '0'),
+        businessDevelopment: parseInt(getResponseByPath('step3.timeAllocation.businessDevelopment', responses) || responses['businessDevelopment'] || '0'),
+        other: parseInt(getResponseByPath('step3.timeAllocation.other', responses) || responses['other'] || '0')
       };
       
       const handleTimeAllocationChange = (data: {
@@ -2925,14 +2949,26 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         businessDevelopment: number;
         other: number;
       }) => {
-        // Update all 4 fields at once
-        setResponses({
-          ...responses,
-          adminWork: data.adminWork.toString(),
-          clientWork: data.clientWork.toString(),
-          businessDevelopment: data.businessDevelopment.toString(),
-          other: data.other.toString()
-        });
+        // Update all 4 fields at once (both nested and flat for backward compatibility)
+        const newResponses = { ...responses };
+        
+        // Ensure nested structure exists
+        if (!newResponses.step3) newResponses.step3 = {};
+        if (!newResponses.step3.timeAllocation) newResponses.step3.timeAllocation = {};
+        
+        // Update nested values
+        newResponses.step3.timeAllocation.adminWork = data.adminWork.toString();
+        newResponses.step3.timeAllocation.clientWork = data.clientWork.toString();
+        newResponses.step3.timeAllocation.businessDevelopment = data.businessDevelopment.toString();
+        newResponses.step3.timeAllocation.other = data.other.toString();
+        
+        // Also update flat values for backward compatibility
+        newResponses.adminWork = data.adminWork.toString();
+        newResponses.clientWork = data.clientWork.toString();
+        newResponses.businessDevelopment = data.businessDevelopment.toString();
+        newResponses.other = data.other.toString();
+        
+        setResponses(newResponses);
         
         // Save all fields to backend
         saveFieldToBackend('adminWork', data.adminWork.toString());
