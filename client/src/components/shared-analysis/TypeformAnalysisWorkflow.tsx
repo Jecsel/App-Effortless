@@ -721,7 +721,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           dataSource: 'ai_analysis' as const,
           hasAnalysis: true,
           details: {
-            analysisPrompt: objectivesMetadata.analysisPrompt || 'AI analyzed transcript with full context from all previous steps to generate SMART objectives aligned with business needs and challenges',
+            analysisPrompt: objectivesMetadata.analysisPrompt || 'Database prompt not available - objectives may have been generated before prompt tracking was enabled',
             aiModel: objectivesMetadata.aiModel || 'claude-sonnet-4-20250514',
             aiProvider: objectivesMetadata.aiProvider || 'Anthropic',
             analysisTimestamp: objectivesMetadata.analysisTimestamp || new Date().toISOString(),
