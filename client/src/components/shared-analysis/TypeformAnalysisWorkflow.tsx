@@ -526,9 +526,9 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       section: 'Operational Insights',
       fieldPath: 'step3.goals12Months',
       question: 'What are your goals for the next 12 months?',
-      type: 'multi-input',
+      type: 'textarea',
       required: false,
-      placeholder: 'Add a goal',
+      placeholder: 'Describe your goals for the next 12 months...',
       aiAnalysisField: 'goals12Months'
     },
     
@@ -1353,20 +1353,42 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                 typeof c === 'string' ? c : (c.challenge || c.value || c))
             : [];
           
-          // Handle goals12Months - can be either array or object format
-          if (Array.isArray(step3Data.goals12Months)) {
-            loadedResponses.step3.goals12Months = step3Data.goals12Months;
+          // Handle goals12Months - format for textarea display
+          if (Array.isArray(step3Data.goals12Months) && step3Data.goals12Months.length > 0) {
+            // Simple array of goals - format as numbered list
+            const goalsText = step3Data.goals12Months
+              .map((goal: string, i: number) => `${i + 1}. ${goal}`)
+              .join('\n');
+            loadedResponses.step3.goals12Months = goalsText;
           } else if (step3Data.goals12Months && typeof step3Data.goals12Months === 'object') {
-            // Handle object format with transcriptGoals and industryBenchmarkGoals
-            if (Array.isArray(step3Data.goals12Months.transcriptGoals)) {
-              loadedResponses.step3.goals12Months = step3Data.goals12Months.transcriptGoals;
-            } else if (Array.isArray(step3Data.goals12Months.industryBenchmarkGoals)) {
-              loadedResponses.step3.goals12Months = step3Data.goals12Months.industryBenchmarkGoals;
-            } else {
-              loadedResponses.step3.goals12Months = [];
+            // Handle object format with transcriptGoals, industryBenchmarkGoals, and suggestedGoals
+            let formattedGoals = '';
+            
+            if (Array.isArray(step3Data.goals12Months.transcriptGoals) && step3Data.goals12Months.transcriptGoals.length > 0) {
+              formattedGoals += 'Goals from Discussion:\n';
+              formattedGoals += step3Data.goals12Months.transcriptGoals.map((goal: string, i: number) => `${i + 1}. ${goal}`).join('\n');
+              formattedGoals += '\n\n';
             }
+            
+            if (Array.isArray(step3Data.goals12Months.industryBenchmarkGoals) && step3Data.goals12Months.industryBenchmarkGoals.length > 0) {
+              formattedGoals += 'Industry Benchmark Goals:\n';
+              formattedGoals += step3Data.goals12Months.industryBenchmarkGoals.map((goal: string, i: number) => `${i + 1}. ${goal}`).join('\n');
+              formattedGoals += '\n\n';
+            }
+            
+            if (Array.isArray(step3Data.goals12Months.suggestedGoals) && step3Data.goals12Months.suggestedGoals.length > 0) {
+              formattedGoals += 'Additional Suggested Goals:\n';
+              formattedGoals += step3Data.goals12Months.suggestedGoals.map((goal: string, i: number) => `${i + 1}. ${goal}`).join('\n');
+            }
+            
+            // Only set if we have formatted content, otherwise leave empty
+            loadedResponses.step3.goals12Months = formattedGoals.trim() || '';
+          } else if (typeof step3Data.goals12Months === 'string') {
+            // Already a string, use as-is
+            loadedResponses.step3.goals12Months = step3Data.goals12Months;
           } else {
-            loadedResponses.step3.goals12Months = [];
+            // No data - leave field empty (placeholder text will show)
+            loadedResponses.step3.goals12Months = '';
           }
           
           // Store timeAllocation as nested object
@@ -2120,6 +2142,30 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           fieldValue = Array.isArray(response.value.challenges) && response.value.challenges.length > 0
             ? response.value.challenges[0] 
             : '';
+        } else if (aiField === 'goals12Months' && (response.value.transcriptGoals || response.value.industryBenchmarkGoals || response.value.suggestedGoals)) {
+          // The backend returns {transcriptGoals: [], industryBenchmarkGoals: [], suggestedGoals: []}
+          // Format all goals into a readable text string for the textarea
+          const goalsData = response.value;
+          let formattedGoals = '';
+          
+          if (goalsData.transcriptGoals && goalsData.transcriptGoals.length > 0) {
+            formattedGoals += 'Goals from Discussion:\n';
+            formattedGoals += goalsData.transcriptGoals.map((goal: string, i: number) => `${i + 1}. ${goal}`).join('\n');
+            formattedGoals += '\n\n';
+          }
+          
+          if (goalsData.industryBenchmarkGoals && goalsData.industryBenchmarkGoals.length > 0) {
+            formattedGoals += 'Industry Benchmark Goals:\n';
+            formattedGoals += goalsData.industryBenchmarkGoals.map((goal: string, i: number) => `${i + 1}. ${goal}`).join('\n');
+            formattedGoals += '\n\n';
+          }
+          
+          if (goalsData.suggestedGoals && goalsData.suggestedGoals.length > 0) {
+            formattedGoals += 'Additional Suggested Goals:\n';
+            formattedGoals += goalsData.suggestedGoals.map((goal: string, i: number) => `${i + 1}. ${goal}`).join('\n');
+          }
+          
+          fieldValue = formattedGoals.trim() || '';
         }
         
         // Update the field using the proper nested path
