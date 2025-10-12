@@ -3344,12 +3344,114 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                     
                     {/* Show priority structure details if available */}
                     {priorityStruct && (
-                      <div className="pl-2 space-y-3 text-sm">
-                        {/* Core Responsibilities Section */}
+                      <div className="pl-2 space-y-4 text-sm">
+                        {/* A. Role Justification Section */}
+                        {(priorityStruct.justification || objective.justification) && (
+                          <div className="bg-blue-50 rounded-lg p-3 border border-blue-200">
+                            <p className="font-semibold text-blue-900 mb-2 flex items-center">
+                              <span className="mr-2">📋</span> Why This Role Is Needed:
+                            </p>
+                            <div className="space-y-2 text-gray-700">
+                              {(priorityStruct.justification?.transcriptEvidence || objective.justification?.transcriptEvidence) && (
+                                <div>
+                                  <span className="font-medium">Evidence from Discussion:</span>
+                                  <ul className="ml-4 mt-1">
+                                    {(priorityStruct.justification?.transcriptEvidence || objective.justification?.transcriptEvidence).map((evidence: string, i: number) => (
+                                      <li key={i} className="text-xs">• {evidence}</li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )}
+                              {(priorityStruct.justification?.businessImpact || objective.justification?.businessImpact) && (
+                                <p className="text-xs"><span className="font-medium">Business Impact:</span> {priorityStruct.justification?.businessImpact || objective.justification?.businessImpact}</p>
+                              )}
+                              {(priorityStruct.justification?.currentGap || objective.justification?.currentGap) && (
+                                <p className="text-xs"><span className="font-medium">Current Gap:</span> {priorityStruct.justification?.currentGap || objective.justification?.currentGap}</p>
+                              )}
+                              {(priorityStruct.justification?.roiPotential || objective.justification?.roiPotential) && (
+                                <p className="text-xs"><span className="font-medium">ROI Potential:</span> {priorityStruct.justification?.roiPotential || objective.justification?.roiPotential}</p>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                        
+                        {/* B. Recruitment Challenges Section */}
+                        {(priorityStruct.recruitmentChallenges || objective.recruitmentChallenges) && (
+                          <div className="bg-amber-50 rounded-lg p-3 border border-amber-200">
+                            <p className="font-semibold text-amber-900 mb-2 flex items-center">
+                              <span className="mr-2">⚠️</span> Recruitment Challenges:
+                            </p>
+                            <div className="grid grid-cols-2 gap-2 text-xs text-gray-700">
+                              {(priorityStruct.recruitmentChallenges?.marketAvailability || objective.recruitmentChallenges?.marketAvailability) && (
+                                <p><span className="font-medium">Market Availability:</span> {priorityStruct.recruitmentChallenges?.marketAvailability || objective.recruitmentChallenges?.marketAvailability}</p>
+                              )}
+                              {(priorityStruct.recruitmentChallenges?.experienceLevel || objective.recruitmentChallenges?.experienceLevel) && (
+                                <p><span className="font-medium">Experience:</span> {priorityStruct.recruitmentChallenges?.experienceLevel || objective.recruitmentChallenges?.experienceLevel}</p>
+                              )}
+                              {(priorityStruct.recruitmentChallenges?.compensationRange || objective.recruitmentChallenges?.compensationRange) && (
+                                <p><span className="font-medium">Salary Range:</span> {priorityStruct.recruitmentChallenges?.compensationRange || objective.recruitmentChallenges?.compensationRange}</p>
+                              )}
+                              {(priorityStruct.recruitmentChallenges?.trainingTimeline || objective.recruitmentChallenges?.trainingTimeline) && (
+                                <p><span className="font-medium">Training Time:</span> {priorityStruct.recruitmentChallenges?.trainingTimeline || objective.recruitmentChallenges?.trainingTimeline}</p>
+                              )}
+                            </div>
+                            {(priorityStruct.recruitmentChallenges?.skillRequirements || objective.recruitmentChallenges?.skillRequirements) && (
+                              <div className="mt-2">
+                                <span className="font-medium text-xs">Required Skills:</span>
+                                <div className="flex flex-wrap gap-1 mt-1">
+                                  {(priorityStruct.recruitmentChallenges?.skillRequirements || objective.recruitmentChallenges?.skillRequirements).map((skill: string, i: number) => (
+                                    <span key={i} className="px-2 py-0.5 bg-amber-100 text-amber-800 rounded text-xs">{skill}</span>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                            {(priorityStruct.recruitmentChallenges?.competitionFactors || objective.recruitmentChallenges?.competitionFactors) && (
+                              <p className="text-xs mt-2"><span className="font-medium">Competition:</span> {priorityStruct.recruitmentChallenges?.competitionFactors || objective.recruitmentChallenges?.competitionFactors}</p>
+                            )}
+                          </div>
+                        )}
+                        
+                        {/* C. Role Structure Analysis Section */}
+                        {(priorityStruct.roleStructure || objective.roleStructure) && (
+                          <div className="bg-green-50 rounded-lg p-3 border border-green-200">
+                            <p className="font-semibold text-green-900 mb-2 flex items-center">
+                              <span className="mr-2">👥</span> Role Structure Analysis:
+                            </p>
+                            <div className="space-y-2 text-xs text-gray-700">
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium">Recommendation:</span>
+                                <span className={`px-2 py-1 rounded font-semibold ${
+                                  (priorityStruct.roleStructure?.recommendation || objective.roleStructure?.recommendation) === 'SINGLE ROLE' ? 'bg-green-200 text-green-800' :
+                                  (priorityStruct.roleStructure?.recommendation || objective.roleStructure?.recommendation) === 'SPLIT INTO 2-3 ROLES' ? 'bg-yellow-200 text-yellow-800' :
+                                  'bg-blue-200 text-blue-800'
+                                }`}>
+                                  {priorityStruct.roleStructure?.recommendation || objective.roleStructure?.recommendation}
+                                </span>
+                              </div>
+                              {(priorityStruct.roleStructure?.workloadAssessment || objective.roleStructure?.workloadAssessment) && (
+                                <p><span className="font-medium">Workload:</span> {priorityStruct.roleStructure?.workloadAssessment || objective.roleStructure?.workloadAssessment}</p>
+                              )}
+                              {(priorityStruct.roleStructure?.skillDiversity || objective.roleStructure?.skillDiversity) && (
+                                <p><span className="font-medium">Skill Diversity:</span> {priorityStruct.roleStructure?.skillDiversity || objective.roleStructure?.skillDiversity}</p>
+                              )}
+                              {(priorityStruct.roleStructure?.growthTrajectory || objective.roleStructure?.growthTrajectory) && (
+                                <p><span className="font-medium">Growth Path:</span> {priorityStruct.roleStructure?.growthTrajectory || objective.roleStructure?.growthTrajectory}</p>
+                              )}
+                              {(priorityStruct.roleStructure?.budgetConsideration || objective.roleStructure?.budgetConsideration) && (
+                                <p><span className="font-medium">Budget Note:</span> {priorityStruct.roleStructure?.budgetConsideration || objective.roleStructure?.budgetConsideration}</p>
+                              )}
+                              {(priorityStruct.roleStructure?.splitDetails || objective.roleStructure?.splitDetails) && (
+                                <p className="mt-2 p-2 bg-green-100 rounded"><span className="font-medium">Details:</span> {priorityStruct.roleStructure?.splitDetails || objective.roleStructure?.splitDetails}</p>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                        
+                        {/* D. Core Responsibilities Section (existing) */}
                         {priorityStruct.coreResponsibilities && priorityStruct.coreResponsibilities.length > 0 && (
                           <div>
                             <div className="flex items-center justify-between mb-2">
-                              <p className="font-medium text-gray-700">Core Responsibilities:</p>
+                              <p className="font-medium text-gray-700">📝 Core Responsibilities:</p>
                             </div>
                             
                             {editingStates[`obj-${index}`]?.editingResponsibilities ? (
@@ -3456,11 +3558,11 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                           </div>
                         )}
                         
-                        {/* Success Metrics Section */}
+                        {/* E. Success Metrics Section */}
                         {priorityStruct.successMetrics && priorityStruct.successMetrics.length > 0 && (
                           <div>
                             <div className="flex items-center justify-between mb-2">
-                              <p className="font-medium text-gray-700">Success Metrics:</p>
+                              <p className="font-medium text-gray-700">📊 Success Metrics:</p>
                             </div>
                             
                             {editingStates[`obj-${index}`]?.editingMetrics ? (
