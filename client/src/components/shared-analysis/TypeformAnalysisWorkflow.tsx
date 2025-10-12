@@ -413,9 +413,9 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       fieldPath: 'step3.currentChallenges',
       question: 'What are your current business challenges?',
       description: 'List the main challenges you\'re facing',
-      type: 'multi-input',
+      type: 'textarea',
       required: true,
-      placeholder: 'Add a challenge',
+      placeholder: 'Describe your business challenges...',
       aiAnalysisField: 'currentChallenges'
     },
     {
