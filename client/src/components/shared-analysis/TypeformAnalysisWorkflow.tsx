@@ -1639,8 +1639,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     if (!dataInitialized || !shareToken) return;
     
     // Check if we have basic GHL data but missing AI fields
-    const hasGHLData = responses.fullName || responses.email || responses.mobile;
-    const missingAIFields = !responses.passions && !responses.personality && !responses.techComfort;
+    const hasGHLData = responses.step1?.fullName || responses.step1?.email || responses.step1?.mobile;
+    const missingAIFields = !responses.step1?.passions && !responses.step1?.personality && !responses.step1?.techComfort;
     
     if (!hasGHLData || !missingAIFields) return;
     
@@ -1659,15 +1659,15 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           const updates: Record<string, any> = {};
           
           // Check for new AI fields
-          if (step1Data.passions && !responses.passions) {
-            updates.passions = step1Data.passions;
+          if (step1Data.passions && !responses.step1?.passions) {
+            updates['step1.passions'] = step1Data.passions;
             hasNewData = true;
           }
-          if (step1Data.personality && !responses.personality) {
-            updates.personality = step1Data.personality;
+          if (step1Data.personality && !responses.step1?.personality) {
+            updates['step1.personality'] = step1Data.personality;
             hasNewData = true;
           }
-          if (step1Data.techComfortLevel && !responses.techComfort) {
+          if (step1Data.techComfortLevel && !responses.step1?.techComfort) {
             const techComfortMapping: Record<string, string> = {
               'beginner': 'Beginner - Need help with basics',
               'intermediate': 'Intermediate - Can handle most tasks', 
@@ -1676,23 +1676,34 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             };
             const mappedValue = techComfortMapping[step1Data.techComfortLevel];
             if (mappedValue) {
-              updates.techComfort = mappedValue;
+              updates['step1.techComfort'] = mappedValue;
               hasNewData = true;
             }
           }
-          if (step1Data.currentReading && !responses.currentReading) {
-            updates.currentReading = step1Data.currentReading;
+          if (step1Data.currentReading && !responses.step1?.currentReading) {
+            updates['step1.currentReading'] = step1Data.currentReading;
             hasNewData = true;
           }
-          if (step1Data.freeTimeActivities && !responses.freeTime) {
-            updates.freeTime = step1Data.freeTimeActivities;
+          if (step1Data.freeTimeActivities && !responses.step1?.freeTime) {
+            updates['step1.freeTime'] = step1Data.freeTimeActivities;
             hasNewData = true;
           }
           
           // Apply updates if we found new data
           if (hasNewData) {
             console.log('Found new Step 1 AI data:', updates);
-            setResponses(prev => ({ ...prev, ...updates }));
+            setResponses(prev => {
+              const newResponses = { ...prev };
+              // Apply nested updates properly
+              Object.entries(updates).forEach(([key, value]) => {
+                if (key.startsWith('step1.')) {
+                  const fieldName = key.substring(6); // Remove 'step1.' prefix
+                  if (!newResponses.step1) newResponses.step1 = {};
+                  newResponses.step1[fieldName] = value;
+                }
+              });
+              return newResponses;
+            });
             
             // Also update AI metadata if available
             if (step1Response?.aiMetadata) {
@@ -1741,9 +1752,9 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     return () => {
       clearInterval(pollInterval);
     };
-  }, [dataInitialized, shareToken, responses.fullName, responses.email, responses.mobile, 
-      responses.passions, responses.personality, responses.techComfort, 
-      responses.currentReading, responses.freeTime]);
+  }, [dataInitialized, shareToken, responses.step1?.fullName, responses.step1?.email, responses.step1?.mobile, 
+      responses.step1?.passions, responses.step1?.personality, responses.step1?.techComfort, 
+      responses.step1?.currentReading, responses.step1?.freeTime]);
   
   // Auto-save to localStorage whenever responses change
   useEffect(() => {
