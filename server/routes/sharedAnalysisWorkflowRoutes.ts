@@ -6449,23 +6449,38 @@ router.get("/meeting/:meetingId/step/:stepNumber/data", async (req, res) => {
                   enhancedObjectives: improvedAnalysis.objectives,
                 };
               } else {
-                // Use fallback objectives
+                // Use fallback objectives - preserve fullObjective field containing recruitment intelligence
+                const objectivesWithFullData = (data.coreObjectives as any[]) || [];
+                SharedAnalysisLogger.info("Loading existing objectives with recruitment intelligence", {
+                  objectivesCount: objectivesWithFullData.length,
+                  hasFullObjective: objectivesWithFullData.some((obj: any) => obj.fullObjective)
+                });
                 stepData = {
-                  coreObjectives: data.coreObjectives || [],
+                  coreObjectives: objectivesWithFullData,
                   keyTasks: data.keyTasks || [],
                 };
               }
             } else {
-              // Missing data from previous steps
+              // Missing data from previous steps - preserve fullObjective field containing recruitment intelligence
+              const objectivesWithFullData = (data.coreObjectives as any[]) || [];
+              SharedAnalysisLogger.info("Loading existing objectives (missing previous steps)", {
+                objectivesCount: objectivesWithFullData.length,
+                hasFullObjective: objectivesWithFullData.some((obj: any) => obj.fullObjective)
+              });
               stepData = {
-                coreObjectives: data.coreObjectives || [],
+                coreObjectives: objectivesWithFullData,
                 keyTasks: data.keyTasks || [],
               };
             }
           } else {
-            // No meeting or transcript
+            // No meeting or transcript - preserve fullObjective field containing recruitment intelligence
+            const objectivesWithFullData = (data.coreObjectives as any[]) || [];
+            SharedAnalysisLogger.info("Loading existing objectives (no meeting/transcript)", {
+              objectivesCount: objectivesWithFullData.length,
+              hasFullObjective: objectivesWithFullData.some((obj: any) => obj.fullObjective)
+            });
             stepData = {
-              coreObjectives: data.coreObjectives || [],
+              coreObjectives: objectivesWithFullData,
               keyTasks: data.keyTasks || [],
             };
           }
@@ -6474,8 +6489,14 @@ router.get("/meeting/:meetingId/step/:stepNumber/data", async (req, res) => {
             "Failed to run automatic AI analysis for step 4",
             error,
           );
+          // Even on error, preserve fullObjective field containing recruitment intelligence
+          const objectivesWithFullData = (data.coreObjectives as any[]) || [];
+          SharedAnalysisLogger.info("Loading existing objectives (error fallback)", {
+            objectivesCount: objectivesWithFullData.length,
+            hasFullObjective: objectivesWithFullData.some((obj: any) => obj.fullObjective)
+          });
           stepData = {
-            coreObjectives: data.coreObjectives || [],
+            coreObjectives: objectivesWithFullData,
             keyTasks: data.keyTasks || [],
           };
         }
