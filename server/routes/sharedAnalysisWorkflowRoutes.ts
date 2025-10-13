@@ -8682,13 +8682,45 @@ router.post("/:token/generate-tasks", async (req, res) => {
       },
     });
   } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : "Unknown error";
+    const errorStack = error instanceof Error ? error.stack : undefined;
+    
     SharedAnalysisLogger.error("Failed to generate tasks", error, {
       token: req.params.token,
+      meetingId,
+      errorMessage,
+      errorStack,
+      phase1DataKeys: Object.keys(phase1Data || {}),
+      phase2ObjectivesCount: phase2Data?.coreRoleObjectives?.length || 0,
+      transcriptAvailable: !!transcript[0]?.rawText
     });
+    
+    // Determine user-friendly error message based on the error
+    let userMessage = "Failed to generate Key Tasks. Please try again.";
+    
+    if (errorMessage.includes('credit balance') || errorMessage.includes('insufficient_quota')) {
+      userMessage = "AI service quota exceeded. The system will retry with an alternative AI provider.";
+    } else if (errorMessage.includes('rate limit')) {
+      userMessage = "Too many requests. Please wait a moment and try again.";
+    } else if (errorMessage.includes('timeout')) {
+      userMessage = "The AI analysis is taking longer than expected. Please try again in a moment.";
+    } else if (errorMessage.includes('JSON') || errorMessage.includes('parse')) {
+      userMessage = "The AI returned an invalid response format. Please try regenerating the tasks.";
+    } else if (errorMessage.includes('No AI providers available')) {
+      userMessage = "AI services are temporarily unavailable. Please check your API keys configuration.";
+    }
+    
     res.status(500).json({
       success: false,
-      message: "Failed to generate tasks",
-      error: error instanceof Error ? error.message : "Unknown error",
+      message: userMessage,
+      error: errorMessage,
+      hint: "If this issue persists, please contact support with the error details.",
+      debugInfo: process.env.NODE_ENV === 'development' ? {
+        errorStack: errorStack?.split('\n').slice(0, 5),
+        phase1Available: !!phase1Data,
+        phase2Available: !!phase2Data,
+        transcriptLength: transcript[0]?.rawText?.length || 0
+      } : undefined
     });
   }
 });
