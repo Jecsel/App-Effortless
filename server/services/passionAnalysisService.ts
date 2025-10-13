@@ -173,7 +173,7 @@ CRITICAL INSTRUCTIONS:
       "confidence": 0.9
     }
   ],
-  "summary": "Brief explanation of what was found and why this confidence level - if low confidence, explain what's missing or unclear"
+  "summary": "2-3 sentences explaining: (1) What specific evidence of passions/interests you found or didn't find, (2) Why you assigned this confidence level, (3) What would make the analysis more confident. DO NOT just say 'Identified passions' - explain the actual findings and reasoning."
 }
 
 Remember: Just pure JSON, no other text. 
@@ -210,7 +210,7 @@ Remember: Just pure JSON, no other text.
           parsed = this.parseJSONWithRecovery(codeBlockMatch[1]);
           SharedAnalysisLogger.info('Successfully parsed JSON from code block');
         } catch (e) {
-          SharedAnalysisLogger.warn('Failed to parse JSON from code block', e);
+          SharedAnalysisLogger.warn('Failed to parse JSON from code block', { error: e });
         }
       }
       
@@ -222,7 +222,7 @@ Remember: Just pure JSON, no other text.
             parsed = this.parseJSONWithRecovery(jsonMatch[0]);
             SharedAnalysisLogger.info('Successfully parsed standalone JSON object');
           } catch (e) {
-            SharedAnalysisLogger.warn('Failed to parse standalone JSON', e);
+            SharedAnalysisLogger.warn('Failed to parse standalone JSON', { error: e });
           }
         }
       }
@@ -236,7 +236,7 @@ Remember: Just pure JSON, no other text.
             parsed = this.parseJSONWithRecovery(possibleJson);
             SharedAnalysisLogger.info('Successfully parsed JSON from end of response');
           } catch (e) {
-            SharedAnalysisLogger.warn('Failed to parse JSON from end', e);
+            SharedAnalysisLogger.warn('Failed to parse JSON from end', { error: e });
           }
         }
       }
@@ -290,14 +290,36 @@ Remember: Just pure JSON, no other text.
       
       // Generate a better summary if missing or enhance existing one
       let summary = parsed.summary || '';
-      if (!summary || summary.length < 20) {
-        // Generate summary based on confidence level
+      
+      // Check for unhelpful/generic summaries that just repeat the prompt
+      const isUnhelpfulSummary = !summary || 
+        summary.length < 20 || 
+        summary.toLowerCase().includes('list your passions') ||
+        summary.toLowerCase().includes('identified passions:') ||
+        summary.toLowerCase().includes('what are you passionate') ||
+        summary.toLowerCase().startsWith('passions:') ||
+        summary.toLowerCase() === 'passions' ||
+        summary.length < 50;
+      
+      if (isUnhelpfulSummary) {
+        // Generate meaningful summary based on confidence level and what was found
         if (confidence < 0.3) {
-          summary = `No clear personal passions or interests were discussed in this conversation. The transcript appears to focus primarily on business topics without revealing personal hobbies or interests.`;
+          summary = `No clear personal passions or interests were discussed in this conversation. The transcript appears to focus primarily on business topics without revealing personal hobbies or interests. To get better insights, consider asking directly about hobbies, weekend activities, or personal goals.`;
         } else if (confidence < 0.6) {
-          summary = `Limited evidence of personal interests found. Some hints were detected but not enough detail to be confident about specific passions or hobbies.`;
+          if (sourceQuotes.length > 0) {
+            summary = `Some hints of personal interests were detected in the conversation but without enough detail for high confidence. ${sourceQuotes.length} relevant quote${sourceQuotes.length > 1 ? 's were' : ' was'} found that suggested possible interests, but more specific discussion about hobbies and passions would provide clearer insights.`;
+          } else {
+            summary = `Limited evidence of personal interests found. The conversation touched on some areas that might indicate passions but didn't explore them in detail. More direct questions about hobbies, sports, family activities, or personal goals would help identify clear passions.`;
+          }
         } else {
-          summary = passions ? `Clear evidence of personal interests found: ${passions.substring(0, 100)}...` : 'Personal interests identified with good confidence.';
+          if (passions && passions.length > 20) {
+            const passionPreview = passions.substring(0, 150).replace(/\s+/g, ' ').trim();
+            summary = `Strong evidence of personal interests found in the conversation. The analysis identified clear passions including: ${passionPreview}${passions.length > 150 ? '...' : ''}. These were mentioned with enough detail and context to have high confidence in the analysis.`;
+          } else if (sourceQuotes.length > 0) {
+            summary = `Clear indicators of personal interests were found based on ${sourceQuotes.length} specific quote${sourceQuotes.length > 1 ? 's' : ''} from the conversation. The person showed enthusiasm when discussing these topics, providing good confidence in identifying their passions.`;
+          } else {
+            summary = `Personal interests were identified with good confidence based on the conversation content. The discussion revealed clear areas of passion and enthusiasm outside of work.`;
+          }
         }
       }
       
