@@ -29,7 +29,6 @@ import { ghlService } from "../services/ghlService";
 import { industryDetectionService } from "../services/industryDetectionService";
 import { BusinessFieldsAnalysisService } from "../services/businessFieldsAnalysisService";
 
-const aiWorkflowAnalyzer = new AIWorkflowAnalyzer();
 import {
   personalProfileSchema,
   businessCoreSchema,
@@ -8579,35 +8578,45 @@ router.post("/:token/generate-tasks", async (req, res) => {
       }),
     };
 
-    // Generate Core Role Outcomes using the aiWorkflowAnalyzer service
-    const coreOutcomesResult = await AIWorkflowAnalyzer.analyzeKeyTasks(
-      {
-        meetingId: meetingId,
-        meetingTranscript: transcript[0].rawText || "",
-        participantEmails: [],
-        meetingDuration: 60,
-        confidenceThreshold: 0.7,
-      },
-      {
-        personalProfile: phase1Data.personalProfile,
-        businessCore: phase1Data.businessIntelligence,
-        operationalInsights: {
-          currentChallenges:
-            phase1Data.goalsAndChallenges?.currentChallenges || [],
+    // Generate Core Role Outcomes using the progressive analysis service
+    SharedAnalysisLogger.info("Calling progressiveAnalysisService.analyzePhase3", {
+      phase1Keys: Object.keys(phase1Data),
+      phase2ObjectivesCount: phase2Data.coreRoleObjectives?.length || 0,
+      transcriptLength: transcript[0].rawText?.length || 0
+    });
+
+    let coreOutcomesResult;
+    try {
+      const phase3Analysis = await progressiveAnalysisService.analyzePhase3(
+        phase1Data,
+        phase2Data,
+        transcript[0].rawText || ""
+      );
+
+      SharedAnalysisLogger.info("Phase3 analysis completed successfully", {
+        tasksCount: phase3Analysis.keyTasks?.length || 0,
+        firstTask: phase3Analysis.keyTasks?.[0]?.title
+      });
+
+      // Transform the Phase3Analysis result to match the expected structure
+      coreOutcomesResult = {
+        data: {
+          keyTasks: phase3Analysis.keyTasks || [],
+          coreOutcomes: [] // Phase3Analysis doesn't have coreOutcomes
         },
-        roleObjectives: {
-          coreObjectives: objectives.map((obj: any) => {
-            // Pass the original objective text/structure for the AI to use
-            if (typeof obj === "string") return obj;
-            if (obj.text) return obj.text;
-            if (obj.objective) return obj.objective;
-            if (obj.category && obj.description)
-              return `${obj.category}: ${obj.description}`;
-            return obj;
-          }),
-        },
-      },
-    );
+        overallConfidence: 0.75 // Default confidence as Phase3Analysis doesn't include it
+      };
+    } catch (analyzeError) {
+      SharedAnalysisLogger.error("Progressive analysis Phase 3 failed", analyzeError, {
+        token,
+        meetingId,
+        errorMessage: analyzeError instanceof Error ? analyzeError.message : "Unknown error",
+        stack: analyzeError instanceof Error ? analyzeError.stack : undefined
+      });
+      
+      // Re-throw with more context
+      throw new Error(`Failed to generate key tasks: ${analyzeError instanceof Error ? analyzeError.message : 'Unknown error'}`);
+    }
 
     // Update submission with Core Role Outcomes structure
     // CRITICAL FIX: Save key tasks to the correct field (keyTasks, not coreObjectives)
