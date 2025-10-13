@@ -213,7 +213,7 @@ export function AIFieldIndicator({
             <Accordion 
               type="single" 
               collapsible 
-              defaultValue="source-status"
+              defaultValue={summary || details?.logicSummary ? "analysis-reasoning" : "source-status"}
               className="pr-4"
             >
               {/* Source & Status Section */}
@@ -446,6 +446,41 @@ export function AIFieldIndicator({
                 </AccordionItem>
               )}
               
+              {/* Analysis Reasoning Section - Always show if there's a summary */}
+              {(summary || details?.logicSummary) && (
+                <AccordionItem value="analysis-reasoning" className="border-b">
+                  <AccordionTrigger>
+                    Analysis Reasoning
+                  </AccordionTrigger>
+                  <AccordionContent>
+                    <div className="space-y-3">
+                      <div>
+                        <h4 className="text-sm font-medium text-gray-700 mb-2 flex items-center gap-1">
+                          <Info className="w-4 h-4" />
+                          Why this confidence level?
+                        </h4>
+                        <Card className="p-3 bg-blue-50 border-blue-200">
+                          <p className="text-sm text-gray-700">{summary || details?.logicSummary}</p>
+                        </Card>
+                      </div>
+                      {normalizedConfidence > 0 && (
+                        <div className="text-xs text-gray-600 space-y-1">
+                          {normalizedConfidence >= 70 && (
+                            <p>✅ High confidence ({Math.round(normalizedConfidence)}%) - Clear evidence found in transcript</p>
+                          )}
+                          {normalizedConfidence >= 30 && normalizedConfidence < 70 && (
+                            <p>⚠️ Medium confidence ({Math.round(normalizedConfidence)}%) - Some evidence found but not comprehensive</p>
+                          )}
+                          {normalizedConfidence < 30 && (
+                            <p>❌ Low confidence ({Math.round(normalizedConfidence)}%) - Minimal or no relevant evidence found</p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+              )}
+              
               {/* Source Evidence Section */}
               {effectiveSourceQuotes && effectiveSourceQuotes.length > 0 && (
                 <AccordionItem value="source-evidence" className="border-b">
@@ -454,17 +489,6 @@ export function AIFieldIndicator({
                   </AccordionTrigger>
                   <AccordionContent>
                     <div className="space-y-3">
-                      {(summary || details?.logicSummary) && (
-                        <div className="mb-4">
-                          <h4 className="text-sm font-medium text-gray-700 mb-2 flex items-center gap-1">
-                            <Info className="w-4 h-4" />
-                            Analysis Summary
-                          </h4>
-                          <Card className="p-3 bg-blue-50 border-blue-200">
-                            <p className="text-sm text-gray-700">{summary || details?.logicSummary}</p>
-                          </Card>
-                        </div>
-                      )}
                       
                       <p className="text-xs text-gray-500 mb-2">
                         Relevant quotes from the meeting transcript:
