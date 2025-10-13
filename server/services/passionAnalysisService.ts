@@ -173,10 +173,13 @@ CRITICAL INSTRUCTIONS:
       "confidence": 0.9
     }
   ],
-  "summary": "Brief summary of their core passions and interests"
+  "summary": "Brief explanation of what was found and why this confidence level - if low confidence, explain what's missing or unclear"
 }
 
-Remember: Just pure JSON, no other text. If you can't find enough evidence, keep confidence low (under 0.3).`;
+Remember: Just pure JSON, no other text. 
+- If you find clear evidence of passions, explain what you found and why you're confident
+- If evidence is unclear or limited, explain what's missing and why confidence is lower
+- If no evidence found, clearly state that and explain what you looked for`;
   }
 
   private parseAnalysisResponse(content: any): PassionAnalysisResult {
@@ -284,7 +287,19 @@ Remember: Just pure JSON, no other text. If you can't find enough evidence, keep
       
       const confidence = parsed.confidence || parsed.confidence_score || parsed.score || 0;
       const sourceQuotes = parsed.sourceQuotes || parsed.source_quotes || parsed.quotes || [];
-      const summary = parsed.summary || passions || '';
+      
+      // Generate a better summary if missing or enhance existing one
+      let summary = parsed.summary || '';
+      if (!summary || summary.length < 20) {
+        // Generate summary based on confidence level
+        if (confidence < 0.3) {
+          summary = `No clear personal passions or interests were discussed in this conversation. The transcript appears to focus primarily on business topics without revealing personal hobbies or interests.`;
+        } else if (confidence < 0.6) {
+          summary = `Limited evidence of personal interests found. Some hints were detected but not enough detail to be confident about specific passions or hobbies.`;
+        } else {
+          summary = passions ? `Clear evidence of personal interests found: ${passions.substring(0, 100)}...` : 'Personal interests identified with good confidence.';
+        }
+      }
       
       // Validate we have at least some content
       if (!passions && !summary) {
