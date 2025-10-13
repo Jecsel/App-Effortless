@@ -121,17 +121,22 @@ export function AIFieldIndicator({
       return q.quote || q.text || q.reason;
     });
 
-  // Determine if AI analysis exists and confidence level
-  // Only consider it analyzed if confidence > 30% AND real sourceQuotes exist
+  // Determine if AI analysis exists
+  // Consider it analyzed if:
+  // 1. Override is provided, OR
+  // 2. Confidence > 0 (even if low), OR 
+  // 3. Has real source quotes, OR
+  // 4. Has a summary explaining why no data was found
   const hasAnalysis = hasAnalysisOverride !== undefined ? 
     hasAnalysisOverride : 
-    (normalizedConfidence > 30 && hasRealSourceQuotes);
+    (normalizedConfidence > 0 || hasRealSourceQuotes || summary || details?.logicSummary);
   const isHighConfidence = normalizedConfidence > 70;
   
   // Determine icon color based on analysis status and confidence
   const getIconColor = () => {
     if (!hasAnalysis) return 'text-gray-400'; // No analysis
-    if (!isHighConfidence) return 'text-amber-500'; // Low confidence  
+    if (normalizedConfidence <= 30) return 'text-amber-500'; // Very low confidence
+    if (!isHighConfidence) return 'text-yellow-500'; // Medium confidence  
     return 'text-blue-500'; // High confidence (71% or more)
   };
   
@@ -329,28 +334,64 @@ export function AIFieldIndicator({
                       </div>
                     )}
                     
-                    {/* No Analysis Message */}
-                    {!hasAnalysis && dataSource === 'unknown' && (
+                    {/* Low Confidence or No Analysis Message */}
+                    {(normalizedConfidence <= 30) && (dataSource === 'unknown' || dataSource === 'ai_transcript' || dataSource === 'ai_analysis') && (
                       <div className="p-4 bg-amber-50 rounded-lg border border-amber-200">
                         <div className="flex items-start gap-3">
                           <AlertCircle className="w-5 h-5 text-amber-600 mt-0.5" />
                           <div className="flex-1">
                             <p className="text-sm font-medium text-gray-800">
-                              No AI analysis available for this field
+                              {normalizedConfidence > 0 && normalizedConfidence <= 30 
+                                ? 'Low confidence AI analysis' 
+                                : 'No AI analysis available for this field'}
                             </p>
-                            <div className="mt-2 space-y-2">
-                              <p className="text-sm text-gray-600">
-                                {notAnalyzedReason || 
-                                 'This topic was not discussed in the meeting transcript.'}
-                              </p>
-                              <div className="text-xs text-gray-500 space-y-1">
-                                <p>Possible reasons:</p>
-                                <ul className="ml-4 space-y-1">
-                                  <li>• Topic wasn't covered in the conversation</li>
-                                  <li>• Information was too vague to extract</li>
-                                  <li>• Field requires manual input</li>
-                                </ul>
+                            <div className="mt-2 space-y-3">
+                              {/* Show confidence level if available */}
+                              {normalizedConfidence > 0 && (
+                                <div className="flex items-center gap-2">
+                                  <Badge variant="outline" className="text-xs">
+                                    Confidence: {Math.round(normalizedConfidence)}%
+                                  </Badge>
+                                  <span className="text-xs text-gray-500">(very low)</span>
+                                </div>
+                              )}
+                              
+                              {/* AI's conclusion/summary */}
+                              {(summary || details?.logicSummary) && (
+                                <div>
+                                  <p className="text-xs font-medium text-gray-700 mb-1">AI's conclusion:</p>
+                                  <Card className="p-2 bg-white border-amber-200">
+                                    <p className="text-sm text-gray-600">
+                                      {summary || details?.logicSummary}
+                                    </p>
+                                  </Card>
+                                </div>
+                              )}
+                              
+                              {/* Source quotes count */}
+                              <div className="flex items-center gap-2 text-xs text-gray-600">
+                                <MessageSquare className="w-3 h-3" />
+                                <span>Source quotes found: {effectiveSourceQuotes?.length || 0}</span>
                               </div>
+                              
+                              {/* Fallback reasons if no summary */}
+                              {!summary && !details?.logicSummary && (
+                                <>
+                                  <p className="text-sm text-gray-600">
+                                    {notAnalyzedReason || 
+                                     'This topic was not discussed in the meeting transcript.'}
+                                  </p>
+                                  <div className="text-xs text-gray-500 space-y-1">
+                                    <p>Possible reasons:</p>
+                                    <ul className="ml-4 space-y-1">
+                                      <li>• Topic wasn't covered in the conversation</li>
+                                      <li>• Information was too vague to extract</li>
+                                      <li>• Field requires manual input</li>
+                                    </ul>
+                                  </div>
+                                </>
+                              )}
+                              
                               <p className="text-sm text-blue-600 font-medium mt-2">
                                 ℹ️ You can manually add or edit this information
                               </p>
