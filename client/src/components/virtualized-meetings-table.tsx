@@ -538,8 +538,8 @@ export function VirtualizedMeetingsTable({
         throw new Error("Invalid response from analysis endpoint");
       }
       
-      // Generate the shareable link
-      const shareableLink = `${window.location.origin}/general-analysis/submission/${response.submissionId}`;
+      // Generate the shareable link using the share token
+      const shareableLink = `${window.location.origin}/share/general_form/${response.shareToken}`;
       
       // Update analysis status
       setMeetingAnalysisStatus(prev => ({

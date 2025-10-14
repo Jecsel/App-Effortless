@@ -178,19 +178,7 @@ function App() {
                 </Suspense>
               )}
             </Route>
-            {/* Public routes for general analysis */}
-            <Route path="/general-analysis/:meetingId">
-              {(params) => (
-                <Suspense fallback={<LoadingOverlay message="Loading..." />}>
-                  <GeneralAnalysisForm meetingId={params.meetingId ? parseInt(params.meetingId) : undefined} />
-                </Suspense>
-              )}
-            </Route>
-            <Route path="/general-analysis">
-              <Suspense fallback={<LoadingOverlay message="Loading..." />}>
-                <GeneralAnalysisForm />
-              </Suspense>
-            </Route>
+            {/* Public routes for general analysis - removed for security. These should be accessed through authentication or share tokens */}
             {/* All other routes require authentication */}
             <Route component={AppContent} />
           </Switch>
