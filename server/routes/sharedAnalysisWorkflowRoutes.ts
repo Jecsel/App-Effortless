@@ -337,46 +337,92 @@ router.post("/:token/initialize", async (req, res) => {
     const { token } = req.params;
     SharedAnalysisLogger.info("Initializing workflow", { token });
 
-    // Verify the share link exists and is valid
-    const shareLink = await db
+    // First check if it's a workflow submission
+    SharedAnalysisLogger.debug("Querying sharedAnalysisWorkflowSubmissions", {
+      token,
+    });
+    
+    let submission = await db
       .select()
-      .from(analysisShareLinks)
-      .where(eq(analysisShareLinks.shareToken, token))
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
       .limit(1);
-
-    if (shareLink.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "Share link not found",
+    
+    SharedAnalysisLogger.debug("Workflow submission query result", {
+      found: submission.length > 0,
+      token,
+    });
+    
+    let meetingIdToUse;
+    let isWorkflowSubmission = false;
+    let expiresAt: Date | null = null;
+    
+    if (submission.length > 0) {
+      // It's a workflow submission
+      meetingIdToUse = submission[0].meetingId;
+      isWorkflowSubmission = true;
+      SharedAnalysisLogger.info("Found existing workflow submission", {
+        token,
+        meetingId: meetingIdToUse,
       });
+    } else {
+      // Check the old analysisShareLinks table for backwards compatibility
+      SharedAnalysisLogger.debug("Checking analysisShareLinks table", {
+        token,
+      });
+      
+      const shareLink = await db
+        .select()
+        .from(analysisShareLinks)
+        .where(eq(analysisShareLinks.shareToken, token))
+        .limit(1);
+      
+      SharedAnalysisLogger.debug("ShareLink query result", {
+        found: shareLink.length > 0,
+        token,
+      });
+      
+      if (shareLink.length === 0) {
+        SharedAnalysisLogger.warn("Share link not found", { token });
+        return res.status(404).json({
+          success: false,
+          message: "Share link not found",
+        });
+      }
+      
+      meetingIdToUse = shareLink[0].meetingId;
+      expiresAt = shareLink[0].expiresAt;
+      SharedAnalysisLogger.info("Found share link (backwards compatibility)", {
+        token,
+        meetingId: meetingIdToUse,
+      });
+      
+      // Check if link has expired (only for analysisShareLinks)
+      if (expiresAt && new Date() > expiresAt) {
+        return res.status(410).json({
+          success: false,
+          message: "Share link has expired",
+        });
+      }
     }
 
-    const link = shareLink[0];
-
-    // Check if link has expired
-    if (link.expiresAt && new Date() > link.expiresAt) {
-      return res.status(410).json({
-        success: false,
-        message: "Share link has expired",
-      });
-    }
-
-    // Initialize the workflow
+    // Initialize the workflow with the correct meeting ID
     const workflowState = await WorkflowStepManager.initializeWorkflow(
       token,
-      link.meetingId,
+      meetingIdToUse,
     );
 
     SharedAnalysisLogger.info("Workflow initialized successfully", {
       token,
-      meetingId: link.meetingId,
+      meetingId: meetingIdToUse,
       currentStep: workflowState.currentStep,
+      isWorkflowSubmission,
     });
 
     res.json({
       success: true,
       workflowState,
-      meetingId: link.meetingId,
+      meetingId: meetingIdToUse,
     });
   } catch (error) {
     SharedAnalysisLogger.error("Failed to initialize workflow", error, {
