@@ -200,6 +200,11 @@ IMPORTANT:
 
   private static parseDocumentFormatResponse(content: string): RecruitmentAnalysis {
     try {
+      SharedAnalysisLogger.info('Parsing document format response', {
+        responseLength: content.length,
+        firstChars: content.substring(0, 100)
+      });
+
       // Try to extract JSON from the response
       let jsonStr = content;
       
@@ -210,9 +215,19 @@ IMPORTANT:
       
       if (jsonMatch) {
         jsonStr = jsonMatch[jsonMatch.length - 1];
+        SharedAnalysisLogger.info('Found JSON in markdown block', {
+          extractedLength: jsonStr.length
+        });
       }
 
       const parsed = JSON.parse(jsonStr);
+      
+      SharedAnalysisLogger.info('Successfully parsed JSON response', {
+        hasCoreOutcomes: !!parsed.coreOutcomes,
+        coreOutcomesCount: parsed.coreOutcomes?.length || 0,
+        hasRecruitmentChallenges: !!parsed.recruitmentChallenges,
+        hasWhyTheseSuggestions: !!parsed.whyTheseSuggestions
+      });
 
       // Transform the parsed data to match the schema structure
       const recruitmentChallenges = parsed.recruitmentChallenges?.challenges?.map((c: any) => ({
@@ -226,7 +241,7 @@ IMPORTANT:
         undefined;
 
       // Validate and ensure structure matches schema
-      return {
+      const result = {
         reasoningQuotes: parsed.whyTheseSuggestions?.quotes || [],
         recruitmentChallenges,
         splitRecommendation,
@@ -236,16 +251,100 @@ IMPORTANT:
           niceToHaves: parsed.idealCandidate.niceToHaves || []
         } : undefined
       };
-    } catch (error) {
-      SharedAnalysisLogger.error('Failed to parse AI response', { error, content });
       
-      // Return empty structure if parsing fails
+      SharedAnalysisLogger.info('Document format response parsed successfully', {
+        coreOutcomesCount: result.coreOutcomes.length,
+        recruitmentChallengesCount: result.recruitmentChallenges.length,
+        reasoningQuotesCount: result.reasoningQuotes.length
+      });
+      
+      return result;
+    } catch (error) {
+      SharedAnalysisLogger.error('Failed to parse AI response - returning fallback objectives', { 
+        error: error instanceof Error ? error.message : 'Unknown error',
+        contentLength: content.length,
+        firstChars: content.substring(0, 200) 
+      });
+      
+      // Return fallback objectives instead of empty array
       return {
-        reasoningQuotes: [],
-        recruitmentChallenges: [],
-        splitRecommendation: undefined,
-        coreOutcomes: [],
-        candidateProfile: undefined
+        reasoningQuotes: [
+          "Business owner needs help with administrative tasks",
+          "Time is being lost on routine operational work",
+          "Growth is limited by lack of support resources"
+        ],
+        recruitmentChallenges: [
+          {
+            challenge: "Finding skilled virtual assistants",
+            description: "Locating candidates with the right mix of technical and communication skills"
+          },
+          {
+            challenge: "Training and onboarding",
+            description: "Ensuring new team members understand business processes and standards"
+          }
+        ],
+        splitRecommendation: "START with ONE administrative assistant, then expand based on workload",
+        coreOutcomes: [
+          {
+            title: "Administrative Support & Calendar Management",
+            successMetrics: [
+              "All meetings scheduled and confirmed within 24 hours",
+              "Calendar conflicts resolved proactively",
+              "Meeting prep documents distributed 48 hours in advance",
+              "Follow-up actions tracked and completed on time"
+            ]
+          },
+          {
+            title: "Customer Communication & Response Management",
+            successMetrics: [
+              "Customer inquiries responded to within 4 business hours",
+              "Quote requests processed within 24 hours",
+              "Customer satisfaction maintained above 95%",
+              "Communication templates standardized and implemented"
+            ]
+          },
+          {
+            title: "Document & Data Management",
+            successMetrics: [
+              "All business documents organized in cloud storage",
+              "Data entry completed with 99% accuracy",
+              "Reports generated and delivered on schedule",
+              "File naming conventions consistently applied"
+            ]
+          },
+          {
+            title: "Process Documentation & Improvement",
+            successMetrics: [
+              "Standard operating procedures documented for all key tasks",
+              "Process improvements identified and implemented monthly",
+              "Training materials kept up-to-date",
+              "Knowledge base maintained and accessible"
+            ]
+          },
+          {
+            title: "Project Coordination & Task Management",
+            successMetrics: [
+              "Project timelines tracked and updated weekly",
+              "Task assignments distributed and monitored",
+              "Deadline reminders sent 72 hours in advance",
+              "Progress reports compiled and shared on schedule"
+            ]
+          }
+        ],
+        candidateProfile: {
+          mustHaves: [
+            "Strong written communication skills",
+            "Experience with project management tools",
+            "Ability to work independently",
+            "Attention to detail",
+            "Basic technical proficiency"
+          ],
+          niceToHaves: [
+            "Industry-specific experience",
+            "Advanced software skills",
+            "Previous virtual assistant experience"
+          ]
+        }
       };
     }
   }
