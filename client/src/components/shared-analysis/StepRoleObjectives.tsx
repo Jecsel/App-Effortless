@@ -31,12 +31,28 @@ interface StepRoleObjectivesProps {
 }
 
 interface RecruitmentAnalysis {
-  reasoningQuotes?: string[];
-  recruitmentChallenges?: Array<{
+  whyTheseSuggestions?: {
+    header?: string;
+    quotes: string[];
+  };
+  reasoningQuotes?: string[]; // Keep for backward compatibility
+  recruitmentChallenges?: {
+    header?: string;
+    challenges: Array<{
+      challenge: string;
+      description: string;
+    }>;
+    summary?: string;
+  } | Array<{ // Support legacy format
     challenge: string;
     description: string;
   }>;
-  splitRecommendation?: string;
+  splitRecommendation?: {
+    header?: string;
+    recommendation: string;
+    rationale: string;
+    factors?: string[];
+  } | string; // Support legacy string format
   coreOutcomes?: Array<{
     title: string;
     successMetrics: string[];
@@ -322,21 +338,21 @@ export function StepRoleObjectives({
           
           {recruitmentAnalysis && (
             <>
-              {/* Why These Core Role Outcomes Were Suggested */}
-              {recruitmentAnalysis.reasoningQuotes && recruitmentAnalysis.reasoningQuotes.length > 0 && (
+              {/* Section 1: Why These Core Role Outcomes Were Suggested */}
+              {(recruitmentAnalysis.whyTheseSuggestions?.quotes?.length || recruitmentAnalysis.reasoningQuotes?.length) && (
                 <Card>
                   <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <Target className="w-5 h-5" />
+                    <CardTitle className="text-xl">
                       Why These Core Role Outcomes Were Suggested
                     </CardTitle>
-                    <CardDescription>Key quotes from the transcript</CardDescription>
+                    <CardDescription>Key quotes from the transcript:</CardDescription>
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-3">
-                      {recruitmentAnalysis.reasoningQuotes.map((quote, i) => (
-                        <div key={i} className="pl-4 border-l-2 border-blue-300">
-                          <p className="text-sm text-gray-700 italic">"{quote}"</p>
+                      {(recruitmentAnalysis.whyTheseSuggestions?.quotes || recruitmentAnalysis.reasoningQuotes || []).map((quote, i) => (
+                        <div key={i} className="flex gap-3">
+                          <span className="text-gray-400 mt-1">•</span>
+                          <p className="text-sm text-gray-700 italic flex-1">"{quote}"</p>
                         </div>
                       ))}
                     </div>
@@ -344,69 +360,113 @@ export function StepRoleObjectives({
                 </Card>
               )}
 
-              {/* Recruitment Challenges */}
-              {recruitmentAnalysis.recruitmentChallenges && recruitmentAnalysis.recruitmentChallenges.length > 0 && (
+              {/* Section 2: Recruitment Challenges */}
+              {recruitmentAnalysis.recruitmentChallenges && (
                 <Card>
                   <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <AlertCircle className="w-5 h-5" />
+                    <CardTitle className="text-xl">
                       Recruitment Challenges
                     </CardTitle>
-                    <CardDescription>Key challenges in recruiting for this role</CardDescription>
+                    <CardDescription>Key Challenges:</CardDescription>
                   </CardHeader>
-                  <CardContent>
+                  <CardContent className="space-y-4">
                     <div className="space-y-4">
-                      {recruitmentAnalysis.recruitmentChallenges.map((challenge, i) => (
+                      {/* Handle both new format with challenges array and legacy array format */}
+                      {(Array.isArray(recruitmentAnalysis.recruitmentChallenges) 
+                        ? recruitmentAnalysis.recruitmentChallenges 
+                        : recruitmentAnalysis.recruitmentChallenges.challenges || []
+                      ).map((challenge, i) => (
                         <div key={i}>
-                          <h4 className="font-semibold text-sm mb-1">{challenge.challenge}</h4>
-                          <p className="text-sm text-gray-700">{challenge.description}</p>
+                          <h4 className="font-semibold text-base mb-1">
+                            {challenge.challenge}:
+                          </h4>
+                          <p className="text-sm text-gray-700 ml-4">{challenge.description}</p>
                         </div>
                       ))}
                     </div>
+                    {/* Display summary if available */}
+                    {typeof recruitmentAnalysis.recruitmentChallenges === 'object' && 
+                     !Array.isArray(recruitmentAnalysis.recruitmentChallenges) && 
+                     recruitmentAnalysis.recruitmentChallenges.summary && (
+                      <div className="mt-4 pt-4 border-t">
+                        <p className="text-sm text-gray-700">
+                          {recruitmentAnalysis.recruitmentChallenges.summary}
+                        </p>
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
               )}
 
-              {/* Should This Be Split or One Talent? */}
+              {/* Section 3: Should This Be Split or One Talent? */}
               {recruitmentAnalysis.splitRecommendation && (
                 <Card>
                   <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <Users className="w-5 h-5" />
+                    <CardTitle className="text-xl">
                       Should This Be Split or One Talent?
                     </CardTitle>
                   </CardHeader>
-                  <CardContent>
-                    <p className="text-sm text-gray-700 whitespace-pre-wrap">
-                      {recruitmentAnalysis.splitRecommendation}
-                    </p>
+                  <CardContent className="space-y-4">
+                    {/* Handle both new object format and legacy string format */}
+                    {typeof recruitmentAnalysis.splitRecommendation === 'string' ? (
+                      <p className="text-sm text-gray-700 whitespace-pre-wrap">
+                        {recruitmentAnalysis.splitRecommendation}
+                      </p>
+                    ) : (
+                      <>
+                        {/* Recommendation */}
+                        <div className="font-semibold text-base text-gray-900">
+                          Recommendation: {recruitmentAnalysis.splitRecommendation.recommendation}
+                        </div>
+                        
+                        {/* Rationale */}
+                        <div className="space-y-2">
+                          <p className="font-semibold text-sm">Rationale:</p>
+                          <p className="text-sm text-gray-700">
+                            {recruitmentAnalysis.splitRecommendation.rationale}
+                          </p>
+                        </div>
+                        
+                        {/* Factors if available */}
+                        {recruitmentAnalysis.splitRecommendation.factors && 
+                         recruitmentAnalysis.splitRecommendation.factors.length > 0 && (
+                          <div className="space-y-2">
+                            <p className="font-semibold text-sm">Key Factors:</p>
+                            <ul className="space-y-1">
+                              {recruitmentAnalysis.splitRecommendation.factors.map((factor, i) => (
+                                <li key={i} className="text-sm text-gray-700 flex gap-2">
+                                  <span className="text-gray-400">•</span>
+                                  <span>{factor}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </>
+                    )}
                   </CardContent>
                 </Card>
               )}
 
-              {/* Core Role Outcomes */}
+              {/* Section 4: Core Role Outcomes */}
               {recruitmentAnalysis.coreOutcomes && recruitmentAnalysis.coreOutcomes.length > 0 && (
                 <Card>
                   <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <Briefcase className="w-5 h-5" />
+                    <CardTitle className="text-xl">
                       Core Role Outcomes
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-6">
                       {recruitmentAnalysis.coreOutcomes.map((outcome, i) => (
-                        <div key={i} className="border-l-2 border-green-300 pl-4">
-                          <h3 className="font-semibold text-base mb-3">
+                        <div key={i} className="space-y-3">
+                          <h3 className="font-semibold text-base">
                             Outcome {i + 1}: {outcome.title}
                           </h3>
-                          <div className="space-y-2">
+                          <div className="space-y-2 ml-4">
                             {outcome.successMetrics.map((metric, j) => (
-                              <div key={j} className="flex items-start gap-2">
-                                <CheckCircle className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" />
-                                <p className="text-sm text-gray-700">
-                                  Success Metric {j + 1}: {metric}
-                                </p>
+                              <div key={j} className="text-sm text-gray-700">
+                                <span className="font-medium">Success Metric {j + 1}:</span> {metric}
                               </div>
                             ))}
                           </div>

@@ -150,6 +150,45 @@ export const operationalInsightsSchema = z.object({
 
 export type OperationalInsights = z.infer<typeof operationalInsightsSchema>;
 
+// Recruitment Analysis Document Structure (for document format output)
+export interface RecruitmentAnalysisDocument {
+  // Section 1: Why These Core Role Outcomes Were Suggested
+  whyTheseSuggestions: {
+    header: string;
+    quotes: string[]; // Verbatim quotes from transcript
+  };
+  
+  // Section 2: Recruitment Challenges
+  recruitmentChallenges: {
+    header: string;
+    challenges: Array<{
+      challenge: string;
+      description: string;
+    }>;
+    summary?: string; // Overall recruitment difficulty summary
+  };
+  
+  // Section 3: Should This Be Split or One Talent?
+  splitRecommendation: {
+    header: string;
+    recommendation: string; // e.g., "START with ONE experienced VA, then..."
+    rationale: string;
+    factors?: string[]; // Business factors considered
+  };
+  
+  // Section 4: Core Role Outcomes (objectives)
+  coreOutcomes: Array<{
+    title: string;
+    successMetrics: string[]; // 4 specific metrics per outcome
+  }>;
+  
+  // Section 5: Ideal Candidate Profile (optional)
+  candidateProfile?: {
+    mustHaves: string[];
+    niceToHaves: string[];
+  };
+}
+
 // Step 4: Core Role Objectives (Strategic Focus)
 export const coreObjectivesSchema = z.object({
   coreObjectives: z.array(z.union([
@@ -170,6 +209,7 @@ export const coreObjectivesSchema = z.object({
       }).optional(),
     })
   ])).optional(),
+  recruitmentIntelligence: z.custom<RecruitmentAnalysisDocument>().optional(), // Store full document
 });
 
 export type CoreObjectives = z.infer<typeof coreObjectivesSchema>;

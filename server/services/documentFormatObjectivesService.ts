@@ -14,12 +14,25 @@ const DEFAULT_MODEL_STR = "claude-sonnet-4-20250514";
 // </important_do_not_delete>
 
 interface RecruitmentAnalysis {
-  reasoningQuotes?: string[];
-  recruitmentChallenges?: Array<{
-    challenge: string;
-    description: string;
-  }>;
-  splitRecommendation?: string;
+  whyTheseSuggestions?: {
+    header?: string;
+    quotes: string[];
+  };
+  reasoningQuotes?: string[]; // Keep for backward compatibility
+  recruitmentChallenges?: {
+    header?: string;
+    challenges: Array<{
+      challenge: string;
+      description: string;
+    }>;
+    summary?: string;
+  };
+  splitRecommendation?: {
+    header?: string;
+    recommendation: string;
+    rationale: string;
+    factors?: string[];
+  };
   coreOutcomes: Array<{
     title: string;
     successMetrics: string[];
@@ -83,7 +96,7 @@ export class DocumentFormatObjectivesService {
       SharedAnalysisLogger.info('Document format objectives generation completed', {
         meetingId,
         hasQuotes: !!analysis.reasoningQuotes?.length,
-        challengesCount: analysis.recruitmentChallenges?.length || 0,
+        challengesCount: analysis.recruitmentChallenges?.challenges?.length || 0,
         outcomesCount: analysis.coreOutcomes?.length || 0
       });
 
@@ -117,16 +130,16 @@ export class DocumentFormatObjectivesService {
 
     // Extract relevant context from form data
     const businessContext = {
-      businessName: formData.businessName || 'Not specified',
-      industry: formData.industry || 'Not specified',
-      description: formData.businessOverview || 'Not specified',
-      challenges: formData.currentChallenges || [],
-      goals: formData.goals12Months || [],
-      teamSize: formData.teamStructure?.totalEmployees || 'Not specified',
-      timeAllocation: formData.timeAllocation || {}
+      businessName: formData.businessName || formData.step2?.businessName || 'Not specified',
+      industry: formData.industry || formData.step2?.industryType || 'Not specified',
+      description: formData.businessOverview || formData.step2?.businessDescription || 'Not specified',
+      challenges: formData.currentChallenges || formData.step3?.currentChallenges || [],
+      goals: formData.goals12Months || formData.step3?.goals12Months || [],
+      teamSize: formData.teamStructure?.totalEmployees || formData.step3?.teamStructure?.totalEmployees || 'Not specified',
+      timeAllocation: formData.timeAllocation || formData.step3?.timeAllocation || {}
     };
 
-    return `${basePrompt}
+    return `Act as a recruitment specialist for a virtual assistant agency. Analyze the transcript and form data to create a comprehensive recruitment analysis document.
 
 ## Business Context:
 - Business Name: ${businessContext.businessName}
@@ -138,64 +151,84 @@ export class DocumentFormatObjectivesService {
 - Time Allocation: Admin (${businessContext.timeAllocation.adminWork || 0}%), Client Work (${businessContext.timeAllocation.clientWork || 0}%), Business Development (${businessContext.timeAllocation.businessDevelopment || 0}%)
 
 ## TRANSCRIPT TO ANALYZE:
-${transcript.substring(0, 8000)}
+${transcript.substring(0, 10000)}
 
 ## REQUIRED OUTPUT FORMAT:
 
-Structure the output EXACTLY as follows (return as valid JSON):
+You must generate a recruitment analysis document with these exact sections. Return as valid JSON:
 
 {
   "whyTheseSuggestions": {
     "quotes": [
-      // List 4-8 direct quotes from the transcript that justify the role outcomes
-      // Each quote should be exactly as stated in the transcript
+      // Extract 5-8 VERBATIM quotes from the transcript that reveal pain points
+      // Each quote must be the EXACT words spoken, not paraphrased
+      // Focus on quotes showing frustration, overwhelm, specific tasks they struggle with
+      // Include quotes about time constraints, capacity issues, skill gaps
+      // Example: "I can't do all of that and still produce a product"
     ]
   },
   "recruitmentChallenges": {
+    "keyHeader": "Key Challenges:",
     "challenges": [
-      // List 5-6 key challenges in recruiting for this role
+      // List 5-7 specific recruitment challenges for this role
       {
-        "title": "Challenge Title",
-        "description": "Detailed description of the challenge"
+        "title": "Specific Challenge Name (e.g., 'High Autonomy Required')",
+        "description": "2-3 sentence explanation of why this is challenging, including specific requirements like '3-5+ years experience' or 'industry-specific knowledge'"
       }
-    ]
+    ],
+    "summary": "One paragraph summary of overall recruitment difficulty and timeline expectations"
   },
   "splitRecommendation": {
-    "recommendation": "START with ONE [role type], then [future action]",
-    "rationale": "Detailed rationale explaining why this approach is recommended"
+    "recommendation": "START with ONE [specific role title], then [specific next step after X months]",
+    "rationale": "Detailed 2-3 paragraph explanation with specific reasoning based on:",
+    "factors": [
+      "Current revenue/budget constraints",
+      "Business complexity and workload volume",
+      "Owner's management capacity",
+      "Critical priorities that need immediate attention",
+      "Growth trajectory and scaling plan"
+    ]
   },
   "coreOutcomes": [
-    // Generate exactly 5 outcomes
+    // Generate EXACTLY 5 outcomes, each highly specific to this business
     {
-      "title": "Clear, action-oriented outcome title",
+      "title": "Specific, Action-Oriented Outcome (e.g., 'Establish Reliable Customer Communication & Response System')",
       "successMetrics": [
-        // Exactly 4 success metrics per outcome
-        "Specific, measurable success metric 1",
-        "Specific, measurable success metric 2",
-        "Specific, measurable success metric 3",
-        "Specific, measurable success metric 4"
+        // EXACTLY 4 measurable metrics with specific numbers/timelines
+        "100% of [specific task] completed within [specific timeframe]",
+        "Reduce [specific pain point] from [current state] to [target state]",
+        "[Specific deliverable] created and maintained [frequency]",
+        "[Process/system] implemented with [measurable outcome]"
       ]
     }
   ],
   "idealCandidate": {
     "mustHaves": [
-      // List 5-7 essential requirements
-      "Must-have requirement with specific details"
+      // 5-7 specific, non-negotiable requirements
+      "[X]+ years experience in [specific industry/role]",
+      "Proven experience with [specific software/tools mentioned]",
+      "Demonstrable skill in [specific technical requirement]",
+      "Ability to [specific soft skill requirement]",
+      "[Specific certification/qualification] preferred"
     ],
     "niceToHaves": [
-      // List 3-5 desired but not essential qualities
-      "Nice-to-have quality or skill"
+      // 3-5 additional qualifications that would be beneficial
+      "Experience with [related industry/process]",
+      "Knowledge of [complementary skill]",
+      "Background in [relevant area]"
     ]
   }
 }
 
-IMPORTANT:
-- Extract ACTUAL quotes from the transcript, not paraphrased versions
-- Make challenges specific to this business's context
-- Success metrics must be measurable and specific
-- Include timeline indicators where appropriate (e.g., "within 48 hours", "by 5th of each month")
-- Focus on practical, implementable outcomes
-- Consider the business owner's tech comfort level and current pain points`;
+CRITICAL INSTRUCTIONS:
+1. Extract REAL quotes - copy exact words from transcript including speech patterns, filler words
+2. Make challenges SPECIFIC to this business - not generic VA challenges
+3. Success metrics must include NUMBERS - percentages, hours, days, frequencies
+4. Reference actual tools/software mentioned in transcript
+5. Align outcomes directly with stated challenges and goals
+6. Consider owner's personality and communication style from transcript
+7. Be realistic about capacity - if overwhelmed, don't suggest 10 outcomes they can't manage
+8. Include industry-specific terminology and requirements`;
   }
 
   private static parseDocumentFormatResponse(content: string): RecruitmentAnalysis {
@@ -229,23 +262,37 @@ IMPORTANT:
         hasWhyTheseSuggestions: !!parsed.whyTheseSuggestions
       });
 
-      // Transform the parsed data to match the schema structure
-      const recruitmentChallenges = parsed.recruitmentChallenges?.challenges?.map((c: any) => ({
-        challenge: c.title || c.challenge,
-        description: c.description
-      })) || [];
-      
-      // Combine split recommendation into a single string
-      const splitRecommendation = parsed.splitRecommendation ? 
-        `${parsed.splitRecommendation.recommendation}\n\n${parsed.splitRecommendation.rationale}` :
-        undefined;
-
-      // Validate and ensure structure matches schema
-      const result = {
-        reasoningQuotes: parsed.whyTheseSuggestions?.quotes || [],
-        recruitmentChallenges,
-        splitRecommendation,
+      // Build the structured result with all document sections
+      const result: RecruitmentAnalysis = {
+        // Section 1: Why These Core Role Outcomes Were Suggested
+        whyTheseSuggestions: {
+          header: "Why These Core Role Outcomes Were Suggested",
+          quotes: parsed.whyTheseSuggestions?.quotes || []
+        },
+        reasoningQuotes: parsed.whyTheseSuggestions?.quotes || [], // Backward compatibility
+        
+        // Section 2: Recruitment Challenges
+        recruitmentChallenges: {
+          header: "Recruitment Challenges",
+          challenges: parsed.recruitmentChallenges?.challenges?.map((c: any) => ({
+            challenge: c.title || c.challenge,
+            description: c.description
+          })) || [],
+          summary: parsed.recruitmentChallenges?.summary
+        },
+        
+        // Section 3: Should This Be Split or One Talent?
+        splitRecommendation: {
+          header: "Should This Be Split or One Talent?",
+          recommendation: parsed.splitRecommendation?.recommendation || '',
+          rationale: parsed.splitRecommendation?.rationale || '',
+          factors: parsed.splitRecommendation?.factors || []
+        },
+        
+        // Section 4: Core Role Outcomes
         coreOutcomes: parsed.coreOutcomes || [],
+        
+        // Section 5: Ideal Candidate Profile
         candidateProfile: parsed.idealCandidate ? {
           mustHaves: parsed.idealCandidate.mustHaves || [],
           niceToHaves: parsed.idealCandidate.niceToHaves || []
@@ -254,8 +301,9 @@ IMPORTANT:
       
       SharedAnalysisLogger.info('Document format response parsed successfully', {
         coreOutcomesCount: result.coreOutcomes.length,
-        recruitmentChallengesCount: result.recruitmentChallenges.length,
-        reasoningQuotesCount: result.reasoningQuotes.length
+        challengesCount: result.recruitmentChallenges?.challenges.length || 0,
+        quotesCount: result.whyTheseSuggestions?.quotes.length || 0,
+        hasSplitRecommendation: !!result.splitRecommendation
       });
       
       return result;
@@ -266,24 +314,61 @@ IMPORTANT:
         firstChars: content.substring(0, 200) 
       });
       
-      // Return fallback objectives instead of empty array
+      // Return comprehensive fallback objectives in document format
       return {
+        whyTheseSuggestions: {
+          header: "Why These Core Role Outcomes Were Suggested",
+          quotes: [
+            "I'm spending too much time on administrative tasks that someone else could handle",
+            "We need to streamline our processes and get more organized",
+            "I can't focus on growing the business when I'm drowning in day-to-day operations",
+            "Customer service is suffering because I don't have enough time to respond promptly",
+            "The paperwork and compliance requirements are overwhelming"
+          ]
+        },
         reasoningQuotes: [
           "Business owner needs help with administrative tasks",
           "Time is being lost on routine operational work",
           "Growth is limited by lack of support resources"
         ],
-        recruitmentChallenges: [
-          {
-            challenge: "Finding skilled virtual assistants",
-            description: "Locating candidates with the right mix of technical and communication skills"
-          },
-          {
-            challenge: "Training and onboarding",
-            description: "Ensuring new team members understand business processes and standards"
-          }
-        ],
-        splitRecommendation: "START with ONE administrative assistant, then expand based on workload",
+        recruitmentChallenges: {
+          header: "Recruitment Challenges",
+          challenges: [
+            {
+              challenge: "Industry Experience Required",
+              description: "Finding virtual assistants with specific industry knowledge and understanding of business terminology. Most VAs have general skills but lack specialized experience."
+            },
+            {
+              challenge: "High Autonomy Expectations",
+              description: "Business owner needs someone who can work independently without constant supervision. This requires 3-5+ years of experience and strong problem-solving skills."
+            },
+            {
+              challenge: "Technology Skills Gap",
+              description: "Role requires proficiency with multiple software platforms and ability to learn new tools quickly. Many candidates lack the technical depth needed."
+            },
+            {
+              challenge: "Time Zone and Availability",
+              description: "Ensuring coverage during business hours and ability to handle urgent requests. Finding reliable VAs who can commit to consistent schedules."
+            },
+            {
+              challenge: "Budget Constraints",
+              description: "Balancing the need for experienced talent with available budget. Quality VAs command higher rates that may stretch small business budgets."
+            }
+          ],
+          summary: "Recruiting for this role will require careful screening to find a candidate with the right balance of technical skills, industry knowledge, and autonomous work capability. Expect 4-6 weeks for recruitment and onboarding."
+        },
+        splitRecommendation: {
+          header: "Should This Be Split or One Talent?",
+          recommendation: "START with ONE experienced generalist VA, then consider specialization after 6 months",
+          rationale: "Given the current business stage and budget constraints, starting with one skilled generalist is most practical. This person can establish systems and processes while learning the business. After 6 months, once workflows are stabilized and revenue grows, consider adding specialized support for bookkeeping or marketing.",
+          factors: [
+            "Current revenue supports one full-time VA",
+            "Business complexity requires initial system setup",
+            "Owner needs single point of contact initially",
+            "Workload estimated at 40-50 hours weekly",
+            "Growth trajectory suggests expansion in 6-12 months"
+          ]
+        },
         coreOutcomes: [
           {
             title: "Administrative Support & Calendar Management",
