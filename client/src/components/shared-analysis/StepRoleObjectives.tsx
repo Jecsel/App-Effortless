@@ -163,20 +163,29 @@ export function StepRoleObjectives({
         throw new Error('Failed to generate objectives');
       }
       
-      const data = await response.json();
-      console.log('✅ Generated objectives:', data);
+      const result = await response.json();
+      console.log('✅ Generated objectives:', result);
       
       // Update local state with the new data
-      if (data.recruitmentAnalysis) {
-        setRecruitmentAnalysis(data.recruitmentAnalysis);
+      if (result.data?.recruitmentAnalysis) {
+        setRecruitmentAnalysis(result.data.recruitmentAnalysis);
       }
       
       setHasGeneratedObjectives(true);
       setAnalysisStage('complete');
       
-      // Trigger data change callback if needed
-      if (onDataChange && data.objectives) {
-        onDataChange({ coreObjectives: data.objectives });
+      // Trigger data change callback if needed  
+      // Transform objectives to the format expected
+      if (onDataChange && result.data?.objectives) {
+        const transformedObjectives = result.data.objectives.map((outcome: any) => ({
+          text: outcome.title,
+          isApproved: true,
+          fullObjective: {
+            title: outcome.title,
+            successMetrics: outcome.successMetrics
+          }
+        }));
+        onDataChange({ coreObjectives: transformedObjectives });
       }
       
       setTimeout(() => {
