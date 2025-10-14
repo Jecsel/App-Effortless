@@ -75,6 +75,8 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
   const { data: workflowResponse, isLoading: stateLoading, error: stateError, refetch: refetchState } = useQuery({
     queryKey: [shareToken ? `/api/shared-workflow/${shareToken}/state` : `/api/shared-workflow/meeting/${meetingId}/state`],
     queryFn: async () => {
+      console.log('[useSharedWorkflow] Query starting - isInitialized:', isInitialized, 'apiPath:', apiPath);
+      
       try {
         console.log('[useSharedWorkflow] Fetching state from:', `${apiPath}/state`);
         
@@ -104,6 +106,10 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
         // Parse the JSON response
         const response = await res.json();
         
+        // CRITICAL DEBUGGING - Log the actual response
+        console.log('[useSharedWorkflow] RAW RESPONSE:', response);
+        console.log('[useSharedWorkflow] Response JSON stringified:', JSON.stringify(response, null, 2));
+        
         console.log('[useSharedWorkflow] State response parsed:', {
           hasResponse: !!response,
           responseType: typeof response,
@@ -116,7 +122,11 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
           successValue: response?.success,
           // Check the actual structure
           workflowStateType: typeof response?.workflowState,
-          workflowStateKeys: response?.workflowState ? Object.keys(response.workflowState) : []
+          workflowStateKeys: response?.workflowState ? Object.keys(response.workflowState) : [],
+          // Debug nested properties
+          workflowStateCurrentStep: response?.workflowState?.currentStep,
+          workflowStateIsComplete: response?.workflowState?.isComplete,
+          workflowStateStepCompletionStatus: response?.workflowState?.stepCompletionStatus
         });
         
         // If response doesn't have workflowState, log more details
@@ -137,7 +147,7 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
         throw error;
       }
     },
-    enabled: isInitialized,
+    enabled: true, // TEMP: Always run query to debug issue (was: isInitialized)
     staleTime: 0, // Always consider data stale to ensure fresh data
     gcTime: 300000, // Keep in cache for 5 minutes
     retry: 3,
@@ -145,10 +155,37 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     refetchOnWindowFocus: false // Disable refetch on window focus to prevent unexpected data changes
   });
 
+  // DEBUG: Comprehensive logging of initialization and query flow
+  useEffect(() => {
+    console.log('[useSharedWorkflow] State Update:', {
+      shareToken,
+      isInitialized,
+      isInitializing: initializeMutation.isPending,
+      stateLoading,
+      workflowResponseExists: !!workflowResponse,
+      workflowResponse,
+      queryEnabled: isInitialized, // This controls whether query runs
+      queryKey: shareToken ? `/api/shared-workflow/${shareToken}/state` : `/api/shared-workflow/meeting/${meetingId}/state`
+    });
+  }, [shareToken, isInitialized, initializeMutation.isPending, stateLoading, workflowResponse, meetingId]);
+  
   // Extract workflowState, submissionData, and ghlContactId from response
   const workflowState = workflowResponse?.workflowState;
   const submissionData = workflowResponse?.submissionData;
   const ghlContactId = workflowResponse?.ghlContactId;
+  
+  // DEBUG: Log extraction details
+  console.log('[useSharedWorkflow] EXTRACTION DEBUG:', {
+    workflowResponseExists: !!workflowResponse,
+    workflowResponseType: typeof workflowResponse,
+    workflowResponseKeys: workflowResponse ? Object.keys(workflowResponse) : 'response is null/undefined',
+    extractedWorkflowState: workflowState,
+    extractedSubmissionData: submissionData ? 'exists' : 'null/undefined',
+    extractedGhlContactId: ghlContactId,
+    // Direct property access test
+    directWorkflowState: workflowResponse ? workflowResponse.workflowState : 'response is null',
+    directSuccess: workflowResponse ? workflowResponse.success : 'response is null'
+  });
   
   // Log the extracted values for debugging
   if (workflowResponse && !workflowState) {
@@ -156,7 +193,11 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
       response: workflowResponse,
       workflowStateExtracted: workflowState,
       isInitialized,
-      stateLoading
+      stateLoading,
+      // Try different ways of accessing
+      tryDirect: workflowResponse.workflowState,
+      tryBracket: workflowResponse['workflowState'],
+      responseStringified: JSON.stringify(workflowResponse).substring(0, 500)
     });
   }
 
@@ -511,6 +552,14 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
 
   // Auto-initialize on mount
   useEffect(() => {
+    console.log('[useSharedWorkflow] Auto-init check:', {
+      shareToken,
+      meetingId,
+      isInitialized,
+      isPending: initializeMutation.isPending,
+      shouldInitialize: (shareToken || meetingId) && !isInitialized && !initializeMutation.isPending
+    });
+    
     if ((shareToken || meetingId) && !isInitialized && !initializeMutation.isPending) {
       console.log('🚀 Starting parallel initialization for faster loading');
       initializeMutation.mutate();

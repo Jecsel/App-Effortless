@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, AlertCircle, CheckCircle, Brain, FileText, Target, ListChecks } from 'lucide-react';
+import { Loader2, AlertCircle, CheckCircle, Circle, Brain, FileText, Target, ListChecks } from 'lucide-react';
 import { useSharedWorkflow } from '@/hooks/useSharedWorkflow';
 import { useStepDataCache } from '@/hooks/useStepDataCache';
 import { StepProgressIndicator } from './StepProgressIndicator';
@@ -1156,86 +1156,6 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     }, 100);
   };
 
-  if (!shareToken) {
-    return (
-      <div className="max-w-2xl mx-auto mt-8">
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>
-            Invalid share link. Please check the URL and try again.
-          </AlertDescription>
-        </Alert>
-      </div>
-    );
-  }
-
-  if (isInitializing) {
-    return (
-      <div className="max-w-2xl mx-auto mt-8">
-        <Card>
-          <CardContent className="flex items-center justify-center py-8">
-            <div className="text-center space-y-4">
-              <Loader2 className="w-8 h-8 animate-spin mx-auto" />
-              <h3 className="text-lg font-medium">Initializing Analysis Workflow</h3>
-              <p className="text-gray-600">Setting up your personalized analysis experience...</p>
-              <div className="text-xs text-gray-500 mt-4">
-                Token: {shareToken?.substring(0, 20)}...
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
-  // Enhanced error handling to prevent blank pages
-  if (error) {
-    // Ensure error is converted to string for safe comparison
-    const errorMessage = typeof error === 'string' ? error : 
-                        error instanceof Error ? error.message : 
-                        JSON.stringify(error);
-    
-    return (
-      <div className="max-w-2xl mx-auto mt-8">
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>
-            {errorMessage.includes('not found') ? 
-              'This shared analysis link was not found. Please check the URL or request a new link.' :
-              errorMessage.includes('expired') ?
-                'This shared analysis link has expired. Please request a new link.' :
-                `Error loading analysis: ${errorMessage}`
-            }
-          </AlertDescription>
-        </Alert>
-      </div>
-    );
-  }
-
-  if (!workflowState) {
-    return (
-      <div className="max-w-2xl mx-auto mt-8">
-        <Card>
-          <CardContent className="flex items-center justify-center py-8">
-            <div className="text-center space-y-4">
-              <Loader2 className="w-8 h-8 animate-spin mx-auto" />
-              <h3 className="text-lg font-medium">Loading Workflow</h3>
-              <p className="text-gray-600">
-                Initialized: {isInitialized ? 'Yes' : 'No'} | 
-                State Loading: {isStateLoading ? 'Yes' : 'No'}
-              </p>
-              <div className="text-xs text-gray-500 mt-4">
-                Token: {shareToken?.substring(0, 20)}...
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
-  const currentStep = workflowState.currentStep;
-
   // Render guard for Step 1 - compute aligned data source and loading state  
   const getStep1RenderState = () => {
     if (currentStep !== 1) return { shouldShowLoading: false, shouldShowForm: false, readyData: null, showError: false };
@@ -1490,341 +1410,176 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
             
             <div className="grid grid-cols-3 gap-3 mt-6">
               <div className={`p-3 rounded-lg border ${
-                analysisStatuses[1] === 'complete' ? 'bg-green-50 border-green-300' : 
-                analysisStatuses[1] === 'analyzing' ? 'bg-blue-50 border-blue-300 animate-pulse' : 
-                'bg-gray-50 border-gray-200'
+                analysisStatuses[1] === 'complete' 
+                  ? 'bg-green-50 border-green-200' 
+                  : analysisStatuses[1] === 'analyzing' 
+                    ? 'bg-blue-50 border-blue-200 animate-pulse'
+                    : 'bg-gray-50 border-gray-200'
               }`}>
-                <p className="text-xs font-medium text-gray-700">Step 1</p>
-                <p className="text-xs text-gray-500">Personal Profile</p>
+                <div className="flex items-center justify-center gap-2">
+                  {analysisStatuses[1] === 'complete' ? (
+                    <CheckCircle className="h-4 w-4 text-green-600" />
+                  ) : analysisStatuses[1] === 'analyzing' ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+                  ) : (
+                    <Circle className="h-4 w-4 text-gray-400" />
+                  )}
+                  <span className="text-sm font-medium">People</span>
+                </div>
               </div>
+              
               <div className={`p-3 rounded-lg border ${
-                analysisStatuses[2] === 'complete' ? 'bg-green-50 border-green-300' : 
-                analysisStatuses[2] === 'analyzing' ? 'bg-blue-50 border-blue-300 animate-pulse' : 
-                'bg-gray-50 border-gray-200'
+                analysisStatuses[2] === 'complete' 
+                  ? 'bg-green-50 border-green-200' 
+                  : analysisStatuses[2] === 'analyzing' 
+                    ? 'bg-blue-50 border-blue-200 animate-pulse'
+                    : 'bg-gray-50 border-gray-200'
               }`}>
-                <p className="text-xs font-medium text-gray-700">Step 2</p>
-                <p className="text-xs text-gray-500">Business Core</p>
+                <div className="flex items-center justify-center gap-2">
+                  {analysisStatuses[2] === 'complete' ? (
+                    <CheckCircle className="h-4 w-4 text-green-600" />
+                  ) : analysisStatuses[2] === 'analyzing' ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+                  ) : (
+                    <Circle className="h-4 w-4 text-gray-400" />
+                  )}
+                  <span className="text-sm font-medium">Business</span>
+                </div>
               </div>
+              
               <div className={`p-3 rounded-lg border ${
-                analysisStatuses[3] === 'complete' ? 'bg-green-50 border-green-300' : 
-                analysisStatuses[3] === 'analyzing' ? 'bg-blue-50 border-blue-300 animate-pulse' : 
-                'bg-gray-50 border-gray-200'
+                analysisStatuses[3] === 'complete' 
+                  ? 'bg-green-50 border-green-200' 
+                  : analysisStatuses[3] === 'analyzing' 
+                    ? 'bg-blue-50 border-blue-200 animate-pulse'
+                    : 'bg-gray-50 border-gray-200'
               }`}>
-                <p className="text-xs font-medium text-gray-700">Step 3</p>
-                <p className="text-xs text-gray-500">Operational</p>
+                <div className="flex items-center justify-center gap-2">
+                  {analysisStatuses[3] === 'complete' ? (
+                    <CheckCircle className="h-4 w-4 text-green-600" />
+                  ) : analysisStatuses[3] === 'analyzing' ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+                  ) : (
+                    <Circle className="h-4 w-4 text-gray-400" />
+                  )}
+                  <span className="text-sm font-medium">Operations</span>
+                </div>
               </div>
             </div>
             
-            <Alert className="mt-6">
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>
-                Please keep this page open. The form will appear automatically once analysis is complete.
-              </AlertDescription>
-            </Alert>
+            <div className="mt-6 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+              <p className="text-xs text-amber-800">
+                <strong>Please don't close this tab.</strong> The analysis is running in the background and will complete automatically.
+              </p>
+            </div>
           </div>
         </div>
       );
     }
-
+    
     switch (currentStep) {
       case 1:
         const step1RenderState = getStep1RenderState();
+        if (step1RenderState) return step1RenderState;
         
-        // Show error state
-        if (step1RenderState.showError) {
-          return (
-            <div className="flex flex-col items-center justify-center py-12 space-y-4">
-              <Alert className="max-w-md">
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription className="space-y-4">
-                  <p>{step1Error}</p>
-                  <Button 
-                    onClick={handleStep1ManualAnalyze}
-                    size="sm"
-                    className="w-full"
-                  >
-                    Retry Analysis
-                  </Button>
-                </AlertDescription>
-              </Alert>
-            </div>
-          );
-        }
-        
-        // Show loading state while waiting for data
-        if (step1RenderState.shouldShowLoading) {
-          // Show comprehensive loading screen if master analysis is running
-          if (isAllStepsAnalyzing) {
-            return (
-              <div className="flex flex-col items-center justify-center py-12 space-y-6">
-                <div className="relative">
-                  <Loader2 className="h-12 w-12 animate-spin text-blue-600" />
-                  <div className="absolute -inset-4 bg-blue-100 rounded-full opacity-30 animate-pulse" />
-                </div>
-                <div className="text-center space-y-4 max-w-md">
-                  <h3 className="text-lg font-semibold text-gray-800">
-                    Comprehensive AI Analysis in Progress
-                  </h3>
-                  <p className="text-gray-600">
-                    We're analyzing your entire meeting transcript to extract all personal, business, and operational information.
-                  </p>
-                  <div className="bg-blue-50 rounded-lg p-4 space-y-2">
-                    <p className="text-sm font-medium text-blue-900">Currently analyzing:</p>
-                    <ul className="text-sm text-blue-800 space-y-1">
-                      <li className="flex items-center gap-2">
-                        {analysisStatuses[1] === 'complete' ? (
-                          <CheckCircle className="w-4 h-4 text-green-600" />
-                        ) : (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        )}
-                        Step 1: Personal Profile & Preferences
-                      </li>
-                      <li className="flex items-center gap-2">
-                        {analysisStatuses[2] === 'complete' ? (
-                          <CheckCircle className="w-4 h-4 text-green-600" />
-                        ) : (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        )}
-                        Step 2: Business Core Information
-                      </li>
-                      <li className="flex items-center gap-2">
-                        {analysisStatuses[3] === 'complete' ? (
-                          <CheckCircle className="w-4 h-4 text-green-600" />
-                        ) : (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        )}
-                        Step 3: Operational Insights
-                      </li>
-                    </ul>
-                  </div>
-                  <p className="text-gray-500 text-sm">
-                    This comprehensive analysis takes 6-8 minutes to ensure accurate and complete data extraction.
-                  </p>
-                </div>
-              </div>
-            );
-          }
-          
-          // Fallback loading for non-master analysis scenarios
-          return (
-            <div className="flex flex-col items-center justify-center py-12 space-y-4">
-              <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-              <div className="text-center space-y-2">
-                <p className="text-gray-700 font-medium">Loading personal profile...</p>
-                <p className="text-gray-500 text-sm">Please wait while we prepare your data</p>
-              </div>
-            </div>
-          );
-        }
-        
-        // Only show form when we have data or polling is complete
-        if (step1RenderState.shouldShowForm) {
-          // Use readyData for both the form and key computation to ensure alignment
-          const formData = step1RenderState.readyData || currentStepData || {};
-          
-          return (
-            <div>
-              <StepPersonalProfile
-                {...commonProps}
-                meetingId={workflowData?.meetingId}
-                initialData={formData}
-                standardizedData={submissionData?.standardizedAnalysis}
-                submissionData={submissionData}
-                onDataChange={(data) => handleStepDataChange(1, data)}
-                onAiAnalyze={() => handleAiAnalyze(1)}
-              />
-              <AnalysisStatusIndicator 
-                nextStepNumber={2} 
-                status={analysisStatuses[2]} 
-              />
-            </div>
-          );
-        }
-        
-        // Fallback (shouldn't normally reach here)
-        return null;
+        return (
+          <TranscriptAnalysisStep
+            {...commonProps}
+            workflowData={workflowState.data.step1}
+            onDataChange={(data: any) => handleStepDataChange(1, data)}
+            onAnalyze={() => handleAiAnalyze(1)}
+            currentStep={1}
+            isPolling={isStep1Polling}
+            pollingStatus={step1PollingStatus}
+            isAnalysisComplete={transcriptAnalysisComplete}
+            isDonePolling={step1DonePolling}
+            onStartAnalysis={handleStep1ManualAnalyze}
+            error={step1Error}
+            isLoading={isStep1Loading}
+          />
+        );
       
       case 2:
-        const { shouldShowLoading, shouldShowForm, readyData } = getStep2RenderState();
+        const step2RenderState = getStep2RenderState();
+        if (step2RenderState) return step2RenderState;
         
-        // Show loading state while waiting for data
-        if (shouldShowLoading) {
-          return (
-            <div className="flex flex-col items-center justify-center py-12 space-y-4">
-              <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-              <div className="text-center space-y-2">
-                <p className="text-gray-700 font-medium">Analyzing your business information...</p>
-                <p className="text-gray-500 text-sm">This may take up to 30 seconds as we extract data from your meeting</p>
-              </div>
-            </div>
-          );
-        }
-        
-        // Only show form when we have data or polling is complete
-        if (shouldShowForm) {
-          // Use readyData for both the form and key computation to ensure alignment
-          const formData = readyData || currentStepData || {};
-          
-          // Create a unique key based on array lengths to force remount when data changes
-          const arrayLengths = [
-            formData?.primaryClientTypes?.length || 0,
-            formData?.coreCompanyValues?.length || 0,
-            formData?.currentSoftwareTools?.length || 0
-          ].join('-');
-          
-          const formKey = `step2-${arrayLengths}`;
-          
-          return (
-            <div>
-              <StepBusinessCore
-                key={formKey}
-                {...commonProps}
-                meetingId={workflowData?.meetingId}
-                initialData={formData}
-                standardizedData={submissionData?.standardizedAnalysis}
-                submissionData={submissionData}
-                onDataChange={(data) => handleStepDataChange(2, data)}
-                onAiAnalyze={() => handleAiAnalyze(2)}
-              />
-              <AnalysisStatusIndicator 
-                nextStepNumber={3} 
-                status={analysisStatuses[3]} 
-              />
-            </div>
-          );
-        }
-        
-        // Fallback - should not reach here
-        return null;
+        return (
+          <PersonalInfoStep
+            {...commonProps}
+            workflowData={workflowState.data.step2}
+            onDataChange={(data: any) => handleStepDataChange(2, data)}
+            onAnalyze={() => handleAiAnalyze(2)}
+            currentStep={2}
+            isPolling={isStep2Polling}
+            pollingStatus={step2PollingStatus}
+            isAnalysisComplete={personalInfoComplete}
+            isDonePolling={step2DonePolling}
+          />
+        );
       
       case 3:
         const step3RenderState = getStep3RenderState();
+        if (step3RenderState) return step3RenderState;
         
-        // Show loading state while waiting for data
-        if (step3RenderState.shouldShowLoading) {
-          return (
-            <div className="flex flex-col items-center justify-center py-12 space-y-4">
-              <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-              <div className="text-center space-y-2">
-                <p className="text-gray-700 font-medium">Loading operational insights...</p>
-                <p className="text-gray-500 text-sm">Please wait while we prepare your data</p>
-              </div>
-            </div>
-          );
-        }
-        
-        // Only show form when we have data
-        if (step3RenderState.shouldShowForm) {
-          const formData = step3RenderState.readyData || currentStepData || {};
-          
-          return (
-            <div>
-              <StepOperationalInsights
-                {...commonProps}
-                meetingId={workflowData?.meetingId}
-                initialData={formData}
-                standardizedData={submissionData?.standardizedAnalysis}
-                submissionData={submissionData}
-                onDataChange={(data) => handleStepDataChange(3, data)}
-                onAiAnalyze={() => handleAiAnalyze(3)}
-                isTransitioning={showStep4VideoModal}
-                onNext={(e?: any) => {
-                  // Show Step 4 video modal instead of directly navigating
-                  console.log('[Workflow] Step 3 Next clicked - showing Step 4 video modal');
-                  console.log('[DEBUG] Current step before:', currentStep);
-                  console.log('[DEBUG] showStep4VideoModal before:', showStep4VideoModal);
-                  
-                  // Prevent default behavior if event exists
-                  if (e && e.preventDefault) {
-                    e.preventDefault();
-                  }
-                  
-                  // Set the modal to open
-                  setShowStep4VideoModal(true);
-                  console.log('[DEBUG] Set showStep4VideoModal to true');
-                  
-                  // Important: Don't call nextStep() here - let the video modal handle navigation
-                  // This ensures we stay on Step 3 while the video plays
-                }}
-              />
-              <AnalysisStatusIndicator 
-                nextStepNumber={4} 
-                status={analysisStatuses[4]} 
-              />
-            </div>
-          );
-        }
-        
-        return null;
+        return (
+          <BusinessInfoStep
+            {...commonProps}
+            workflowData={workflowState.data.step3}
+            onDataChange={(data: any) => handleStepDataChange(3, data)}
+            onAnalyze={() => handleAiAnalyze(3)}
+            currentStep={3}
+            isPolling={isStep3Polling}
+            pollingStatus={step3PollingStatus}
+            isAnalysisComplete={businessInfoComplete}
+            isDonePolling={step3DonePolling}
+          />
+        );
       
       case 4:
-      case 5:
-        // Show Steps 4 and 5 as tabs for better organization
         return (
-          <div className="space-y-4">
-            {/* Tab navigation for Steps 4-5 */}
-            <Tabs value={`step${currentStep}`} onValueChange={(value) => {
-              const stepNum = parseInt(value.replace('step', ''));
-              if (stepNum === 4 || stepNum === 5) {
-                goToStep(stepNum);
-              }
-            }}>
-              <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="step4" className="flex items-center gap-2">
-                  <Target className="w-4 h-4" />
-                  Core Role Objectives
-                  {workflowState.progress[3]?.isComplete && (
-                    <CheckCircle className="w-4 h-4 text-green-500" />
-                  )}
-                </TabsTrigger>
-                <TabsTrigger value="step5" className="flex items-center gap-2">
-                  <ListChecks className="w-4 h-4" />
-                  Key Tasks
-                  {workflowState.progress[4]?.isComplete && (
-                    <CheckCircle className="w-4 h-4 text-green-500" />
-                  )}
-                </TabsTrigger>
-              </TabsList>
-              
-              <TabsContent value="step4" className="mt-4">
-                <StepRoleObjectives
-                  {...commonProps}
-                  meetingId={workflowData?.meetingId}
-                  initialData={currentStep === 4 ? currentStepData : {}}
-                  onDataChange={(data) => handleStepDataChange(4, data)}
-                  onAiAnalyze={() => handleAiAnalyze(4)}
-                  analysisStatus={analysisStatuses[4]}
-                  isInVideoContext={showStep4VideoModal}
-                  onNext={() => {
-                    // Show Step 5 video modal instead of directly navigating
-                    setShowStep5VideoModal(true);
-                  }}
-                />
-              </TabsContent>
-              
-              <TabsContent value="step5" className="mt-4">
-                <StepKeyTasks
-                  {...commonProps}
-                  meetingId={workflowData?.meetingId}
-                  initialData={currentStep === 5 ? currentStepData : {}}
-                  onDataChange={(data) => handleStepDataChange(5, data)}
-                  onAiAnalyze={() => handleAiAnalyze(5)}
-                  isInVideoContext={showStep5VideoModal}
-                />
-              </TabsContent>
-            </Tabs>
-            
-            {/* Analysis status for next step */}
-            {currentStep === 5 && (
-              <div className="mt-4">
-                <Button 
-                  onClick={nextStep}
-                  className="w-full"
-                  disabled={!workflowState.canProceed}
-                >
-                  Continue to Final Review
-                </Button>
+          <div className="max-w-4xl mx-auto bg-white rounded-lg shadow-sm p-8">
+            {operationalDataLoading ? (
+              <div className="flex flex-col items-center justify-center py-12">
+                <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+                <p className="mt-4 text-gray-600">Loading operational data...</p>
               </div>
+            ) : (
+              <OperationalInfoStep
+                {...commonProps}
+                workflowData={workflowState.data.step4}
+                onDataChange={(data: any) => handleStepDataChange(4, data)}
+                onAnalyze={() => handleAiAnalyze(4)}
+                currentStep={4}
+                onPollComplete={() => {
+                  // No polling for this step yet
+                }}
+                initialPersonalInfo={operationalInitialPersonalInfo}
+                initialBusinessInfo={operationalInitialBusinessInfo}
+              />
+            )}
+          </div>
+        );
+      
+      case 5:
+        return (
+          <div className="max-w-4xl mx-auto bg-white rounded-lg shadow-sm p-8">
+            {additionalDataLoading ? (
+              <div className="flex flex-col items-center justify-center py-12">
+                <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+                <p className="mt-4 text-gray-600">Loading additional information...</p>
+              </div>
+            ) : (
+              <AdditionalInfoStep
+                {...commonProps}
+                workflowData={workflowState.data.step5}
+                onDataChange={(data: any) => handleStepDataChange(5, data)}
+                onAnalyze={() => handleAiAnalyze(5)}
+                currentStep={5}
+                onPollComplete={() => {
+                  // No polling for this step yet
+                }}
+                initialBusinessInfo={additionalInitialBusinessInfo}
+              />
             )}
           </div>
         );
@@ -1857,6 +1612,86 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     }
   };
 
+  if (!shareToken) {
+    return (
+      <div className="max-w-2xl mx-auto mt-8">
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>
+            Invalid share link. Please check the URL and try again.
+          </AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
+
+  if (isInitializing) {
+    return (
+      <div className="max-w-2xl mx-auto mt-8">
+        <Card>
+          <CardContent className="flex items-center justify-center py-8">
+            <div className="text-center space-y-4">
+              <Loader2 className="w-8 h-8 animate-spin mx-auto" />
+              <h3 className="text-lg font-medium">Initializing Analysis Workflow</h3>
+              <p className="text-gray-600">Setting up your personalized analysis experience...</p>
+              <div className="text-xs text-gray-500 mt-4">
+                Token: {shareToken?.substring(0, 20)}...
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  // Enhanced error handling to prevent blank pages
+  if (error) {
+    // Ensure error is converted to string for safe comparison
+    const errorMessage = typeof error === 'string' ? error : 
+                        error instanceof Error ? error.message : 
+                        JSON.stringify(error);
+    
+    return (
+      <div className="max-w-2xl mx-auto mt-8">
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>
+            {errorMessage.includes('not found') ? 
+              'This shared analysis link was not found. Please check the URL or request a new link.' :
+              errorMessage.includes('expired') ?
+                'This shared analysis link has expired. Please request a new link.' :
+                `Error loading analysis: ${errorMessage}`
+            }
+          </AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
+
+  if (!workflowState) {
+    return (
+      <div className="max-w-2xl mx-auto mt-8">
+        <Card>
+          <CardContent className="flex items-center justify-center py-8">
+            <div className="text-center space-y-4">
+              <Loader2 className="w-8 h-8 animate-spin mx-auto" />
+              <h3 className="text-lg font-medium">Loading Workflow</h3>
+              <p className="text-gray-600">
+                Initialized: {isInitialized ? 'Yes' : 'No'} | 
+                State Loading: {isStateLoading ? 'Yes' : 'No'}
+              </p>
+              <div className="text-xs text-gray-500 mt-4">
+                Token: {shareToken?.substring(0, 20)}...
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const currentStep = workflowState.currentStep;
+  
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header with Progress */}

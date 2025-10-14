@@ -6,6 +6,15 @@ This AI-powered business intelligence platform enhances professional communicati
 
 ## Recent Changes
 
+**2025-10-14**: Fixed public access for shared analysis workflow links
+- Fixed route structure in App.tsx to ensure shared analysis routes bypass authentication
+- Fixed backend endpoints to query correct table (sharedAnalysisWorkflowSubmissions instead of analysisShareLinks)
+- Fixed React hooks error by reordering function definitions before conditional returns
+- Fixed JSX syntax errors from component refactoring
+- Added missing Circle import from lucide-react
+- Shared analysis links now work publicly without Auth0 authentication
+- Core Role Objectives display properly with document format and recruitment intelligence
+
 **2025-10-12**: Fixed recruitment intelligence display in Core Role Objectives
 - Fixed backend Step 4 data retrieval to preserve fullObjective field containing recruitment intelligence
 - Recruitment intelligence sections (Role Justification, Recruitment Challenges, Role Structure Analysis) now properly display in shared analysis workflow
