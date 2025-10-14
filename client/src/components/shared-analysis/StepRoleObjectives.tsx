@@ -185,7 +185,31 @@ export function StepRoleObjectives({
             successMetrics: outcome.successMetrics
           }
         }));
+        
+        console.log('🎯 Calling onDataChange with objectives:', {
+          count: transformedObjectives.length,
+          objectives: transformedObjectives
+        });
+        
         onDataChange({ coreObjectives: transformedObjectives });
+        
+        // Force immediate save by also directly saving to backend
+        // This ensures objectives are persisted even if there's a race condition
+        try {
+          const saveResponse = await fetch(`/api/shared-analysis-workflow/${shareToken}/step/4`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ coreObjectives: transformedObjectives })
+          });
+          
+          if (saveResponse.ok) {
+            console.log('✅ Objectives force-saved to backend');
+          } else {
+            console.error('❌ Failed to force-save objectives');
+          }
+        } catch (saveError) {
+          console.error('❌ Error force-saving objectives:', saveError);
+        }
       }
       
       setTimeout(() => {
