@@ -75,8 +75,67 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
   const { data: workflowResponse, isLoading: stateLoading, error: stateError, refetch: refetchState } = useQuery({
     queryKey: [shareToken ? `/api/shared-workflow/${shareToken}/state` : `/api/shared-workflow/meeting/${meetingId}/state`],
     queryFn: async () => {
-      const response = await apiRequest(`${apiPath}/state`);
-      return response; // Return full response to access both workflowState and submissionData
+      try {
+        console.log('[useSharedWorkflow] Fetching state from:', `${apiPath}/state`);
+        
+        // Fetch directly with a longer timeout for large responses
+        const res = await fetch(`${apiPath}/state`, {
+          method: 'GET',
+          headers: {
+            'Accept': 'application/json'
+          },
+          credentials: 'include'
+        });
+        
+        console.log('[useSharedWorkflow] Response status:', res.status, 'Content-Length:', res.headers.get('content-length'));
+        
+        if (!res.ok) {
+          const errorText = await res.text();
+          console.error('[useSharedWorkflow] Error response:', errorText);
+          throw new Error(`Failed to fetch state: ${res.status}`);
+        }
+        
+        const contentType = res.headers.get('content-type');
+        if (!contentType?.includes('application/json')) {
+          console.error('[useSharedWorkflow] Non-JSON response. Content-Type:', contentType);
+          throw new Error('Invalid response format');
+        }
+        
+        // Parse the JSON response
+        const response = await res.json();
+        
+        console.log('[useSharedWorkflow] State response parsed:', {
+          hasResponse: !!response,
+          responseType: typeof response,
+          isArray: Array.isArray(response),
+          hasWorkflowState: !!response?.workflowState,
+          currentStep: response?.workflowState?.currentStep,
+          hasSubmissionData: !!response?.submissionData,
+          responseKeys: response ? Object.keys(response) : [],
+          hasSuccess: 'success' in (response || {}),
+          successValue: response?.success,
+          // Check the actual structure
+          workflowStateType: typeof response?.workflowState,
+          workflowStateKeys: response?.workflowState ? Object.keys(response.workflowState) : []
+        });
+        
+        // If response doesn't have workflowState, log more details
+        if (!response?.workflowState) {
+          console.error('[useSharedWorkflow] CRITICAL: Response missing workflowState!');
+          console.error('[useSharedWorkflow] Full response keys:', Object.keys(response || {}));
+          
+          // Check if response has success:false which might indicate an error
+          if (response?.success === false) {
+            console.error('[useSharedWorkflow] API returned success:false with message:', response?.message);
+            throw new Error(response?.message || 'Failed to get workflow state');
+          }
+        }
+        
+        return response; // Return full response to access both workflowState and submissionData
+      } catch (error) {
+        console.error('[useSharedWorkflow] Error fetching state:', error);
+        throw error;
+      }
     },
     enabled: isInitialized,
     staleTime: 0, // Always consider data stale to ensure fresh data
@@ -90,6 +149,16 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
   const workflowState = workflowResponse?.workflowState;
   const submissionData = workflowResponse?.submissionData;
   const ghlContactId = workflowResponse?.ghlContactId;
+  
+  // Log the extracted values for debugging
+  if (workflowResponse && !workflowState) {
+    console.warn('[useSharedWorkflow] Response received but workflowState is missing:', {
+      response: workflowResponse,
+      workflowStateExtracted: workflowState,
+      isInitialized,
+      stateLoading
+    });
+  }
 
   // Transition to step
   const transitionMutation = useMutation({
