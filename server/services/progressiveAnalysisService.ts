@@ -83,6 +83,8 @@ export interface Phase2Analysis {
     coreResponsibilities: string[];
     // E. Success Metrics (existing)
     successMetrics: string[];
+    // F. Full objective text (for new format)
+    fullObjective?: any;
   }>;
   // Additional Recruitment Strategy Summary
   recruitmentStrategy?: {
@@ -97,6 +99,19 @@ export interface Phase2Analysis {
       immediateNeeds: string[];
       combinableRoles: string[];
       futureSplitPoints: Record<string, string>;
+    };
+  };
+  // New comprehensive recruitment intelligence fields
+  recruitmentIntelligence?: {
+    reasoningQuotes: string[];
+    recruitmentChallenges: Array<{
+      challenge: string;
+      description: string;
+    }>;
+    splitRecommendation: string;
+    candidateProfile: {
+      mustHaves: string[];
+      niceToHaves: string[];
     };
   };
   // Metadata about the analysis
@@ -232,6 +247,187 @@ Return ONLY valid JSON in this exact structure:
   }
 
   /**
+   * Parse comprehensive recruitment analysis format
+   */
+  private parseRecruitmentAnalysisFormat(content: string): Phase2Analysis | null {
+    console.log('[APP.EVA] Attempting to parse comprehensive recruitment analysis format');
+    
+    try {
+      // Initialize the result structure with recruitmentIntelligence defined
+      const recruitmentIntelligence = {
+        reasoningQuotes: [] as string[],
+        recruitmentChallenges: [] as Array<{ challenge: string; description: string }>,
+        splitRecommendation: '',
+        candidateProfile: {
+          mustHaves: [] as string[],
+          niceToHaves: [] as string[]
+        }
+      };
+      
+      const result: Phase2Analysis = {
+        coreRoleObjectives: [],
+        recruitmentIntelligence
+      };
+
+      // Extract "Why These Core Role Outcomes Were Suggested" section with quotes
+      const whyMatch = content.match(/Why These Core Role Outcomes Were Suggested[\s\S]*?(?=(?:Recruitment Challenges|$))/i);
+      if (whyMatch) {
+        const quotesSection = whyMatch[0];
+        // Extract quotes - look for lines starting with quotes or bullets
+        const quotes = quotesSection.match(/[""].*?[""]|(?:^|\n)\s*[-•]\s*".*?"/gm) || [];
+        recruitmentIntelligence.reasoningQuotes = quotes.map(q => 
+          q.replace(/^[\s-•"]+|["]+$/g, '').trim()
+        ).filter(q => q.length > 10);
+        console.log(`[APP.EVA] Extracted ${recruitmentIntelligence.reasoningQuotes.length} reasoning quotes`);
+      }
+
+      // Extract "Recruitment Challenges" section
+      const challengesMatch = content.match(/Recruitment Challenges[\s\S]*?(?=(?:Should This Be Split|$))/i);
+      if (challengesMatch) {
+        const challengesSection = challengesMatch[0];
+        // Extract challenge items
+        const challenges = challengesSection.match(/(?:^|\n)\s*[-•]?\s*([A-Z][^:]+):\s*([^\n]+(?:\n(?!\s*[-•])[^\n]+)*)/gm) || [];
+        recruitmentIntelligence.recruitmentChallenges = challenges.map(c => {
+          const parts = c.trim().match(/([^:]+):\s*([\s\S]+)/);
+          if (parts) {
+            return {
+              challenge: parts[1].replace(/^[-•]\s*/, '').trim(),
+              description: parts[2].trim()
+            };
+          }
+          return { challenge: c.trim(), description: '' };
+        }).filter(c => c.challenge.length > 0);
+        console.log(`[APP.EVA] Extracted ${recruitmentIntelligence.recruitmentChallenges.length} recruitment challenges`);
+      }
+
+      // Extract "Should This Be Split or One Talent?" section
+      const splitMatch = content.match(/Should This Be Split[\s\S]*?(?=(?:Core Role Outcomes|Outcome 1:|$))/i);
+      if (splitMatch) {
+        recruitmentIntelligence.splitRecommendation = splitMatch[0]
+          .replace(/Should This Be Split.*?\?/i, '')
+          .trim();
+        console.log(`[APP.EVA] Extracted split recommendation: ${recruitmentIntelligence.splitRecommendation.substring(0, 50)}...`);
+      }
+
+      // Extract "Ideal Candidate Profile" if present
+      const candidateMatch = content.match(/Ideal Candidate Profile[\s\S]*?(?=(?:Prompt|$))/i);
+      if (candidateMatch) {
+        const candidateSection = candidateMatch[0];
+        
+        // Extract Must-Haves
+        const mustHavesMatch = candidateSection.match(/Must-Haves?:[\s\S]*?(?=(?:Nice-to-Haves?|$))/i);
+        if (mustHavesMatch) {
+          const mustHaves = mustHavesMatch[0].match(/(?:^|\n)\s*[-•]\s*([^\n]+)/gm) || [];
+          recruitmentIntelligence.candidateProfile.mustHaves = mustHaves.map(h => 
+            h.replace(/^[\s-•]+/, '').trim()
+          ).filter(h => h.length > 0);
+        }
+        
+        // Extract Nice-to-Haves
+        const niceToHavesMatch = candidateSection.match(/Nice-to-Haves?:[\s\S]*/i);
+        if (niceToHavesMatch) {
+          const niceToHaves = niceToHavesMatch[0].match(/(?:^|\n)\s*[-•]\s*([^\n]+)/gm) || [];
+          recruitmentIntelligence.candidateProfile.niceToHaves = niceToHaves.map(h => 
+            h.replace(/^[\s-•]+/, '').trim()
+          ).filter(h => h.length > 0);
+        }
+      }
+
+      // Extract Core Role Outcomes/Objectives
+      // Pattern to match "Outcome 1:" or "Outcome 1: Title"
+      const outcomePattern = /Outcome\s*(\d+)(?:\s*:\s*([^\n]+))?[\s\S]*?(?=Outcome\s*\d+|Ideal Candidate|$)/gi;
+      let outcomeMatch;
+      
+      while ((outcomeMatch = outcomePattern.exec(content)) !== null) {
+        const outcomeNumber = outcomeMatch[1];
+        const outcomeTitle = outcomeMatch[2] ? outcomeMatch[2].trim() : `Outcome ${outcomeNumber}`;
+        const outcomeContent = outcomeMatch[0];
+        
+        // Extract success metrics
+        const metricsPattern = /Success (?:Metric|metrics)\s*\d+[:.]?\s*([^\n]+)/gi;
+        const metrics = [];
+        let metricMatch;
+        
+        while ((metricMatch = metricsPattern.exec(outcomeContent)) !== null) {
+          const metric = metricMatch[1].trim();
+          if (metric && !metric.toLowerCase().includes('success metric')) {
+            metrics.push(metric);
+          }
+        }
+
+        // Try to extract core responsibilities from the outcome description or title
+        const responsibilities: string[] = [];
+        
+        // Look for bullet points or numbered lists within the outcome
+        const bulletPoints = outcomeContent.match(/(?:^|\n)\s*[-•]\s*([^\n]+)/gm) || [];
+        bulletPoints.forEach(point => {
+          const cleaned = point.replace(/^[\s-•]+/, '').trim();
+          if (cleaned && !cleaned.toLowerCase().includes('success metric')) {
+            responsibilities.push(cleaned);
+          }
+        });
+
+        // If no responsibilities found, create them from the title and metrics
+        if (responsibilities.length === 0 && outcomeTitle) {
+          // Generate responsibilities based on the outcome title
+          const baseResponsibility = outcomeTitle.replace(/[:\.]$/, '');
+          responsibilities.push(baseResponsibility);
+          
+          // Add derived responsibilities from metrics
+          metrics.slice(0, 3).forEach(metric => {
+            const responsibility = metric
+              .replace(/^\d+%/, 'Achieve')
+              .replace(/^100%/, 'Ensure all')
+              .replace(/^Zero/, 'Eliminate')
+              .replace(/within \d+ hours?/i, 'promptly')
+              .replace(/by \w+day \d+[ap]m/i, 'on schedule');
+            if (!responsibilities.includes(responsibility)) {
+              responsibilities.push(responsibility);
+            }
+          });
+        }
+
+        // Map to a priority category
+        let keyPriority = outcomeTitle;
+        if (outcomeTitle.toLowerCase().includes('communication') || outcomeTitle.toLowerCase().includes('client')) {
+          keyPriority = 'Communication & Client Management';
+        } else if (outcomeTitle.toLowerCase().includes('financial') || outcomeTitle.toLowerCase().includes('bookkeep')) {
+          keyPriority = 'Financial Operations & Bookkeeping';
+        } else if (outcomeTitle.toLowerCase().includes('operation') || outcomeTitle.toLowerCase().includes('compliance')) {
+          keyPriority = 'Operations & Compliance Management';
+        } else if (outcomeTitle.toLowerCase().includes('system') || outcomeTitle.toLowerCase().includes('process')) {
+          keyPriority = 'Systems & Process Documentation';
+        }
+
+        result.coreRoleObjectives.push({
+          keyPriority,
+          title: outcomeTitle,
+          coreResponsibilities: responsibilities.slice(0, 5),
+          successMetrics: metrics.slice(0, 4),
+          fullObjective: {
+            originalText: outcomeContent,
+            outcomeNumber: parseInt(outcomeNumber)
+          }
+        });
+        
+        console.log(`[APP.EVA] Parsed Outcome ${outcomeNumber}: ${outcomeTitle} with ${metrics.length} metrics`);
+      }
+
+      // If we successfully parsed some objectives, return the result
+      if (result.coreRoleObjectives.length > 0) {
+        console.log(`[APP.EVA] Successfully parsed ${result.coreRoleObjectives.length} objectives from comprehensive format`);
+        return result;
+      }
+
+      console.log('[APP.EVA] No outcomes found in comprehensive format');
+      return null;
+    } catch (error) {
+      console.error('[APP.EVA] Error parsing recruitment analysis format:', error);
+      return null;
+    }
+  }
+
+  /**
    * Phase 2: Generate core role objectives based on confirmed Phase 1 data
    * Generates Step 4 of the shared analysis workflow
    */
@@ -251,6 +447,8 @@ Return ONLY valid JSON in this exact structure:
       
       const variables = {
         transcript: transcriptText,
+        transcriptText: transcriptText, // Support both variable names
+        formData: JSON.stringify(phase1Data), // Add form data for comprehensive prompts
         industry: phase1Data.businessIntelligence.industryType?.join(', ') || 'Not specified',
         businessDescription: phase1Data.businessIntelligence.businessDescription || 'Not specified',
         values: phase1Data.businessIntelligence.coreCompanyValues?.join(', ') || 'Not specified',
@@ -267,44 +465,7 @@ Return ONLY valid JSON in this exact structure:
       
       if (dbPrompt) {
         console.log('Using database prompt for core role objectives');
-        prompt = dbPrompt + `
-
-Return ONLY valid JSON in this structure:
-{
-  "coreRoleObjectives": [
-    {
-      "keyPriority": "Communication & Client Management",
-      "coreResponsibilities": [
-        "Specific responsibility 1",
-        "Specific responsibility 2",
-        "Specific responsibility 3",
-        "Specific responsibility 4",
-        "Specific responsibility 5"
-      ],
-      "successMetrics": [
-        "Measurable metric 1",
-        "Measurable metric 2",
-        "Measurable metric 3",
-        "Measurable metric 4"
-      ]
-    },
-    {
-      "keyPriority": "Financial Operations & Bookkeeping",
-      "coreResponsibilities": ["...5 items..."],
-      "successMetrics": ["...4 items..."]
-    },
-    {
-      "keyPriority": "Operations & Compliance Management",
-      "coreResponsibilities": ["...5 items..."],
-      "successMetrics": ["...4 items..."]
-    },
-    {
-      "keyPriority": "Systems & Process Documentation",
-      "coreResponsibilities": ["...5 items..."],
-      "successMetrics": ["...4 items..."]
-    }
-  ]
-}`;
+        prompt = dbPrompt;
       } else {
         console.log('Database prompt not found, using fallback prompt');
       }
@@ -429,44 +590,85 @@ Return ONLY valid JSON in this structure:
 }`;
 
     try {
+      // Determine if we should ask for JSON or text format based on prompt content
+      const isComprehensiveFormat = prompt.includes('Why These Core Role Outcomes Were Suggested') || 
+                                    prompt.includes('Recruitment Challenges') ||
+                                    prompt.includes('Should This Be Split');
+      
       const response = await aiProvider.getCompletion({
         prompt,
-        maxTokens: 2500,
+        maxTokens: isComprehensiveFormat ? 4000 : 2500,
         temperature: 0.3,
-        responseFormat: 'json'
+        responseFormat: isComprehensiveFormat ? 'text' : 'json'
       });
 
-      const content = this.cleanJsonResponse(response.content);
+      const content = response.content;
+      let result: Phase2Analysis | null = null;
       
-      // Try to parse the response
-      let result: Phase2Analysis;
-      try {
-        const parsed = JSON.parse(content);
-        result = {
-          ...parsed,
-          analysisPrompt: prompt, // Include the actual prompt that was used
-          aiModel: 'claude-3-5-sonnet-20241022',
-          aiProvider: 'Anthropic'
-        };
-      } catch (parseError) {
-        console.error('Failed to parse Phase 2 JSON response:', parseError);
-        console.error('Raw response:', content);
+      // First, try parsing as comprehensive recruitment analysis format
+      if (isComprehensiveFormat) {
+        console.log('[APP.EVA] Response appears to be comprehensive recruitment format, attempting parse...');
+        result = this.parseRecruitmentAnalysisFormat(content);
         
-        // Try to recover by extracting JSON from the response
-        const jsonMatch = content.match(/\{[\s\S]*\}/);
-        if (jsonMatch) {
-          try {
-            const parsed = JSON.parse(jsonMatch[0]);
-            result = {
-              ...parsed,
-              analysisPrompt: prompt, // Include the actual prompt that was used
-              aiModel: 'claude-3-5-sonnet-20241022',
-              aiProvider: 'Anthropic'
-            };
-            console.log('Successfully recovered JSON from malformed response');
-          } catch (recoveryError) {
-            console.error('Recovery failed, returning fallback objectives');
-            // Return fallback objectives structure with metadata
+        if (result) {
+          // Add metadata
+          result.analysisPrompt = prompt;
+          result.aiModel = 'claude-3-5-sonnet-20241022';
+          result.aiProvider = 'Anthropic';
+          console.log('[APP.EVA] Successfully parsed comprehensive recruitment analysis format');
+        }
+      }
+      
+      // If comprehensive format parsing failed or wasn't attempted, try JSON parsing
+      if (!result) {
+        const cleanedContent = this.cleanJsonResponse(content);
+        
+        try {
+          const parsed = JSON.parse(cleanedContent);
+          result = {
+            ...parsed,
+            analysisPrompt: prompt,
+            aiModel: 'claude-3-5-sonnet-20241022',
+            aiProvider: 'Anthropic'
+          };
+        } catch (parseError) {
+          console.error('Failed to parse Phase 2 JSON response:', parseError);
+          console.error('Raw response:', content.substring(0, 500));
+          
+          // Try to recover by extracting JSON from the response
+          const jsonMatch = cleanedContent.match(/\{[\s\S]*\}/);
+          if (jsonMatch) {
+            try {
+              const parsed = JSON.parse(jsonMatch[0]);
+              result = {
+                ...parsed,
+                analysisPrompt: prompt,
+                aiModel: 'claude-3-5-sonnet-20241022',
+                aiProvider: 'Anthropic'
+              };
+              console.log('Successfully recovered JSON from malformed response');
+            } catch (recoveryError) {
+              console.error('Recovery failed, will try comprehensive format as last resort');
+              // Last resort: try comprehensive format parsing even if we weren't expecting it
+              result = this.parseRecruitmentAnalysisFormat(content);
+              if (result) {
+                result.analysisPrompt = prompt;
+                result.aiModel = 'claude-3-5-sonnet-20241022';
+                result.aiProvider = 'Anthropic';
+                console.log('[APP.EVA] Unexpectedly got comprehensive format, but parsed successfully');
+              } else {
+                // Return fallback objectives structure with metadata
+                console.error('All parsing attempts failed, returning fallback objectives');
+                return {
+                  ...this.getFallbackObjectives(phase1Data),
+                  analysisPrompt: prompt,
+                  aiModel: 'claude-3-5-sonnet-20241022',
+                  aiProvider: 'Anthropic'
+                };
+              }
+            }
+          } else {
+            console.error('No JSON found in response, returning fallback objectives');
             return {
               ...this.getFallbackObjectives(phase1Data),
               analysisPrompt: prompt,
@@ -474,15 +676,13 @@ Return ONLY valid JSON in this structure:
               aiProvider: 'Anthropic'
             };
           }
-        } else {
-          console.error('No JSON found in response, returning fallback objectives');
-          return {
-            ...this.getFallbackObjectives(phase1Data),
-            analysisPrompt: prompt,
-            aiModel: 'claude-3-5-sonnet-20241022',
-            aiProvider: 'Anthropic'
-          };
         }
+      }
+      
+      // Check if we have a result
+      if (!result) {
+        console.error('No result obtained from any parsing method, returning fallback');
+        return this.getFallbackObjectives(phase1Data);
       }
       
       // Validate the response has the required structure
@@ -491,8 +691,13 @@ Return ONLY valid JSON in this structure:
         return this.getFallbackObjectives(phase1Data);
       }
       
-      // Ensure we have exactly 4 objectives with the correct categories
-      // Accept both old and new naming formats
+      // For comprehensive format, we may not have exactly 4 categories - that's OK
+      if (result.recruitmentIntelligence && result.coreRoleObjectives.length > 0) {
+        console.log(`[APP.EVA] Comprehensive format with ${result.coreRoleObjectives.length} objectives, skipping category validation`);
+        return result;
+      }
+      
+      // For standard format, ensure we have exactly 4 objectives with correct categories
       const requiredCategories = [
         ['Communication', 'Communication & Client Management'],
         ['Bookkeeping', 'Financial Operations & Bookkeeping'],
@@ -501,7 +706,7 @@ Return ONLY valid JSON in this structure:
       ];
       
       const hasAllCategories = requiredCategories.every(categoryPair => 
-        result.coreRoleObjectives.some(obj => 
+        result!.coreRoleObjectives.some(obj => 
           categoryPair.includes(obj.keyPriority)
         )
       );

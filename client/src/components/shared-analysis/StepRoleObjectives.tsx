@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { CheckCircle, Clock, Edit3, Save, X, Target, CheckSquare, Loader2, AlertCircle, RefreshCw, Plus, Brain, Check, Sparkles } from 'lucide-react';
+import { CheckCircle, Clock, Edit3, Save, X, Target, CheckSquare, Loader2, AlertCircle, RefreshCw, Plus, Brain, Check, Sparkles, Users, Briefcase, BookOpen, ChevronDown, ChevronRight } from 'lucide-react';
 import { roleObjectivesSchema, RoleObjectives } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { cn } from '@/lib/utils';
 import { trackStepLoad } from '@/utils/fieldAnalysisTracking';
@@ -14,6 +14,11 @@ import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
 import RefinementDialog from './RefinementDialog';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import * as Sentry from '@sentry/react';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible';
 
 // Utility function to hide timeline information from objectives
 const hideTimelineInfo = (text: string): string => {
@@ -128,6 +133,12 @@ export function StepRoleObjectives({
   // State for reviewable objectives with approval status
   const [objectives, setObjectives] = useState<ReviewableObjective[]>([]);
   const [selectedObjectiveId, setSelectedObjectiveId] = useState<number | null>(null);
+  const [recruitmentIntelligence, setRecruitmentIntelligence] = useState<{
+    reasoningQuotes?: string[];
+    recruitmentChallenges?: Array<{ challenge: string; description: string }>;
+    splitRecommendation?: string;
+    candidateProfile?: { mustHaves: string[]; niceToHaves: string[] };
+  } | null>(null);
   const [editingText, setEditingText] = useState<string>('');
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -226,6 +237,13 @@ export function StepRoleObjectives({
         if (response.ok) {
           const data = await response.json();
           console.log('📥 API response for step 4:', data);
+          
+          // Check for recruitment intelligence data
+          const recruitmentData = data.stepData?.recruitmentIntelligence || data.recruitmentIntelligence;
+          if (recruitmentData) {
+            console.log('🎯 Found recruitment intelligence:', recruitmentData);
+            setRecruitmentIntelligence(recruitmentData);
+          }
           
           const objectivesSource = data.enhancedMetadata?.enhancedObjectives || data.stepData?.coreObjectives;
           
@@ -1841,6 +1859,138 @@ export function StepRoleObjectives({
           </Card>
         </div>
       </div>
+
+      {/* Recruitment Intelligence Section - Display when available */}
+      {recruitmentIntelligence && (
+        <div className="mt-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Users className="w-5 h-5" />
+                Recruitment Intelligence Analysis
+              </CardTitle>
+              <CardDescription>
+                Comprehensive recruitment analysis and recommendations based on business needs
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-6">
+                {/* Why These Outcomes Were Suggested */}
+                {recruitmentIntelligence.reasoningQuotes && recruitmentIntelligence.reasoningQuotes.length > 0 && (
+                  <Collapsible defaultOpen>
+                    <CollapsibleTrigger className="flex items-center gap-2 text-sm font-semibold text-gray-900 hover:text-gray-700 w-full">
+                      <ChevronDown className="w-4 h-4" />
+                      Why These Core Role Outcomes Were Suggested
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <div className="mt-3 bg-blue-50 border border-blue-200 rounded-lg p-4">
+                        <div className="space-y-2">
+                          {recruitmentIntelligence.reasoningQuotes.map((quote, i) => (
+                            <div key={i} className="flex items-start gap-3">
+                              <span className="text-blue-600 font-bold mt-0.5">•</span>
+                              <p className="text-sm text-gray-800 italic">"{quote}"</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </CollapsibleContent>
+                  </Collapsible>
+                )}
+
+                {/* Recruitment Challenges */}
+                {recruitmentIntelligence.recruitmentChallenges && recruitmentIntelligence.recruitmentChallenges.length > 0 && (
+                  <Collapsible defaultOpen>
+                    <CollapsibleTrigger className="flex items-center gap-2 text-sm font-semibold text-gray-900 hover:text-gray-700 w-full">
+                      <ChevronDown className="w-4 h-4" />
+                      Recruitment Challenges
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <div className="mt-3 bg-orange-50 border border-orange-200 rounded-lg p-4">
+                        <div className="space-y-3">
+                          {recruitmentIntelligence.recruitmentChallenges.map((challenge, i) => (
+                            <div key={i}>
+                              <div className="font-semibold text-sm text-gray-900">
+                                {challenge.challenge}
+                              </div>
+                              <p className="text-sm text-gray-700 mt-1">
+                                {challenge.description}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </CollapsibleContent>
+                  </Collapsible>
+                )}
+
+                {/* Split Recommendation */}
+                {recruitmentIntelligence.splitRecommendation && (
+                  <Collapsible defaultOpen>
+                    <CollapsibleTrigger className="flex items-center gap-2 text-sm font-semibold text-gray-900 hover:text-gray-700 w-full">
+                      <ChevronDown className="w-4 h-4" />
+                      Should This Be Split Into Separate Roles?
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <div className="mt-3 bg-purple-50 border border-purple-200 rounded-lg p-4">
+                        <p className="text-sm text-gray-800 whitespace-pre-wrap">
+                          {recruitmentIntelligence.splitRecommendation}
+                        </p>
+                      </div>
+                    </CollapsibleContent>
+                  </Collapsible>
+                )}
+
+                {/* Ideal Candidate Profile */}
+                {recruitmentIntelligence.candidateProfile && (
+                  <Collapsible defaultOpen>
+                    <CollapsibleTrigger className="flex items-center gap-2 text-sm font-semibold text-gray-900 hover:text-gray-700 w-full">
+                      <ChevronDown className="w-4 h-4" />
+                      Ideal Candidate Profile
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                      <div className="mt-3 space-y-4">
+                        {/* Must-Haves */}
+                        {recruitmentIntelligence.candidateProfile.mustHaves && recruitmentIntelligence.candidateProfile.mustHaves.length > 0 && (
+                          <div>
+                            <div className="text-sm font-semibold text-gray-900 mb-2">Must-Haves:</div>
+                            <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                              <ul className="space-y-2">
+                                {recruitmentIntelligence.candidateProfile.mustHaves.map((item, i) => (
+                                  <li key={i} className="flex items-start gap-2 text-sm text-gray-800">
+                                    <span className="text-green-600 font-bold mt-0.5">✓</span>
+                                    <span>{item}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Nice-to-Haves */}
+                        {recruitmentIntelligence.candidateProfile.niceToHaves && recruitmentIntelligence.candidateProfile.niceToHaves.length > 0 && (
+                          <div>
+                            <div className="text-sm font-semibold text-gray-900 mb-2">Nice-to-Haves:</div>
+                            <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
+                              <ul className="space-y-2">
+                                {recruitmentIntelligence.candidateProfile.niceToHaves.map((item, i) => (
+                                  <li key={i} className="flex items-start gap-2 text-sm text-gray-700">
+                                    <span className="text-gray-500 font-bold mt-0.5">+</span>
+                                    <span>{item}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </CollapsibleContent>
+                  </Collapsible>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       {/* Action Buttons */}
       <div className="flex justify-between items-center pt-6 border-t">

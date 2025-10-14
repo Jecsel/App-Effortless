@@ -295,7 +295,24 @@ export const sharedAnalysisWorkflowSubmissions = pgTable("shared_analysis_workfl
     text: string;
     isApproved: boolean;
     id?: number;
+    keyPriority?: string;
+    title?: string;
+    coreResponsibilities?: string[];
+    successMetrics?: string[];
+    fullObjective?: any;
   }> | string[]>(), // Support both new structure and legacy string array
+  recruitmentIntelligence: json("recruitment_intelligence").$type<{
+    reasoningQuotes?: string[];
+    recruitmentChallenges?: Array<{
+      challenge: string;
+      description: string;
+    }>;
+    splitRecommendation?: string;
+    candidateProfile?: {
+      mustHaves: string[];
+      niceToHaves: string[];
+    };
+  }>(), // Comprehensive recruitment analysis data
   objectiveApprovals: json("objective_approvals").$type<any[]>().default([]), // Legacy field for backward compatibility
   keyTasks: json("key_tasks").$type<Array<{
     title: string;
@@ -1048,6 +1065,7 @@ export const insertSharedAnalysisWorkflowSubmissionSchema = createInsertSchema(s
   resourceConstraints: true,
   performanceBottlenecks: true,
   coreObjectives: true,
+  recruitmentIntelligence: true,
   keyTasks: true,
   objectiveApprovals: true, // Legacy field
   talentWorkHours: true,
