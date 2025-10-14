@@ -67,6 +67,7 @@ export function StepRoleObjectives({
   const [recruitmentAnalysis, setRecruitmentAnalysis] = useState<RecruitmentAnalysis | null>(null);
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [hasGeneratedObjectives, setHasGeneratedObjectives] = useState(false);
+  const [loadedObjectives, setLoadedObjectives] = useState<any[]>([]);
 
   // Load data on mount
   useEffect(() => {
@@ -96,6 +97,8 @@ export function StepRoleObjectives({
           const objectives = data.stepData?.coreObjectives || data.coreObjectives;
           if (objectives && objectives.length > 0) {
             setHasGeneratedObjectives(true);
+            setLoadedObjectives(objectives);
+            console.log('📦 Loaded objectives:', objectives);
           }
         }
       } catch (error) {
@@ -286,8 +289,37 @@ export function StepRoleObjectives({
           </CardContent>
         </Card>
       ) : (
-        // Display the recruitment analysis in document format
+        // Display the objectives and recruitment analysis in document format
         <div className="space-y-6">
+          {/* Display existing core objectives from database */}
+          {loadedObjectives.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Target className="w-5 h-5" />
+                  Core Role Objectives
+                </CardTitle>
+                <CardDescription>Key objectives identified for this role</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {loadedObjectives.map((obj: any, i: number) => (
+                    <div key={obj.id || i} className="border-l-2 border-blue-300 pl-4">
+                      <h3 className="font-semibold text-base mb-2">
+                        {i + 1}. {obj.objective}
+                      </h3>
+                      {obj.fullObjective && (
+                        <div className="text-sm text-gray-700 whitespace-pre-wrap">
+                          {obj.fullObjective}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+          
           {recruitmentAnalysis && (
             <>
               {/* Why These Core Role Outcomes Were Suggested */}

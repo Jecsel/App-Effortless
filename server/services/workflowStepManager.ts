@@ -454,6 +454,18 @@ export class WorkflowStepManager {
       return { canTransition: true };
     }
 
+    // For shared workflows, allow free navigation without step completion validation
+    // This allows public access to view objectives without filling previous steps
+    SharedAnalysisLogger.debug('Shared workflow - allowing free navigation', {
+      token: shareToken,
+      targetStep,
+      currentStep,
+      message: 'Shared workflows allow viewing any step without completion requirements'
+    });
+    return { canTransition: true };
+
+    // Original validation logic (now skipped for shared workflows)
+    /*
     // For forward transitions, check if previous steps are complete
     for (let step = 1; step < targetStep; step++) {
       const stepKey = `step${step}` as keyof typeof submission.stepCompletionStatus;
@@ -522,6 +534,7 @@ export class WorkflowStepManager {
     });
 
     return { canTransition: true };
+    */
   }
 
   static async transitionToStep(shareToken: string, targetStep: number): Promise<WorkflowState> {

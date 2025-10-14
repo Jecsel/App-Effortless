@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { FormLabel } from '@/components/ui/form';
+import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Slider } from '@/components/ui/slider';
@@ -72,7 +72,7 @@ const RatingField = ({
     <div className="space-y-2">
       <div className="flex items-center gap-2">
         {icon && <div className="text-muted-foreground">{icon}</div>}
-        <FormLabel className="text-sm font-medium">{label}</FormLabel>
+        <Label className="text-sm font-medium">{label}</Label>
       </div>
       {description && (
         <p className="text-xs text-muted-foreground">{description}</p>
@@ -397,7 +397,7 @@ export function StepOperationalInsights({
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <FormLabel>Admin Work (%)</FormLabel>
+              <Label>Admin Work (%)</Label>
               <Input
                 type="number"
                 value={timeAllocation.adminWork}
@@ -408,7 +408,7 @@ export function StepOperationalInsights({
               />
             </div>
             <div className="space-y-2">
-              <FormLabel>Client Work (%)</FormLabel>
+              <Label>Client Work (%)</Label>
               <Input
                 type="number"
                 value={timeAllocation.clientWork}
@@ -419,7 +419,7 @@ export function StepOperationalInsights({
               />
             </div>
             <div className="space-y-2">
-              <FormLabel>Business Development (%)</FormLabel>
+              <Label>Business Development (%)</Label>
               <Input
                 type="number"
                 value={timeAllocation.businessDevelopment}
@@ -430,7 +430,7 @@ export function StepOperationalInsights({
               />
             </div>
             <div className="space-y-2">
-              <FormLabel>Other (%)</FormLabel>
+              <Label>Other (%)</Label>
               <Input
                 type="number"
                 value={timeAllocation.other}
@@ -473,7 +473,7 @@ export function StepOperationalInsights({
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <FormLabel>Full-Time Employees</FormLabel>
+            <Label>Full-Time Employees</Label>
             <Input
               type="number"
               value={fullTimeEmployees}
@@ -483,7 +483,7 @@ export function StepOperationalInsights({
             />
           </div>
           <div className="space-y-2">
-            <FormLabel>Team Structure Description</FormLabel>
+            <Label>Team Structure Description</Label>
             <Textarea
               value={teamStructureDescription}
               onChange={(e) => setTeamStructureDescription(e.target.value)}
