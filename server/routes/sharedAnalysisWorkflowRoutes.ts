@@ -8365,47 +8365,61 @@ router.post("/:token/generate-objectives", async (req, res) => {
       overallConfidence: 80,
     };
 
-    // Generate Core Role Objectives using Progressive Analysis Service (correct parameter order)
-    const phase2Result = await progressiveAnalysisService.analyzePhase2(
-      phase1Data,
+    // Import the document format service
+    const { DocumentFormatObjectivesService } = await import('../services/documentFormatObjectivesService');
+    
+    // Prepare form data for the document format service
+    const formData = {
+      businessName: step2Data?.businessName || data.fullName || 'Not specified',
+      industry: step2Data?.industryType?.join(', ') || data.industryType || 'Not specified',
+      businessOverview: step2Data?.businessDescription || data.businessDescription || '',
+      currentChallenges: safeExtractChallengesArray(step3Data?.currentChallenges || data.currentChallenges),
+      goals12Months: safeExtractGoalsArray(step3Data?.goals12Months || data.goals12Months),
+      teamStructure: step3Data?.teamStructure || data.teamStructureData || { totalEmployees: 0 },
+      timeAllocation: step3Data?.timeAllocation || data.timeAllocationData || {}
+    };
+    
+    // Generate objectives using Document Format Service
+    const result = await DocumentFormatObjectivesService.generateDocumentFormatObjectives(
       transcript[0].rawText || "",
+      formData,
+      meetingId
     );
-
-    // Transform objectives to the format expected by the database and frontend
-    const objectives = (phase2Result.coreRoleObjectives || []).map(
-      (obj: any, index: number) => ({
-        text: `${index + 1}. ${obj.keyPriority}`, // Create a numbered list without description
-        isApproved: true, // Default to approved
-        fullObjective: obj, // Store the complete objective structure
-      }),
-    );
-
+    
+    // Transform coreOutcomes to the format expected by the database
+    const transformedObjectives = result.analysis.coreOutcomes?.map((outcome, index) => ({
+      text: `${outcome.title}`,
+      isApproved: true,
+      fullObjective: {
+        title: outcome.title,
+        successMetrics: outcome.successMetrics
+      }
+    })) || [];
+    
+    // Store the recruitment analysis
     await db
       .update(sharedAnalysisWorkflowSubmissions)
       .set({
-        coreObjectives: objectives,
+        recruitmentIntelligence: result.analysis,
+        coreObjectives: transformedObjectives,
         updatedAt: new Date(),
       })
       .where(eq(sharedAnalysisWorkflowSubmissions.id, data.id));
 
-    SharedAnalysisLogger.info("Objectives generated successfully", {
+    SharedAnalysisLogger.info("Document format objectives generated successfully", {
       token,
-      objectivesCount: objectives.length,
+      outcomesCount: result.analysis.coreOutcomes?.length || 0,
+      hasRecruitmentAnalysis: !!result.analysis
     });
 
     res.json({
       success: true,
-      message: "Core Role Objectives generated successfully",
+      message: "Core Role Outcomes Analysis generated successfully",
       data: {
-        coreObjectives: objectives, // Changed from 'objectives' to 'coreObjectives' to match frontend
+        recruitmentAnalysis: result.analysis,
+        objectives: result.analysis.coreOutcomes
       },
-      metadata: {
-        analysisPrompt: phase2Result.analysisPrompt, // Include the actual database prompt used
-        aiModel: phase2Result.aiModel || 'claude-3-5-sonnet-20241022',
-        aiProvider: phase2Result.aiProvider || 'Anthropic',
-        confidence: 0.85,
-        source: 'Progressive Analysis with Database Prompts'
-      }
+      metadata: result.metadata
     });
   } catch (error) {
     SharedAnalysisLogger.error("Failed to generate objectives", error, {
