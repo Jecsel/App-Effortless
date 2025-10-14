@@ -8547,7 +8547,14 @@ router.post("/:token/generate-objectives", async (req, res) => {
     })) || [];
     
     // Store the recruitment analysis
-    await db
+    SharedAnalysisLogger.info("Saving objectives to database", {
+      token,
+      dataId: data.id,
+      objectivesCount: transformedObjectives.length,
+      hasRecruitmentAnalysis: !!result.analysis
+    });
+    
+    const updateResult = await db
       .update(sharedAnalysisWorkflowSubmissions)
       .set({
         recruitmentIntelligence: result.analysis,
@@ -8555,6 +8562,13 @@ router.post("/:token/generate-objectives", async (req, res) => {
         updatedAt: new Date(),
       })
       .where(eq(sharedAnalysisWorkflowSubmissions.id, data.id));
+      
+    SharedAnalysisLogger.info("Database update completed", {
+      token,
+      dataId: data.id,
+      updateResult,
+      savedObjectivesCount: transformedObjectives.length
+    });
 
     SharedAnalysisLogger.info("Document format objectives generated successfully", {
       token,
@@ -8567,7 +8581,8 @@ router.post("/:token/generate-objectives", async (req, res) => {
       message: "Core Role Outcomes Analysis generated successfully",
       data: {
         recruitmentAnalysis: result.analysis,
-        objectives: result.analysis.coreOutcomes
+        objectives: result.analysis.coreOutcomes,
+        coreObjectives: transformedObjectives  // Add this field that the client expects
       },
       metadata: result.metadata
     });
