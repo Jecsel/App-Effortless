@@ -1829,7 +1829,21 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         target = target[fieldPath[i]];
       }
       
-      const value = responses[q.id];
+      // Special handling for objectives to avoid race conditions
+      let value = responses[q.id];
+      
+      // For objectives, also check coreObjectives and objectives at root level
+      // This handles the case where objectives were just generated and stored at root
+      if (q.id === 'objectives') {
+        value = value || responses.coreObjectives || responses.objectives || [];
+        console.log('[SaveSection] Saving objectives:', { 
+          qId: q.id, 
+          value, 
+          responsesObjectives: responses.objectives,
+          responsesCoreObjectives: responses.coreObjectives,
+          responsesQId: responses[q.id]
+        });
+      }
       
       // Transform objectives to match backend schema
       if (q.id === 'objectives' && value !== undefined) {
@@ -1974,11 +1988,28 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         // Update responses with generated objectives
         // Store under both the aiAnalysisField name and regular field name
         const generatedObjectives = result.data.coreObjectives || [];
-        setResponses(prev => ({
-          ...prev,
-          coreObjectives: generatedObjectives,
+        
+        // Log for debugging
+        console.log('[Progressive Analysis] Setting objectives in responses:', {
+          count: generatedObjectives.length,
           objectives: generatedObjectives
-        }));
+        });
+        
+        setResponses(prev => {
+          const updated = {
+            ...prev,
+            coreObjectives: generatedObjectives,
+            objectives: generatedObjectives
+          };
+          
+          console.log('[Progressive Analysis] Updated responses:', {
+            hasObjectives: !!updated.objectives,
+            hasCoreObjectives: !!updated.coreObjectives,
+            objectivesCount: updated.objectives?.length
+          });
+          
+          return updated;
+        });
         
         // Store the metadata for AI insights display
         if (result.metadata) {
@@ -2015,7 +2046,18 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         });
         
         // Auto-advance to the Core Role Objectives question (find it dynamically)
-        setTimeout(() => {
+        // Add a slight delay to ensure state is fully updated before navigation
+        setTimeout(async () => {
+          // Save the objectives explicitly before navigation
+          const objectivesData = {
+            objectives: generatedObjectives,
+            coreObjectives: generatedObjectives
+          };
+          
+          console.log('[Progressive Analysis] Saving objectives before navigation:', objectivesData);
+          await updateStepData(4, objectivesData);
+          
+          // Now navigate to the objectives question
           const objectivesIndex = questions.findIndex(q => q.id === 'objectives');
           if (objectivesIndex >= 0) {
             setCurrentQuestionIndex(objectivesIndex);
