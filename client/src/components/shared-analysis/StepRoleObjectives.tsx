@@ -307,39 +307,11 @@ export function StepRoleObjectives({
       ) : (
         // Display the objectives and recruitment analysis in document format
         <div className="space-y-6">
-          {/* Display existing core objectives from database */}
-          {loadedObjectives.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Target className="w-5 h-5" />
-                  Core Role Objectives
-                </CardTitle>
-                <CardDescription>Key objectives identified for this role</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {loadedObjectives.map((obj: any, i: number) => (
-                    <div key={obj.id || i} className="border-l-2 border-blue-300 pl-4">
-                      <h3 className="font-semibold text-base mb-2">
-                        {i + 1}. {obj.objective}
-                      </h3>
-                      {obj.fullObjective && (
-                        <div className="text-sm text-gray-700 whitespace-pre-wrap">
-                          {obj.fullObjective}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          )}
-          
-          {recruitmentAnalysis && (
+          {/* Display recruitment analysis document format if available */}
+          {recruitmentAnalysis ? (
             <>
               {/* Section 1: Why These Core Role Outcomes Were Suggested */}
-              {(recruitmentAnalysis.whyTheseSuggestions?.quotes?.length || recruitmentAnalysis.reasoningQuotes?.length) && (
+              {(recruitmentAnalysis.whyTheseSuggestions?.quotes?.length || recruitmentAnalysis.reasoningQuotes?.length) > 0 && (
                 <Card>
                   <CardHeader>
                     <CardTitle className="text-xl">
@@ -520,6 +492,44 @@ export function StepRoleObjectives({
                 </Card>
               )}
             </>
+          ) : (
+            // Fallback: Display existing core objectives if recruitment analysis is not available
+            loadedObjectives.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Target className="w-5 h-5" />
+                    Core Role Objectives
+                  </CardTitle>
+                  <CardDescription>Key objectives identified for this role</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    {loadedObjectives.map((obj: any, i: number) => (
+                      <div key={obj.id || i} className="border-l-2 border-blue-300 pl-4">
+                        <h3 className="font-semibold text-base mb-2">
+                          {i + 1}. {obj.text || obj.objective}
+                        </h3>
+                        {obj.fullObjective && (
+                          <div className="space-y-2 mt-3">
+                            {obj.fullObjective.successMetrics && (
+                              <div className="pl-4">
+                                <p className="text-sm font-semibold text-gray-600 mb-1">Success Metrics:</p>
+                                <ul className="list-disc list-inside space-y-1">
+                                  {obj.fullObjective.successMetrics.map((metric: string, idx: number) => (
+                                    <li key={idx} className="text-sm text-gray-700">{metric}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )
           )}
         </div>
       )}
