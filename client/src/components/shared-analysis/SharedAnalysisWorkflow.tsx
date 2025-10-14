@@ -1095,8 +1095,25 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
 
   // Handle step data changes with autosave (optimized with memoization)
   const handleStepDataChange = useCallback((stepNumber: number, data: any) => {
-    setCurrentStepData(data);
-    updateStepData(stepNumber, data);
+    // For Step 4, we need to merge data to preserve objectives when other fields change
+    setCurrentStepData(prevData => {
+      const mergedData = stepNumber === 4 ? { ...prevData, ...data } : data;
+      
+      // Debug logging for Step 4 to track objectives
+      if (stepNumber === 4) {
+        console.log('[Step 4 Data Change] Previous data:', prevData);
+        console.log('[Step 4 Data Change] New data:', data);
+        console.log('[Step 4 Data Change] Merged data:', mergedData);
+        if (data.coreObjectives) {
+          console.log('[Step 4 Data Change] Core objectives count:', data.coreObjectives.length);
+          console.log('[Step 4 Data Change] Core objectives:', data.coreObjectives);
+        }
+      }
+      
+      // Update the workflow data with the merged data
+      updateStepData(stepNumber, mergedData);
+      return mergedData;
+    });
   }, [updateStepData]);
 
   // Handle AI analysis

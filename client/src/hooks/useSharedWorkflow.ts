@@ -338,6 +338,13 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     // Set new timeout for autosave
     const timeout = setTimeout(() => {
       console.log(`[Autosave] Saving Step ${stepNumber} data...`, data);
+      
+      // Special logging for Step 4 to track objectives
+      if (stepNumber === 4 && data.coreObjectives) {
+        console.log(`[Autosave] Step 4 has ${data.coreObjectives.length} core objectives`);
+        console.log(`[Autosave] Step 4 objectives:`, data.coreObjectives);
+      }
+      
       autosaveMutation.mutate({ stepNumber, data });
     }, delay);
 
