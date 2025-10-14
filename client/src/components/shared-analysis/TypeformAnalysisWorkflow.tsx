@@ -1532,9 +1532,23 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             loadedResponses.step4.objectives = [];
           }
           
-          // Also set at root level for backward compatibility
+          // Also set at root level for backward compatibility and display
           if (Array.isArray(step4Data.coreObjectives)) {
             loadedResponses.step4.coreObjectives = step4Data.coreObjectives;
+            // CRITICAL: Also set at root level for the display component to find them
+            loadedResponses.coreObjectives = step4Data.coreObjectives;
+            loadedResponses.objectives = step4Data.coreObjectives;
+            console.log('📦 Set objectives at root level for display:', {
+              count: step4Data.coreObjectives.length,
+              objectives: step4Data.coreObjectives
+            });
+          } else if (Array.isArray(loadedResponses.step4.objectives)) {
+            // If objectives were stored under step4.objectives, also set at root
+            loadedResponses.coreObjectives = loadedResponses.step4.objectives;
+            loadedResponses.objectives = loadedResponses.step4.objectives;
+            console.log('📦 Mapped step4.objectives to root level:', {
+              count: loadedResponses.step4.objectives.length
+            });
           }
           
           // Handle keyTasks
@@ -1900,6 +1914,17 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         target[fieldPath[fieldPath.length - 1]] = transformedObjectives;
         // Also save as coreObjectives for compatibility
         target['coreObjectives'] = transformedObjectives;
+        
+        // CRITICAL: Also update root-level responses to ensure display works
+        setResponses(prev => ({
+          ...prev,
+          objectives: transformedObjectives,
+          coreObjectives: transformedObjectives
+        }));
+        
+        console.log('[SaveSection] Updated root-level objectives for display:', {
+          count: transformedObjectives.length
+        });
       } else if (value !== undefined && value !== '') {
         target[fieldPath[fieldPath.length - 1]] = value;
       }
