@@ -28,6 +28,7 @@ import { StepVersionService } from "../services/stepVersionService";
 import { ghlService } from "../services/ghlService";
 import { industryDetectionService } from "../services/industryDetectionService";
 import { BusinessFieldsAnalysisService } from "../services/businessFieldsAnalysisService";
+import { DocumentFormatObjectivesService } from "../services/documentFormatObjectivesService";
 
 import {
   personalProfileSchema,
@@ -1152,24 +1153,24 @@ router.post("/:token/step/:stepNumber/analyze", async (req, res) => {
       });
     }
 
-    // Get the meeting and transcript data
-    const shareLink = await db
+    // Get the submission data first
+    const submission = await db
       .select()
-      .from(analysisShareLinks)
-      .where(eq(analysisShareLinks.shareToken, token))
+      .from(sharedAnalysisWorkflowSubmissions)
+      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
       .limit(1);
 
-    if (shareLink.length === 0) {
+    if (submission.length === 0) {
       return res.status(404).json({
         success: false,
-        message: "Share link not found",
+        message: "Workflow submission not found",
       });
     }
 
     const meeting = await db
       .select()
       .from(meetings)
-      .where(eq(meetings.id, shareLink[0].meetingId))
+      .where(eq(meetings.id, submission[0].meetingId))
       .limit(1);
 
     if (meeting.length === 0) {
@@ -1229,12 +1230,7 @@ router.post("/:token/step/:stepNumber/analyze", async (req, res) => {
       };
     }
 
-    // Get previous step data if needed
-    const submission = await db
-      .select()
-      .from(sharedAnalysisWorkflowSubmissions)
-      .where(eq(sharedAnalysisWorkflowSubmissions.shareToken, token))
-      .limit(1);
+    // Previous step data is already fetched above
 
     let analysisResult;
 
@@ -1376,72 +1372,171 @@ router.post("/:token/step/:stepNumber/analyze", async (req, res) => {
         salesAnalysisData,
       );
     } else if (step === 4) {
-      // Fetch Sales Analysis data for the meeting (for step 4)
-      let salesAnalysisData;
-      try {
-        const salesAnalysisRecords = await db
-          .select()
-          .from(salesAnalyses)
-          .where(eq(salesAnalyses.meetingId, meeting[0].id))
-          .limit(1);
+      // Use DocumentFormatObjectivesService for Step 4 to generate recruitment intelligence
+      SharedAnalysisLogger.info("Step 4: Using DocumentFormatObjectivesService for role objectives", {
+        token,
+        meetingId: meeting[0].id,
+        hasTranscript: transcript.length > 0
+      });
 
-        if (salesAnalysisRecords.length > 0) {
-          const record = salesAnalysisRecords[0];
-          salesAnalysisData = {
-            currentChallenges: record.currentChallenges?.challenges || [],
-            companyValues: record.companyValues?.values || [],
-            roleSpecifications: record.roleSpecifications || {},
-            jobDescription: record.jobDescription || {},
-            talentProfile: record.talentProfile || {},
-          };
+      // Helper function to safely extract array values
+      const safeExtractArray = (value: any, fieldName: string): any[] => {
+        if (!value) return [];
+        if (Array.isArray(value)) return value;
+        if (typeof value === 'string') {
+          try {
+            const parsed = JSON.parse(value);
+            return Array.isArray(parsed) ? parsed : [parsed];
+          } catch {
+            return value ? [value] : [];
+          }
         }
-      } catch (error) {
-        console.warn("Could not fetch Sales Analysis data for step 4:", error);
-      }
+        if (typeof value === 'object') {
+          return Object.values(value);
+        }
+        return [];
+      };
 
-      const allPreviousData =
-        submission.length > 0
-          ? {
-              personalProfile: {
-                fullName: submission[0].fullName || undefined,
-                passions: submission[0].passions || undefined,
-                personality: submission[0].personality || undefined,
-                techComfortLevel:
-                  (submission[0].techComfortLevel as
-                    | "beginner"
-                    | "intermediate"
-                    | "advanced"
-                    | "expert") || undefined,
-              },
-              businessCore: {
-                industryType: submission[0].industryType
-                  ? [submission[0].industryType]
-                  : undefined,
-                businessDescription:
-                  submission[0].businessDescription || undefined,
-                businessRunningLength:
-                  submission[0].businessRunningLength || undefined,
-                primaryClientTypes:
-                  submission[0].primaryClientTypes || undefined,
-                coreCompanyValues: submission[0].coreCompanyValues || undefined,
-                currentSoftwareTools:
-                  submission[0].currentSoftwareTools || undefined,
-              },
-              operationalInsights: {
-                currentChallenges:
-                  (submission[0].currentChallenges as any) || undefined,
-                goals12Months: submission[0].goals12Months || undefined,
-                timeAllocation: submission[0].timeAllocationData || undefined,
-                teamStructure: submission[0].teamStructureData || undefined,
-                busyImpact: (submission[0].busyImpactData as any) || undefined,
-              },
-              salesAnalysis: salesAnalysisData, // Include sales analysis data for enhanced objectives
-            }
-          : { salesAnalysis: salesAnalysisData };
-      analysisResult = await AIWorkflowAnalyzer.analyzeRoleObjectives(
-        context,
-        allPreviousData,
-      );
+      // Prepare form data for DocumentFormatObjectivesService
+      const formData = {
+        businessName: submission[0]?.fullName || 'Not specified',
+        industry: submission[0]?.industryType 
+          ? (Array.isArray(submission[0].industryType) 
+            ? submission[0].industryType.join(', ') 
+            : submission[0].industryType)
+          : 'Not specified',
+        businessOverview: submission[0]?.businessDescription || '',
+        currentChallenges: safeExtractArray(submission[0]?.currentChallenges, 'currentChallenges').map((challenge: any) => {
+          if (typeof challenge === 'string') {
+            return {
+              challenge: challenge,
+              impact: 'high',
+              category: 'operational'
+            };
+          }
+          return {
+            challenge: challenge.challenge || challenge.text || String(challenge),
+            impact: challenge.impact || 'high',
+            category: challenge.category || 'operational'
+          };
+        }),
+        goals12Months: (() => {
+          const goals = submission[0]?.goals12Months;
+          if (!goals) return [];
+          
+          // Handle object format with transcriptGoals, industryBenchmarkGoals, etc.
+          if (typeof goals === 'object' && !Array.isArray(goals)) {
+            const allGoals: any[] = [];
+            if (goals.transcriptGoals) allGoals.push(...safeExtractArray(goals.transcriptGoals, 'transcriptGoals'));
+            if (goals.industryBenchmarkGoals) allGoals.push(...safeExtractArray(goals.industryBenchmarkGoals, 'industryBenchmarkGoals'));
+            if (goals.suggestedGoals) allGoals.push(...safeExtractArray(goals.suggestedGoals, 'suggestedGoals'));
+            return allGoals;
+          }
+          
+          return safeExtractArray(goals, 'goals12Months');
+        })(),
+        teamStructure: submission[0]?.teamStructureData || { totalEmployees: 0 },
+        timeAllocation: submission[0]?.timeAllocationData || {}
+      };
+
+      // Get transcript text
+      const transcriptText = transcript.length > 0 ? transcript[0].rawText || "" : "";
+
+      try {
+        // Generate objectives using DocumentFormatObjectivesService
+        const result = await DocumentFormatObjectivesService.generateDocumentFormatObjectives(
+          transcriptText,
+          formData,
+          meeting[0].id
+        );
+
+        SharedAnalysisLogger.info("DocumentFormatObjectivesService completed", {
+          token,
+          meetingId: meeting[0].id,
+          outcomesCount: result.analysis.coreOutcomes?.length || 0,
+          hasRecruitmentIntelligence: !!result.analysis
+        });
+
+        // Transform coreOutcomes to the format expected by the database
+        const transformedObjectives = result.analysis.coreOutcomes?.map((outcome, index) => ({
+          text: outcome.title,
+          isApproved: true,
+          id: index,
+          fullObjective: {
+            title: outcome.title,
+            successMetrics: outcome.successMetrics
+          }
+        })) || [];
+
+        // Structure the analysis result to match the expected format
+        analysisResult = {
+          data: {
+            coreObjectives: transformedObjectives
+          },
+          metadata: {
+            enhancedObjectives: transformedObjectives.map((obj, index) => ({
+              objective: obj.text,
+              priority: "high",
+              dependencies: result.analysis.coreOutcomes?.[index]?.successMetrics || []
+            })),
+            rawObjectives: transformedObjectives.map(obj => obj.text),
+            analysisMetadata: result.metadata,
+            recruitmentIntelligence: result.analysis,
+            source: "DocumentFormatObjectivesService"
+          },
+          overallConfidence: result.confidence || 0.85
+        };
+
+      } catch (error) {
+        SharedAnalysisLogger.error("DocumentFormatObjectivesService failed, falling back to AIWorkflowAnalyzer", error, {
+          token,
+          meetingId: meeting[0].id
+        });
+        
+        // Fallback to original method if DocumentFormatObjectivesService fails
+        const allPreviousData =
+          submission.length > 0
+            ? {
+                personalProfile: {
+                  fullName: submission[0].fullName || undefined,
+                  passions: submission[0].passions || undefined,
+                  personality: submission[0].personality || undefined,
+                  techComfortLevel:
+                    (submission[0].techComfortLevel as
+                      | "beginner"
+                      | "intermediate"
+                      | "advanced"
+                      | "expert") || undefined,
+                },
+                businessCore: {
+                  industryType: submission[0].industryType
+                    ? [submission[0].industryType]
+                    : undefined,
+                  businessDescription:
+                    submission[0].businessDescription || undefined,
+                  businessRunningLength:
+                    submission[0].businessRunningLength || undefined,
+                  primaryClientTypes:
+                    submission[0].primaryClientTypes || undefined,
+                  coreCompanyValues: submission[0].coreCompanyValues || undefined,
+                  currentSoftwareTools:
+                    submission[0].currentSoftwareTools || undefined,
+                },
+                operationalInsights: {
+                  currentChallenges:
+                    (submission[0].currentChallenges as any) || undefined,
+                  goals12Months: submission[0].goals12Months || undefined,
+                  timeAllocation: submission[0].timeAllocationData || undefined,
+                  teamStructure: submission[0].teamStructureData || undefined,
+                  busyImpact: (submission[0].busyImpactData as any) || undefined,
+                },
+              }
+            : undefined;
+        analysisResult = await AIWorkflowAnalyzer.analyzeRoleObjectives(
+          context,
+          allPreviousData,
+        );
+      }
     } else if (step === 5) {
       // Step 5: Key Tasks Analysis - gather all previous step data
       const allPreviousData =
@@ -2272,12 +2367,14 @@ router.post("/:token/step/:stepNumber/analyze", async (req, res) => {
               )
               .slice(0, 5) || [];
 
-          // Save enhanced objectives data to database
+          // Save enhanced objectives data to database with recruitment intelligence
           // Note: Step 4 should NOT save keyTasks - that's Step 5's responsibility
           await db
             .update(sharedAnalysisWorkflowSubmissions)
             .set({
               coreObjectives: simplifiedObjectives,
+              // Save recruitment intelligence from DocumentFormatObjectivesService
+              recruitmentIntelligence: analysisResult.metadata?.recruitmentIntelligence || null,
               // REMOVED keyTasks from Step 4 - only Step 5 manages keyTasks
               aiConfidenceScores: updatedAiScores,
               lastModifiedAt: new Date(),
@@ -2291,6 +2388,9 @@ router.post("/:token/step/:stepNumber/analyze", async (req, res) => {
               confidence: analysisResult.overallConfidence,
               objectivesCount:
                 analysisResult.metadata.enhancedObjectives?.length || 0,
+              hasRecruitmentIntelligence: !!analysisResult.metadata?.recruitmentIntelligence,
+              recruitmentChallengesCount: analysisResult.metadata?.recruitmentIntelligence?.recruitmentChallenges?.length || 0,
+              source: analysisResult.metadata?.source || "Unknown",
             },
           );
 

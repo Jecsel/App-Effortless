@@ -148,43 +148,79 @@ function AppContent() {
   );
 }
 
+// Public route wrapper that doesn't require authentication
+function PublicRoute({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="min-h-screen bg-surface">
+      <main className="max-w-[1800px] mx-auto px-2 sm:px-4 lg:px-6">
+        <Suspense fallback={<LoadingOverlay message="Loading..." />}>
+          {children}
+        </Suspense>
+      </main>
+    </div>
+  );
+}
+
 function App() {
+  const [location] = useLocation();
+  
+  // Check if this is a public route that doesn't need authentication
+  const isPublicRoute = location.startsWith('/share/') || 
+                       (location.startsWith('/shared-analysis/') && location.includes('/'));
+
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <AuthProvider>
-          <Switch>
-            {/* Public routes for shared analysis */}
-            <Route path="/share/:token">
-              {(params) => <SharedAnalysisPage token={params.token} />}
-            </Route>
-            <Route path="/share/typeform/:token">
-              {(params) => <SharedAnalysisPage token={params.token} typeformMode={true} />}
-            </Route>
-            <Route path="/shared-analysis/:token/:meetingId">
-              {(params) => <SharedAnalysisPage 
-                token={params.token} 
-                meetingId={params.meetingId ? parseInt(params.meetingId) : undefined} 
-              />}
-            </Route>
-            <Route path="/shared-analysis/:token">
-              {(params) => <SharedAnalysisPage token={params.token} />}
-            </Route>
-            {/* Public route for shareable general analysis form */}
-            <Route path="/share/general_form/:shareToken">
-              {(params) => (
-                <Suspense fallback={<LoadingOverlay message="Loading..." />}>
-                  <ShareableGeneralAnalysisForm />
-                </Suspense>
-              )}
-            </Route>
-            {/* Public routes for general analysis - removed for security. These should be accessed through authentication or share tokens */}
-            {/* All other routes require authentication */}
-            <Route component={AppContent} />
-          </Switch>
-          <Toaster />
-          <SessionErrorHandler />
-        </AuthProvider>
+        <Switch>
+          {/* Public routes - Outside of AuthProvider */}
+          <Route path="/share/:token">
+            {(params) => (
+              <PublicRoute>
+                <SharedAnalysisPage token={params.token} />
+              </PublicRoute>
+            )}
+          </Route>
+          <Route path="/share/typeform/:token">
+            {(params) => (
+              <PublicRoute>
+                <SharedAnalysisPage token={params.token} typeformMode={true} />
+              </PublicRoute>
+            )}
+          </Route>
+          <Route path="/shared-analysis/:token/:meetingId">
+            {(params) => (
+              <PublicRoute>
+                <SharedAnalysisPage 
+                  token={params.token} 
+                  meetingId={params.meetingId ? parseInt(params.meetingId) : undefined} 
+                />
+              </PublicRoute>
+            )}
+          </Route>
+          <Route path="/shared-analysis/:token">
+            {(params) => (
+              <PublicRoute>
+                <SharedAnalysisPage token={params.token} />
+              </PublicRoute>
+            )}
+          </Route>
+          <Route path="/share/general_form/:shareToken">
+            {(params) => (
+              <PublicRoute>
+                <ShareableGeneralAnalysisForm />
+              </PublicRoute>
+            )}
+          </Route>
+          
+          {/* All other routes require authentication */}
+          <Route>
+            <AuthProvider>
+              <AppContent />
+              <Toaster />
+              <SessionErrorHandler />
+            </AuthProvider>
+          </Route>
+        </Switch>
       </TooltipProvider>
     </QueryClientProvider>
   );
