@@ -6323,6 +6323,7 @@ router.get("/meeting/:meetingId/step/:stepNumber/data", async (req, res) => {
           coreObjectives: simplifiedObjectives,
           keyTasks:
             enhancedTasks.length > 0 ? enhancedTasks : data.keyTasks || [],
+          recruitmentIntelligence: data.recruitmentIntelligence || null,
         };
 
         // Include enhanced metadata
@@ -6438,6 +6439,7 @@ router.get("/meeting/:meetingId/step/:stepNumber/data", async (req, res) => {
                     enhancedTasks.length > 0
                       ? enhancedTasks
                       : data.keyTasks || [],
+                  recruitmentIntelligence: data.recruitmentIntelligence || null,
                 };
 
                 enhancedMetadata = {
@@ -6469,6 +6471,7 @@ router.get("/meeting/:meetingId/step/:stepNumber/data", async (req, res) => {
               stepData = {
                 coreObjectives: objectivesWithFullData,
                 keyTasks: data.keyTasks || [],
+                recruitmentIntelligence: data.recruitmentIntelligence || null,
               };
             }
           } else {

@@ -75,7 +75,7 @@ export function StepRoleObjectives({
       
       setIsLoadingData(true);
       try {
-        const response = await fetch(`/api/shared-analysis-workflow/${shareToken}/step/4`);
+        const response = await fetch(`/api/shared-analysis-workflow/${shareToken}/step/4/data`);
         
         if (response.ok) {
           const data = await response.json();
