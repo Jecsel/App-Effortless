@@ -679,6 +679,20 @@ export class WorkflowStepManager {
         Object.assign(updateData, {
           coreObjectives: stepData.coreObjectives,
         });
+        
+        // Debug logging for Step 4 objectives
+        SharedAnalysisLogger.info(`Step 4 autosave: saving core objectives`, {
+          token: shareToken,
+          hasObjectives: !!stepData.coreObjectives,
+          objectivesCount: stepData.coreObjectives ? stepData.coreObjectives.length : 0,
+          objectivesData: stepData.coreObjectives ? stepData.coreObjectives.map((o: any, i: number) => ({
+            index: i,
+            hasText: !!o.text,
+            text: o.text?.substring(0, 50) + '...',
+            isApproved: o.isApproved,
+            hasFullObjective: !!o.fullObjective
+          })) : []
+        });
       } else if (stepNumber === 5) {
         Object.assign(updateData, {
           keyTasks: stepData.keyTasks,
