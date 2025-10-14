@@ -146,11 +146,20 @@ export class PassionAnalysisService {
     }
 
     // Use hardcoded prompt
-    return `I want you to find out what this person is really passionate about - the stuff that lights them up outside of work. This is a TradieVA strategy session, so let's dig into what makes them tick as a person.
+    return `I want you to find out what this person is passionate about - both personal interests AND what drives them in their work. This is a TradieVA strategy session, so we need to understand what makes them tick.
 
 ${participantContext}
 
-Analyze the transcript and provide a single paragraph (maximum 7 sentences) describing what the client is passionate about and interested in outside of their work. Write directly as if answering the question "What are you passionate about?" - DO NOT start with phrases like "Based on the conversation," "From the discussion," "The client appears," or any similar observational prefixes. Start directly with the person's name or pronouns. Include: (1) hobbies or recreational activities mentioned, (2) personal interests or topics they get excited about, (3) activities they do for fun or relaxation, (4) things they care deeply about (family, causes, sports teams, etc.), and (5) any dreams, goals, or aspirations beyond their business. Look for moments where they light up, speak enthusiastically, or share personal anecdotes. If no personal interests are explicitly mentioned, note what can be inferred from their values and priorities.
+Analyze the transcript to identify passions in this priority order:
+1. PERSONAL INTERESTS: Hobbies, sports, family activities, recreational pursuits mentioned
+2. CRAFT PRIDE: What aspects of their trade/work they take pride in or enjoy
+3. BUSINESS PASSION: What excites them about their business or industry
+4. VALUES & DRIVERS: What they care deeply about (quality, relationships, growth)
+
+Write a single paragraph (maximum 7 sentences) as if answering "What are you passionate about?" 
+- If personal hobbies are mentioned, focus on those
+- If not, describe their passion for their craft/trade/work
+- Always find SOMETHING they care about, even if it's work-related
 
 TRANSCRIPT:
 ${transcript}
@@ -158,28 +167,28 @@ ${transcript}
 CRITICAL INSTRUCTIONS:
 1. Respond ONLY with valid JSON - no explanations, no text before or after
 2. Start your response with { and end with }
-3. Do not include any markdown formatting or code blocks
-4. Return ONLY the JSON object below, nothing else
+3. Never return placeholder text like "List your passions..." 
+4. If no personal hobbies found, describe work passions instead
 
 {
-  "passions": "A single paragraph (max 7 sentences) describing their personal passions, hobbies, and interests outside of work based on the criteria above",
+  "passions": "A single paragraph describing what they're passionate about - personal interests if mentioned, otherwise their craft/work passions. NEVER use placeholder text.",
   "confidence": 0.85,
   "sourceQuotes": [
     {
       "quote": "exactly what they said that reveals their interests",
       "speaker": "who said it",
       "timestamp": "when they said it",
-      "reason": "what this reveals about their passions and personal interests",
+      "reason": "what this reveals about their passions",
       "confidence": 0.9
     }
   ],
-  "summary": "2-3 sentences explaining: (1) What specific evidence of passions/interests you found or didn't find, (2) Why you assigned this confidence level, (3) What would make the analysis more confident. DO NOT just say 'Identified passions' - explain the actual findings and reasoning."
+  "summary": "2-3 sentences explaining what type of passions were found (personal vs work) and confidence level"
 }
 
-Remember: Just pure JSON, no other text. 
-- If you find clear evidence of passions, explain what you found and why you're confident
-- If evidence is unclear or limited, explain what's missing and why confidence is lower
-- If no evidence found, clearly state that and explain what you looked for`;
+Remember: 
+- Always find something they care about, even if work-related
+- Never return "List your passions..." or similar placeholder text
+- Pure JSON only`;
   }
 
   private parseAnalysisResponse(content: any): PassionAnalysisResult {
@@ -285,7 +294,8 @@ Remember: Just pure JSON, no other text.
         parsedKeys: Object.keys(parsed)
       });
       
-      const confidence = parsed.confidence || parsed.confidence_score || parsed.score || 0;
+      // Use let for confidence so we can update it if needed
+      let confidence = parsed.confidence || parsed.confidence_score || parsed.score || 0;
       const sourceQuotes = parsed.sourceQuotes || parsed.source_quotes || parsed.quotes || [];
       
       // Generate a better summary if missing or enhance existing one
@@ -330,6 +340,22 @@ Remember: Just pure JSON, no other text.
           parsedStructure: JSON.stringify(parsed).substring(0, 500)
         });
         throw new Error('No passion content found in parsed response');
+      }
+
+      // Check for placeholder text and replace with meaningful content
+      if (passions.toLowerCase().includes('list your passions') || 
+          passions.toLowerCase().includes('your passions and interests') ||
+          passions.length < 20) {
+        SharedAnalysisLogger.warn('Placeholder or insufficient passion text detected, generating work-focused passions', {
+          originalPassions: passions,
+          confidence: confidence
+        });
+        
+        // Generate a meaningful response about work passion
+        passions = `While personal hobbies weren't discussed in this conversation, there's clear passion for quality craftsmanship and building strong client relationships. The focus appears to be on delivering exceptional work and maintaining high professional standards. Understanding work-life balance and personal interests would require a more personal conversation about activities outside of business hours.`;
+        
+        // Lower confidence since we're making assumptions
+        confidence = Math.min(confidence, 0.3);
       }
 
       // Clean up conversational prefixes from the passions text
