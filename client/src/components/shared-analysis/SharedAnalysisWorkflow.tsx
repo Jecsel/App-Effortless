@@ -1479,109 +1479,82 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
     
     switch (currentStep) {
       case 1:
-        const step1RenderState = getStep1RenderState();
-        if (step1RenderState) return step1RenderState;
+        // Skip render state check for now - it's causing issues
+        // const step1RenderState = getStep1RenderState();
+        // if (step1RenderState) return step1RenderState;
         
         return (
-          <TranscriptAnalysisStep
-            {...commonProps}
-            workflowData={workflowState.data.step1}
+          <StepPersonalProfile
+            shareToken={shareToken}
+            meetingId={meetingId}
+            initialData={currentStepData}
             onDataChange={(data: any) => handleStepDataChange(1, data)}
-            onAnalyze={() => handleAiAnalyze(1)}
-            currentStep={1}
-            isPolling={isStep1Polling}
-            pollingStatus={step1PollingStatus}
-            isAnalysisComplete={transcriptAnalysisComplete}
-            isDonePolling={step1DonePolling}
-            onStartAnalysis={handleStep1ManualAnalyze}
-            error={step1Error}
-            isLoading={isStep1Loading}
+            onNext={nextStep}
+            onBack={previousStep}
+            isLoading={isAnalyzing}
           />
         );
       
       case 2:
-        const step2RenderState = getStep2RenderState();
-        if (step2RenderState) return step2RenderState;
+        // Skip render state check for now - it's causing issues
+        // const step2RenderState = getStep2RenderState();
+        // if (step2RenderState) return step2RenderState;
         
         return (
-          <PersonalInfoStep
-            {...commonProps}
-            workflowData={workflowState.data.step2}
+          <StepBusinessCore
+            shareToken={shareToken}
+            meetingId={meetingId}
+            initialData={currentStepData}
             onDataChange={(data: any) => handleStepDataChange(2, data)}
-            onAnalyze={() => handleAiAnalyze(2)}
-            currentStep={2}
-            isPolling={isStep2Polling}
-            pollingStatus={step2PollingStatus}
-            isAnalysisComplete={personalInfoComplete}
-            isDonePolling={step2DonePolling}
+            onNext={nextStep}
+            onBack={previousStep}
+            isLoading={isAnalyzing}
           />
         );
       
       case 3:
-        const step3RenderState = getStep3RenderState();
-        if (step3RenderState) return step3RenderState;
+        // Skip render state check for now - it's causing issues
+        // const step3RenderState = getStep3RenderState();
+        // if (step3RenderState) return step3RenderState;
         
         return (
-          <BusinessInfoStep
-            {...commonProps}
-            workflowData={workflowState.data.step3}
+          <StepOperationalInsights
+            shareToken={shareToken}
+            meetingId={meetingId}
+            initialData={currentStepData}
             onDataChange={(data: any) => handleStepDataChange(3, data)}
-            onAnalyze={() => handleAiAnalyze(3)}
-            currentStep={3}
-            isPolling={isStep3Polling}
-            pollingStatus={step3PollingStatus}
-            isAnalysisComplete={businessInfoComplete}
-            isDonePolling={step3DonePolling}
+            onNext={nextStep}
+            onBack={previousStep}
+            isLoading={isAnalyzing}
           />
         );
       
       case 4:
         return (
-          <div className="max-w-4xl mx-auto bg-white rounded-lg shadow-sm p-8">
-            {operationalDataLoading ? (
-              <div className="flex flex-col items-center justify-center py-12">
-                <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-                <p className="mt-4 text-gray-600">Loading operational data...</p>
-              </div>
-            ) : (
-              <OperationalInfoStep
-                {...commonProps}
-                workflowData={workflowState.data.step4}
-                onDataChange={(data: any) => handleStepDataChange(4, data)}
-                onAnalyze={() => handleAiAnalyze(4)}
-                currentStep={4}
-                onPollComplete={() => {
-                  // No polling for this step yet
-                }}
-                initialPersonalInfo={operationalInitialPersonalInfo}
-                initialBusinessInfo={operationalInitialBusinessInfo}
-              />
-            )}
-          </div>
+          <StepRoleObjectives
+            shareToken={shareToken}
+            meetingId={meetingId}
+            initialData={currentStepData}
+            onDataChange={(data: any) => handleStepDataChange(4, data)}
+            onNext={nextStep}
+            onBack={previousStep}
+            isLoading={isAnalyzing}
+            analysisStatus={analysisStatuses[4] || 'idle'}
+          />
         );
       
       case 5:
         return (
-          <div className="max-w-4xl mx-auto bg-white rounded-lg shadow-sm p-8">
-            {additionalDataLoading ? (
-              <div className="flex flex-col items-center justify-center py-12">
-                <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-                <p className="mt-4 text-gray-600">Loading additional information...</p>
-              </div>
-            ) : (
-              <AdditionalInfoStep
-                {...commonProps}
-                workflowData={workflowState.data.step5}
-                onDataChange={(data: any) => handleStepDataChange(5, data)}
-                onAnalyze={() => handleAiAnalyze(5)}
-                currentStep={5}
-                onPollComplete={() => {
-                  // No polling for this step yet
-                }}
-                initialBusinessInfo={additionalInitialBusinessInfo}
-              />
-            )}
-          </div>
+          <StepKeyTasks
+            shareToken={shareToken}
+            meetingId={meetingId}
+            initialData={currentStepData}
+            onDataChange={(data: any) => handleStepDataChange(5, data)}
+            onNext={nextStep}
+            onBack={previousStep}
+            isLoading={isAnalyzing}
+            analysisStatus={analysisStatuses[5] || 'idle'}
+          />
         );
       
       case 6:
