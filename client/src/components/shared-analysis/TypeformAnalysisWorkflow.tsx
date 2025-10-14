@@ -1855,8 +1855,15 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           value, 
           responsesObjectives: responses.objectives,
           responsesCoreObjectives: responses.coreObjectives,
-          responsesQId: responses[q.id]
+          responsesQId: responses[q.id],
+          hasRecruitmentIntelligence: !!responses.recruitmentIntelligence
         });
+      }
+      
+      // Special handling for recruitment intelligence
+      if (q.id === 'recruitmentIntelligence' || (q.id === 'objectives' && responses.recruitmentIntelligence)) {
+        // Ensure recruitment intelligence is saved alongside objectives
+        target['recruitmentIntelligence'] = responses.recruitmentIntelligence;
       }
       
       // Transform objectives to match backend schema
@@ -2010,26 +2017,30 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       const result = await response.json();
       
       if (result.success && result.data) {
-        // Update responses with generated objectives
+        // Update responses with generated objectives AND recruitment analysis
         // Store under both the aiAnalysisField name and regular field name
         const generatedObjectives = result.data.coreObjectives || [];
+        const recruitmentAnalysis = result.data.recruitmentAnalysis || null;
         
         // Log for debugging
         console.log('[Progressive Analysis] Setting objectives in responses:', {
           count: generatedObjectives.length,
-          objectives: generatedObjectives
+          objectives: generatedObjectives,
+          hasRecruitmentAnalysis: !!recruitmentAnalysis
         });
         
         setResponses(prev => {
           const updated = {
             ...prev,
             coreObjectives: generatedObjectives,
-            objectives: generatedObjectives
+            objectives: generatedObjectives,
+            recruitmentIntelligence: recruitmentAnalysis
           };
           
           console.log('[Progressive Analysis] Updated responses:', {
             hasObjectives: !!updated.objectives,
             hasCoreObjectives: !!updated.coreObjectives,
+            hasRecruitmentIntelligence: !!updated.recruitmentIntelligence,
             objectivesCount: updated.objectives?.length
           });
           
