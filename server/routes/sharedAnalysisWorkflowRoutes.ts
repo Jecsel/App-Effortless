@@ -3736,6 +3736,7 @@ router.get("/:token/step/:stepNumber/data", async (req, res) => {
       stepData = {
         coreObjectives: safeArrayCoercion(data.coreObjectives) || [],
         keyTasks: safeArrayCoercion(data.keyTasks) || [],
+        recruitmentIntelligence: data.recruitmentIntelligence || null,
       };
     } else if (step === 5) {
       const keyTasks = safeArrayCoercion(data.keyTasks) || [];
