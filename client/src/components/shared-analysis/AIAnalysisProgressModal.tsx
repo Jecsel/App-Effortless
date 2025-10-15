@@ -15,7 +15,7 @@ interface AIAnalysisProgressModalProps {
   isOpen: boolean;
   onClose?: () => void;
   analysisProgress: number;
-  analysisStage: 'initializing' | 'analyzing' | 'extracting' | 'finalizing' | 'complete';
+  analysisStage: 'initializing' | 'analyzing' | 'extracting' | 'finalizing' | 'complete' | 'error';
   error?: string | null;
   analysisType?: 'roleObjectives' | 'keyTasks';
 }
@@ -25,7 +25,8 @@ const STAGE_MESSAGES = {
   analyzing: "Analyzing your transcript data...",
   extracting: "Extracting industry insights...",
   finalizing: "Preparing your personalized recommendations...",
-  complete: "Analysis complete!"
+  complete: "Analysis complete!",
+  error: "An error occurred during analysis"
 };
 
 const STAGE_PROGRESS_RANGES = {
@@ -33,7 +34,8 @@ const STAGE_PROGRESS_RANGES = {
   analyzing: { min: 20, max: 60 },
   extracting: { min: 60, max: 80 },
   finalizing: { min: 80, max: 100 },
-  complete: { min: 100, max: 100 }
+  complete: { min: 100, max: 100 },
+  error: { min: 0, max: 0 }
 };
 
 // Video configurations for different analysis types

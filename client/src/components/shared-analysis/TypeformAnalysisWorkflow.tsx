@@ -3643,8 +3643,10 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           isOpen={isAnalyzing}
           onClose={() => setIsAnalyzing(false)}
           analysisProgress={(analysisProgress.currentStep / analysisProgress.totalSteps) * 100}
-          analysisStage={analysisProgress.stage === 'complete' ? 'complete' : 'analyzing'}
+          analysisStage={analysisProgress.stage === 'complete' ? 'complete' : 
+                        analysisProgress.stage === 'error' ? 'error' : 'analyzing'}
           analysisType={analysisType} // Use explicit analysisType state
+          error={keyTasksGenerationError}
         />
       )}
       
