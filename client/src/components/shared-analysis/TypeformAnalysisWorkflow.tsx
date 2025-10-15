@@ -34,6 +34,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
+import { PlainTextObjectives } from './PlainTextObjectives';
 import { useToast } from '@/hooks/use-toast';
 import * as Sentry from '@sentry/react';
 import { apiRequest } from '@/lib/queryClient';
@@ -3399,59 +3400,15 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         );
         
       case 'objectives':
-        // Use generated coreObjectives if available, otherwise use the value
-        const objectives = responses.coreObjectives || value || [];
+        // Use the new plain text objectives component
         return (
-          <div className="space-y-4">
-            {/* Add re-analyze button for objectives - only in development */}
-            {objectives.length > 0 && import.meta.env.MODE === 'development' && (
-              <Button
-                onClick={handleReAnalyzeObjectives}
-                disabled={isReAnalyzing}
-                variant="outline"
-                size="sm"
-                className="w-full mb-4"
-              >
-                {isReAnalyzing ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    Re-analyzing...
-                  </>
-                ) : (
-                  <>
-                    <RefreshCw className="h-4 w-4 mr-2" />
-                    Generate Improved Versions
-                  </>
-                )}
-              </Button>
-            )}
-            
-            {objectives.map((obj: any, index: number) => {
-              // Handle both text field (from backend) and objective field (legacy)
-              const objective = typeof obj === 'string' ? { text: obj, id: index } : { ...obj, id: obj.id || index };
-              const priorityStruct = objective.fullObjective || objective.priorityStructure;
-              
-              return (
-                <div key={index} className="border-l-4 border-blue-500 pl-4 py-2">
-                  <div className="space-y-2">
-                    <div className="text-lg p-3 font-medium bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg border border-purple-200">
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="text-gray-900 leading-relaxed flex-1" data-testid={`objective-${index}`}>
-                          {objective.text || objective.objective || ''}
-                        </p>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleRefineObjective(objective, index)}
-                          disabled={isRefining}
-                          className="border-purple-200 text-purple-700 hover:bg-purple-50 hover:text-purple-800 flex-shrink-0"
-                          data-testid={`button-refine-objective-${index}`}
-                        >
-                          <Sparkles className="w-4 h-4 mr-1" />
-                          Refine
-                        </Button>
-                      </div>
-                    </div>
+          <PlainTextObjectives
+            shareToken={shareToken}
+            meetingId={meetingId}
+            onNext={() => {}}
+            onBack={() => {}}
+          />
+        );
                     
                     {/* Show priority structure details if available */}
                     {priorityStruct && (
