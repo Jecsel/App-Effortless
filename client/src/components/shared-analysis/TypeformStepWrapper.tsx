@@ -36,6 +36,7 @@ interface TypeformStepWrapperProps {
     details?: any;
   };
   shareToken?: string;
+  hideNavigation?: boolean;
 }
 
 export function TypeformStepWrapper({
@@ -55,7 +56,8 @@ export function TypeformStepWrapper({
   fieldName,
   fieldValue,
   aiMetadata,
-  shareToken
+  shareToken,
+  hideNavigation = false
 }: TypeformStepWrapperProps) {
   const contentRef = useRef<HTMLDivElement>(null);
   const [isAnimating, setIsAnimating] = useState(false);
@@ -314,45 +316,47 @@ export function TypeformStepWrapper({
                 <p className="text-sm text-gray-500 italic">{hint}</p>
               )}
               
-              {/* Navigation Buttons */}
-              <div className="flex items-center justify-between pt-8">
-                <Button
-                  variant="ghost"
-                  onClick={handlePrevious}
-                  disabled={!canGoPrevious || isAnimating}
-                  className="flex items-center gap-2"
-                >
-                  <ChevronUp className="w-4 h-4" />
-                  Previous
-                </Button>
-                
-                <div className="flex items-center gap-2">
+              {/* Navigation Buttons - Hide when hideNavigation is true */}
+              {!hideNavigation && (
+                <div className="flex items-center justify-between pt-8">
                   <Button
-                    onClick={handleNext}
-                    disabled={!canGoNext || isAnimating}
-                    className="flex items-center gap-2 min-w-[100px]"
+                    variant="ghost"
+                    onClick={handlePrevious}
+                    disabled={!canGoPrevious || isAnimating}
+                    className="flex items-center gap-2"
                   >
-                    {questionNumber === totalQuestions ? (
-                      <>
-                        Approve
-                        <Check className="w-4 h-4" />
-                      </>
-                    ) : (
-                      <>
-                        Approve
-                        <ChevronDown className="w-4 h-4" />
-                      </>
-                    )}
+                    <ChevronUp className="w-4 h-4" />
+                    Previous
                   </Button>
+                  
+                  <div className="flex items-center gap-2">
+                    <Button
+                      onClick={handleNext}
+                      disabled={!canGoNext || isAnimating}
+                      className="flex items-center gap-2 min-w-[100px]"
+                    >
+                      {questionNumber === totalQuestions ? (
+                        <>
+                          Approve
+                          <Check className="w-4 h-4" />
+                        </>
+                      ) : (
+                        <>
+                          Approve
+                          <ChevronDown className="w-4 h-4" />
+                        </>
+                      )}
+                    </Button>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </motion.div>
         </AnimatePresence>
       </div>
       
       {/* Skip Option for Optional Fields */}
-      {!isRequired && (
+      {!isRequired && !hideNavigation && (
         <div className="text-center pb-4">
           <button
             onClick={handleNext}
