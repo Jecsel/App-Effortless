@@ -3585,7 +3585,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           fieldValue={responses[currentQuestion.id]}
           aiMetadata={getAIFieldData(currentQuestion)}
           shareToken={shareToken}
-          hideNavigation={currentQuestion.id === 'objectives'}
         >
           {renderInput()}
         </TypeformStepWrapper>
