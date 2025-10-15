@@ -2150,7 +2150,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       await saveCurrentSection();
       
       // Call backend to generate Key Tasks
-      const response = await fetch(`/api/shared-workflow/${shareToken}/generate-tasks`, {
+      const response = await fetch(`/api/shared-analysis-workflow/${shareToken}/generate-tasks`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
