@@ -1,20 +1,13 @@
-// Step 4: Role Objectives - Document Format Display
+// Step 4: Role Objectives - Plain Text Display
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { Card, CardContent } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Loader2, AlertCircle, Users, Target, Briefcase, CheckCircle, ChevronDown, ChevronRight } from 'lucide-react';
-import { roleObjectivesSchema, RoleObjectives } from '../../../../shared/types/sharedAnalysisWorkflow';
+import { Loader2, AlertCircle, Target } from 'lucide-react';
+import { RoleObjectives } from '../../../../shared/types/sharedAnalysisWorkflow';
 import { cn } from '@/lib/utils';
 import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
-import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import * as Sentry from '@sentry/react';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible';
 
 interface StepRoleObjectivesProps {
   shareToken: string;
@@ -28,39 +21,6 @@ interface StepRoleObjectivesProps {
   aiSuggestions?: Partial<RoleObjectives>;
   analysisStatus?: 'idle' | 'triggered' | 'analyzing' | 'complete' | 'pre-fetching' | 'ready';
   isInVideoContext?: boolean;
-}
-
-interface RecruitmentAnalysis {
-  whyTheseSuggestions?: {
-    header?: string;
-    quotes: string[];
-  };
-  reasoningQuotes?: string[]; // Keep for backward compatibility
-  recruitmentChallenges?: {
-    header?: string;
-    challenges: Array<{
-      challenge: string;
-      description: string;
-    }>;
-    summary?: string;
-  } | Array<{ // Support legacy format
-    challenge: string;
-    description: string;
-  }>;
-  splitRecommendation?: {
-    header?: string;
-    recommendation: string;
-    rationale: string;
-    factors?: string[];
-  } | string; // Support legacy string format
-  coreOutcomes?: Array<{
-    title: string;
-    successMetrics: string[];
-  }>;
-  candidateProfile?: {
-    mustHaves?: string[];
-    niceToHaves?: string[];
-  };
 }
 
 export function StepRoleObjectives({
@@ -80,10 +40,9 @@ export function StepRoleObjectives({
   const [analysisProgress, setAnalysisProgress] = useState(0);
   const [analysisStage, setAnalysisStage] = useState<'initializing' | 'analyzing' | 'extracting' | 'finalizing' | 'complete'>('initializing');
   const [analysisError, setAnalysisError] = useState<string | null>(null);
-  const [recruitmentAnalysis, setRecruitmentAnalysis] = useState<RecruitmentAnalysis | null>(null);
+  const [plainTextObjectives, setPlainTextObjectives] = useState<string>('');
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [hasGeneratedObjectives, setHasGeneratedObjectives] = useState(false);
-  const [loadedObjectives, setLoadedObjectives] = useState<any[]>([]);
 
   // Load data on mount
   useEffect(() => {
@@ -98,23 +57,109 @@ export function StepRoleObjectives({
           const data = await response.json();
           console.log('📥 Loaded step 4 data:', data);
           
+          // Build plain text from recruitment intelligence data
+          let plainText = '';
+          
           // Check for recruitment analysis data
           const analysis = data.stepData?.recruitmentIntelligence || 
                           data.recruitmentIntelligence ||
                           data.recruitmentAnalysis;
                           
           if (analysis) {
-            console.log('🎯 Found recruitment analysis:', analysis);
-            setRecruitmentAnalysis(analysis);
+            // Section 1: Why These Were Suggested
+            if (analysis.whyTheseSuggestions?.quotes?.length || analysis.reasoningQuotes?.length) {
+              plainText += 'WHY THESE CORE ROLE OUTCOMES WERE SUGGESTED\n\n';
+              const quotes = analysis.whyTheseSuggestions?.quotes || analysis.reasoningQuotes || [];
+              quotes.forEach((quote: string, i: number) => {
+                plainText += `${i + 1}. "${quote}"\n\n`;
+              });
+              plainText += '\n';
+            }
+            
+            // Section 2: Recruitment Challenges
+            if (analysis.recruitmentChallenges) {
+              plainText += 'RECRUITMENT CHALLENGES\n\n';
+              const challenges = Array.isArray(analysis.recruitmentChallenges) 
+                ? analysis.recruitmentChallenges 
+                : analysis.recruitmentChallenges.challenges || [];
+              
+              challenges.forEach((challenge: any, i: number) => {
+                plainText += `${i + 1}. ${challenge.challenge}\n`;
+                plainText += `   ${challenge.description}\n\n`;
+              });
+              plainText += '\n';
+            }
+            
+            // Section 3: Split Recommendation
+            if (analysis.splitRecommendation) {
+              plainText += 'SHOULD THIS BE SPLIT OR ONE TALENT?\n\n';
+              if (typeof analysis.splitRecommendation === 'string') {
+                plainText += analysis.splitRecommendation + '\n\n';
+              } else {
+                plainText += `Recommendation: ${analysis.splitRecommendation.recommendation}\n\n`;
+                plainText += `Rationale: ${analysis.splitRecommendation.rationale}\n\n`;
+                if (analysis.splitRecommendation.factors?.length) {
+                  plainText += 'Key Factors:\n';
+                  analysis.splitRecommendation.factors.forEach((factor: string) => {
+                    plainText += `• ${factor}\n`;
+                  });
+                  plainText += '\n';
+                }
+              }
+              plainText += '\n';
+            }
+            
+            // Section 4: Core Outcomes
+            if (analysis.coreOutcomes?.length) {
+              plainText += 'CORE ROLE OUTCOMES\n\n';
+              analysis.coreOutcomes.forEach((outcome: any, i: number) => {
+                plainText += `Outcome ${i + 1}: ${outcome.title}\n`;
+                outcome.successMetrics.forEach((metric: string, j: number) => {
+                  plainText += `  Success Metric ${j + 1}: ${metric}\n`;
+                });
+                plainText += '\n';
+              });
+              plainText += '\n';
+            }
+            
+            // Section 5: Ideal Candidate Profile
+            if (analysis.candidateProfile) {
+              plainText += 'IDEAL CANDIDATE PROFILE\n\n';
+              if (analysis.candidateProfile.mustHaves?.length) {
+                plainText += 'Must-Haves:\n';
+                analysis.candidateProfile.mustHaves.forEach((item: string) => {
+                  plainText += `• ${item}\n`;
+                });
+                plainText += '\n';
+              }
+              if (analysis.candidateProfile.niceToHaves?.length) {
+                plainText += 'Nice-to-Haves:\n';
+                analysis.candidateProfile.niceToHaves.forEach((item: string) => {
+                  plainText += `• ${item}\n`;
+                });
+                plainText += '\n';
+              }
+            }
+            
+            setPlainTextObjectives(plainText);
             setHasGeneratedObjectives(true);
-          }
-          
-          // Check if objectives exist
-          const objectives = data.stepData?.coreObjectives || data.coreObjectives;
-          if (objectives && objectives.length > 0) {
-            setHasGeneratedObjectives(true);
-            setLoadedObjectives(objectives);
-            console.log('📦 Loaded objectives:', objectives);
+          } else {
+            // Fallback to simple objectives if no recruitment analysis
+            const objectives = data.stepData?.coreObjectives || data.coreObjectives;
+            if (objectives && objectives.length > 0) {
+              plainText = 'CORE ROLE OBJECTIVES\n\n';
+              objectives.forEach((obj: any, i: number) => {
+                plainText += `${i + 1}. ${obj.text || obj.objective}\n`;
+                if (obj.fullObjective?.successMetrics) {
+                  obj.fullObjective.successMetrics.forEach((metric: string, j: number) => {
+                    plainText += `   Success Metric ${j + 1}: ${metric}\n`;
+                  });
+                }
+                plainText += '\n';
+              });
+              setPlainTextObjectives(plainText);
+              setHasGeneratedObjectives(true);
+            }
           }
         }
       } catch (error) {
@@ -185,51 +230,99 @@ export function StepRoleObjectives({
       const result = await response.json();
       console.log('✅ Generated objectives:', result);
       
-      // Update local state with the new data
-      if (result.data?.recruitmentAnalysis) {
-        setRecruitmentAnalysis(result.data.recruitmentAnalysis);
+      // Reload the data which will build the plain text
+      const loadResponse = await fetch(`/api/shared-analysis-workflow/${shareToken}/step/4/data`);
+      if (loadResponse.ok) {
+        const data = await loadResponse.json();
+        
+        // Build plain text from the new data
+        let plainText = '';
+        const analysis = data.stepData?.recruitmentIntelligence || 
+                        data.recruitmentIntelligence ||
+                        data.recruitmentAnalysis;
+                        
+        if (analysis) {
+          // Section 1: Why These Were Suggested
+          if (analysis.whyTheseSuggestions?.quotes?.length || analysis.reasoningQuotes?.length) {
+            plainText += 'WHY THESE CORE ROLE OUTCOMES WERE SUGGESTED\n\n';
+            const quotes = analysis.whyTheseSuggestions?.quotes || analysis.reasoningQuotes || [];
+            quotes.forEach((quote: string, i: number) => {
+              plainText += `${i + 1}. "${quote}"\n\n`;
+            });
+            plainText += '\n';
+          }
+          
+          // Section 2: Recruitment Challenges
+          if (analysis.recruitmentChallenges) {
+            plainText += 'RECRUITMENT CHALLENGES\n\n';
+            const challenges = Array.isArray(analysis.recruitmentChallenges) 
+              ? analysis.recruitmentChallenges 
+              : analysis.recruitmentChallenges.challenges || [];
+            
+            challenges.forEach((challenge: any, i: number) => {
+              plainText += `${i + 1}. ${challenge.challenge}\n`;
+              plainText += `   ${challenge.description}\n\n`;
+            });
+            plainText += '\n';
+          }
+          
+          // Section 3: Split Recommendation
+          if (analysis.splitRecommendation) {
+            plainText += 'SHOULD THIS BE SPLIT OR ONE TALENT?\n\n';
+            if (typeof analysis.splitRecommendation === 'string') {
+              plainText += analysis.splitRecommendation + '\n\n';
+            } else {
+              plainText += `Recommendation: ${analysis.splitRecommendation.recommendation}\n\n`;
+              plainText += `Rationale: ${analysis.splitRecommendation.rationale}\n\n`;
+              if (analysis.splitRecommendation.factors?.length) {
+                plainText += 'Key Factors:\n';
+                analysis.splitRecommendation.factors.forEach((factor: string) => {
+                  plainText += `• ${factor}\n`;
+                });
+                plainText += '\n';
+              }
+            }
+            plainText += '\n';
+          }
+          
+          // Section 4: Core Outcomes
+          if (analysis.coreOutcomes?.length) {
+            plainText += 'CORE ROLE OUTCOMES\n\n';
+            analysis.coreOutcomes.forEach((outcome: any, i: number) => {
+              plainText += `Outcome ${i + 1}: ${outcome.title}\n`;
+              outcome.successMetrics.forEach((metric: string, j: number) => {
+                plainText += `  Success Metric ${j + 1}: ${metric}\n`;
+              });
+              plainText += '\n';
+            });
+            plainText += '\n';
+          }
+          
+          // Section 5: Ideal Candidate Profile
+          if (analysis.candidateProfile) {
+            plainText += 'IDEAL CANDIDATE PROFILE\n\n';
+            if (analysis.candidateProfile.mustHaves?.length) {
+              plainText += 'Must-Haves:\n';
+              analysis.candidateProfile.mustHaves.forEach((item: string) => {
+                plainText += `• ${item}\n`;
+              });
+              plainText += '\n';
+            }
+            if (analysis.candidateProfile.niceToHaves?.length) {
+              plainText += 'Nice-to-Haves:\n';
+              analysis.candidateProfile.niceToHaves.forEach((item: string) => {
+                plainText += `• ${item}\n`;
+              });
+              plainText += '\n';
+            }
+          }
+          
+          setPlainTextObjectives(plainText);
+        }
       }
       
       setHasGeneratedObjectives(true);
       setAnalysisStage('complete');
-      
-      // Trigger data change callback if needed  
-      // Transform objectives to the format expected
-      if (onDataChange && result.data?.objectives) {
-        const transformedObjectives = result.data.objectives.map((outcome: any) => ({
-          text: outcome.title,
-          isApproved: true,
-          fullObjective: {
-            title: outcome.title,
-            successMetrics: outcome.successMetrics
-          }
-        }));
-        
-        console.log('🎯 Calling onDataChange with objectives:', {
-          count: transformedObjectives.length,
-          objectives: transformedObjectives
-        });
-        
-        onDataChange({ coreObjectives: transformedObjectives });
-        
-        // Force immediate save by also directly saving to backend
-        // This ensures objectives are persisted even if there's a race condition
-        try {
-          const saveResponse = await fetch(`/api/shared-analysis-workflow/${shareToken}/step/4`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ coreObjectives: transformedObjectives })
-          });
-          
-          if (saveResponse.ok) {
-            console.log('✅ Objectives force-saved to backend');
-          } else {
-            console.error('❌ Failed to force-save objectives');
-          }
-        } catch (saveError) {
-          console.error('❌ Error force-saving objectives:', saveError);
-        }
-      }
       
       setTimeout(() => {
         setIsAnalysisModalOpen(false);
@@ -305,233 +398,14 @@ export function StepRoleObjectives({
           </CardContent>
         </Card>
       ) : (
-        // Display the objectives and recruitment analysis in document format
-        <div className="space-y-6">
-          {/* Display recruitment analysis document format if available */}
-          {recruitmentAnalysis ? (
-            <>
-              {/* Section 1: Why These Core Role Outcomes Were Suggested */}
-              {(recruitmentAnalysis.whyTheseSuggestions?.quotes?.length || recruitmentAnalysis.reasoningQuotes?.length) > 0 && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-xl">
-                      Why These Core Role Outcomes Were Suggested
-                    </CardTitle>
-                    <CardDescription>Key quotes from the transcript:</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-3">
-                      {(recruitmentAnalysis.whyTheseSuggestions?.quotes || recruitmentAnalysis.reasoningQuotes || []).map((quote, i) => (
-                        <div key={i} className="flex gap-3">
-                          <span className="text-gray-400 mt-1">•</span>
-                          <p className="text-sm text-gray-700 italic flex-1">"{quote}"</p>
-                        </div>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
-
-              {/* Section 2: Recruitment Challenges */}
-              {recruitmentAnalysis.recruitmentChallenges && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-xl">
-                      Recruitment Challenges
-                    </CardTitle>
-                    <CardDescription>Key Challenges:</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="space-y-4">
-                      {/* Handle both new format with challenges array and legacy array format */}
-                      {(Array.isArray(recruitmentAnalysis.recruitmentChallenges) 
-                        ? recruitmentAnalysis.recruitmentChallenges 
-                        : recruitmentAnalysis.recruitmentChallenges.challenges || []
-                      ).map((challenge, i) => (
-                        <div key={i}>
-                          <h4 className="font-semibold text-base mb-1">
-                            {challenge.challenge}:
-                          </h4>
-                          <p className="text-sm text-gray-700 ml-4">{challenge.description}</p>
-                        </div>
-                      ))}
-                    </div>
-                    {/* Display summary if available */}
-                    {typeof recruitmentAnalysis.recruitmentChallenges === 'object' && 
-                     !Array.isArray(recruitmentAnalysis.recruitmentChallenges) && 
-                     recruitmentAnalysis.recruitmentChallenges.summary && (
-                      <div className="mt-4 pt-4 border-t">
-                        <p className="text-sm text-gray-700">
-                          {recruitmentAnalysis.recruitmentChallenges.summary}
-                        </p>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              )}
-
-              {/* Section 3: Should This Be Split or One Talent? */}
-              {recruitmentAnalysis.splitRecommendation && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-xl">
-                      Should This Be Split or One Talent?
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    {/* Handle both new object format and legacy string format */}
-                    {typeof recruitmentAnalysis.splitRecommendation === 'string' ? (
-                      <p className="text-sm text-gray-700 whitespace-pre-wrap">
-                        {recruitmentAnalysis.splitRecommendation}
-                      </p>
-                    ) : (
-                      <>
-                        {/* Recommendation */}
-                        <div className="font-semibold text-base text-gray-900">
-                          Recommendation: {recruitmentAnalysis.splitRecommendation.recommendation}
-                        </div>
-                        
-                        {/* Rationale */}
-                        <div className="space-y-2">
-                          <p className="font-semibold text-sm">Rationale:</p>
-                          <p className="text-sm text-gray-700">
-                            {recruitmentAnalysis.splitRecommendation.rationale}
-                          </p>
-                        </div>
-                        
-                        {/* Factors if available */}
-                        {recruitmentAnalysis.splitRecommendation.factors && 
-                         recruitmentAnalysis.splitRecommendation.factors.length > 0 && (
-                          <div className="space-y-2">
-                            <p className="font-semibold text-sm">Key Factors:</p>
-                            <ul className="space-y-1">
-                              {recruitmentAnalysis.splitRecommendation.factors.map((factor, i) => (
-                                <li key={i} className="text-sm text-gray-700 flex gap-2">
-                                  <span className="text-gray-400">•</span>
-                                  <span>{factor}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </CardContent>
-                </Card>
-              )}
-
-              {/* Section 4: Core Role Outcomes */}
-              {recruitmentAnalysis.coreOutcomes && recruitmentAnalysis.coreOutcomes.length > 0 && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-xl">
-                      Core Role Outcomes
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-6">
-                      {recruitmentAnalysis.coreOutcomes.map((outcome, i) => (
-                        <div key={i} className="space-y-3">
-                          <h3 className="font-semibold text-base">
-                            Outcome {i + 1}: {outcome.title}
-                          </h3>
-                          <div className="space-y-2 ml-4">
-                            {outcome.successMetrics.map((metric, j) => (
-                              <div key={j} className="text-sm text-gray-700">
-                                <span className="font-medium">Success Metric {j + 1}:</span> {metric}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
-
-              {/* Ideal Candidate Profile */}
-              {recruitmentAnalysis.candidateProfile && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <Users className="w-5 h-5" />
-                      Ideal Candidate Profile
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-6">
-                      {recruitmentAnalysis.candidateProfile.mustHaves && recruitmentAnalysis.candidateProfile.mustHaves.length > 0 && (
-                        <div>
-                          <h4 className="font-semibold text-sm mb-3">Must-Haves:</h4>
-                          <div className="space-y-2">
-                            {recruitmentAnalysis.candidateProfile.mustHaves.map((item, i) => (
-                              <div key={i} className="flex items-start gap-2">
-                                <div className="w-1.5 h-1.5 rounded-full bg-green-600 mt-1.5 flex-shrink-0" />
-                                <p className="text-sm text-gray-700">{item}</p>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                      
-                      {recruitmentAnalysis.candidateProfile.niceToHaves && recruitmentAnalysis.candidateProfile.niceToHaves.length > 0 && (
-                        <div>
-                          <h4 className="font-semibold text-sm mb-3">Nice-to-Haves:</h4>
-                          <div className="space-y-2">
-                            {recruitmentAnalysis.candidateProfile.niceToHaves.map((item, i) => (
-                              <div key={i} className="flex items-start gap-2">
-                                <div className="w-1.5 h-1.5 rounded-full bg-gray-400 mt-1.5 flex-shrink-0" />
-                                <p className="text-sm text-gray-700">{item}</p>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
-            </>
-          ) : (
-            // Fallback: Display existing core objectives if recruitment analysis is not available
-            loadedObjectives.length > 0 && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Target className="w-5 h-5" />
-                    Core Role Objectives
-                  </CardTitle>
-                  <CardDescription>Key objectives identified for this role</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    {loadedObjectives.map((obj: any, i: number) => (
-                      <div key={obj.id || i} className="border-l-2 border-blue-300 pl-4">
-                        <h3 className="font-semibold text-base mb-2">
-                          {i + 1}. {obj.text || obj.objective}
-                        </h3>
-                        {obj.fullObjective && (
-                          <div className="space-y-2 mt-3">
-                            {obj.fullObjective.successMetrics && (
-                              <div className="pl-4">
-                                <p className="text-sm font-semibold text-gray-600 mb-1">Success Metrics:</p>
-                                <ul className="list-disc list-inside space-y-1">
-                                  {obj.fullObjective.successMetrics.map((metric: string, idx: number) => (
-                                    <li key={idx} className="text-sm text-gray-700">{metric}</li>
-                                  ))}
-                                </ul>
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            )
-          )}
-        </div>
+        // Display plain text objectives
+        <Card>
+          <CardContent className="pt-6">
+            <pre className="whitespace-pre-wrap font-mono text-sm leading-relaxed text-gray-800">
+              {plainTextObjectives || 'No objectives data available'}
+            </pre>
+          </CardContent>
+        </Card>
       )}
 
       {/* Action Buttons */}
