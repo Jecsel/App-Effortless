@@ -1,6 +1,20 @@
-// Plain Text Core Role Objectives Component - Clean Implementation
+// Plain Text Core Role Objectives Component - Accordion Implementation
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion';
+import { ChevronDown } from 'lucide-react';
+
+interface ObjectiveSection {
+  id: string;
+  title: string;
+  content: string;
+  defaultOpen?: boolean;
+}
 
 interface PlainTextObjectivesProps {
   shareToken: string;
@@ -16,7 +30,7 @@ export function PlainTextObjectives({
   onNext,
   onBack,
 }: PlainTextObjectivesProps) {
-  const [textContent, setTextContent] = useState<string>('');
+  const [sections, setSections] = useState<ObjectiveSection[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [hasData, setHasData] = useState(false);
 
@@ -32,9 +46,9 @@ export function PlainTextObjectives({
       const response = await fetch(`/api/shared-analysis-workflow/${shareToken}/step/4/data`);
       if (response.ok) {
         const data = await response.json();
-        const text = buildPlainText(data);
-        if (text) {
-          setTextContent(text);
+        const objectiveSections = buildSections(data);
+        if (objectiveSections.length > 0) {
+          setSections(objectiveSections);
           setHasData(true);
         }
       }
@@ -43,8 +57,8 @@ export function PlainTextObjectives({
     }
   };
 
-  const buildPlainText = (data: any): string => {
-    let text = '';
+  const buildSections = (data: any): ObjectiveSection[] => {
+    const sections: ObjectiveSection[] = [];
     
     // Look for recruitment analysis in various possible locations
     const analysis = data?.stepData?.recruitmentIntelligence || 
@@ -53,100 +67,130 @@ export function PlainTextObjectives({
                     data?.analysis ||
                     {};
     
-    // Build plain text from the data
+    // Build sections from the data
     if (analysis.whyTheseSuggestions?.quotes?.length || analysis.reasoningQuotes?.length) {
-      text += 'WHY THESE CORE ROLE OUTCOMES WERE SUGGESTED\n';
-      text += '=' .repeat(45) + '\n\n';
       const quotes = analysis.whyTheseSuggestions?.quotes || analysis.reasoningQuotes || [];
+      let content = '';
       quotes.forEach((quote: string, i: number) => {
-        text += `${i + 1}. "${quote}"\n\n`;
+        content += `${i + 1}. "${quote}"\n\n`;
       });
-      text += '\n';
+      
+      sections.push({
+        id: 'why-suggested',
+        title: 'WHY THESE CORE ROLE OUTCOMES WERE SUGGESTED',
+        content: content.trim(),
+        defaultOpen: true // First section open by default
+      });
     }
     
     if (analysis.recruitmentChallenges) {
-      text += 'RECRUITMENT CHALLENGES\n';
-      text += '=' .repeat(22) + '\n\n';
       const challenges = Array.isArray(analysis.recruitmentChallenges) 
         ? analysis.recruitmentChallenges 
         : analysis.recruitmentChallenges.challenges || [];
       
+      let content = '';
       challenges.forEach((challenge: any, i: number) => {
-        text += `Challenge ${i + 1}: ${challenge.challenge}\n`;
-        text += `Description: ${challenge.description}\n\n`;
+        content += `Challenge ${i + 1}: ${challenge.challenge}\n`;
+        content += `Description: ${challenge.description}\n\n`;
       });
-      text += '\n';
+      
+      if (content) {
+        sections.push({
+          id: 'recruitment-challenges',
+          title: 'RECRUITMENT CHALLENGES',
+          content: content.trim()
+        });
+      }
     }
     
     if (analysis.splitRecommendation) {
-      text += 'ROLE STRUCTURE RECOMMENDATION\n';
-      text += '=' .repeat(30) + '\n\n';
+      let content = '';
       
       if (typeof analysis.splitRecommendation === 'string') {
-        text += analysis.splitRecommendation + '\n\n';
+        content = analysis.splitRecommendation;
       } else {
-        text += `Recommendation: ${analysis.splitRecommendation.recommendation}\n\n`;
-        text += `Rationale: ${analysis.splitRecommendation.rationale}\n\n`;
+        content += `Recommendation: ${analysis.splitRecommendation.recommendation}\n\n`;
+        content += `Rationale: ${analysis.splitRecommendation.rationale}\n\n`;
         
         if (analysis.splitRecommendation.factors?.length) {
-          text += 'Key Factors:\n';
+          content += 'Key Factors:\n';
           analysis.splitRecommendation.factors.forEach((factor: string) => {
-            text += `- ${factor}\n`;
+            content += `- ${factor}\n`;
           });
-          text += '\n';
         }
       }
-      text += '\n';
+      
+      sections.push({
+        id: 'role-structure',
+        title: 'ROLE STRUCTURE RECOMMENDATION',
+        content: content.trim()
+      });
     }
     
     if (analysis.coreOutcomes?.length) {
-      text += 'CORE ROLE OUTCOMES\n';
-      text += '=' .repeat(18) + '\n\n';
+      let content = '';
       analysis.coreOutcomes.forEach((outcome: any, i: number) => {
-        text += `OUTCOME ${i + 1}: ${outcome.title}\n`;
-        text += '-'.repeat(50) + '\n';
+        content += `OUTCOME ${i + 1}: ${outcome.title}\n`;
+        content += '-'.repeat(50) + '\n';
         if (outcome.successMetrics?.length) {
-          text += 'Success Metrics:\n';
+          content += 'Success Metrics:\n';
           outcome.successMetrics.forEach((metric: string, j: number) => {
-            text += `  ${j + 1}. ${metric}\n`;
+            content += `  ${j + 1}. ${metric}\n`;
           });
         }
-        text += '\n';
+        content += '\n';
       });
-      text += '\n';
+      
+      sections.push({
+        id: 'core-outcomes',
+        title: 'CORE ROLE OUTCOMES',
+        content: content.trim()
+      });
     }
     
     if (analysis.candidateProfile) {
-      text += 'IDEAL CANDIDATE PROFILE\n';
-      text += '=' .repeat(23) + '\n\n';
+      let content = '';
       
       if (analysis.candidateProfile.mustHaves?.length) {
-        text += 'Must-Have Qualifications:\n';
+        content += 'Must-Have Qualifications:\n';
         analysis.candidateProfile.mustHaves.forEach((item: string) => {
-          text += `* ${item}\n`;
+          content += `* ${item}\n`;
         });
-        text += '\n';
+        content += '\n';
       }
       
       if (analysis.candidateProfile.niceToHaves?.length) {
-        text += 'Nice-to-Have Qualifications:\n';
+        content += 'Nice-to-Have Qualifications:\n';
         analysis.candidateProfile.niceToHaves.forEach((item: string) => {
-          text += `* ${item}\n`;
+          content += `* ${item}\n`;
         });
-        text += '\n';
+      }
+      
+      if (content) {
+        sections.push({
+          id: 'candidate-profile',
+          title: 'IDEAL CANDIDATE PROFILE',
+          content: content.trim()
+        });
       }
     }
     
     // Fallback to old format if needed
-    if (!text && data.coreObjectives?.length > 0) {
-      text = 'CORE ROLE OBJECTIVES\n';
-      text += '=' .repeat(20) + '\n\n';
+    if (sections.length === 0 && data.coreObjectives?.length > 0) {
+      let content = '';
       data.coreObjectives.forEach((obj: any, i: number) => {
-        text += `${i + 1}. ${obj.text || obj.objective}\n`;
+        content += `${i + 1}. ${obj.text || obj.objective}\n`;
+      });
+      
+      sections.push({
+        id: 'core-objectives',
+        title: 'CORE ROLE OBJECTIVES',
+        content: content.trim(),
+        defaultOpen: true
       });
     }
     
-    return text;
+    return sections;
   };
 
   const handleGenerateObjectives = async () => {
@@ -177,67 +221,61 @@ export function PlainTextObjectives({
     }
   };
 
+  // Determine which sections should be open by default
+  const getDefaultValue = () => {
+    const defaultOpen = sections
+      .filter(s => s.defaultOpen)
+      .map(s => s.id);
+    return defaultOpen.length > 0 ? defaultOpen : [sections[0]?.id].filter(Boolean);
+  };
+
   return (
-    <div style={{ padding: '20px', maxWidth: '900px', margin: '0 auto' }}>
+    <div className="w-full max-w-4xl mx-auto px-6 py-8">
       {/* Main content area */}
       {!hasData ? (
-        <div style={{ 
-          background: '#fff', 
-          border: '1px solid #ddd', 
-          borderRadius: '8px', 
-          padding: '40px',
-          textAlign: 'center' 
-        }}>
-          <h3 style={{ fontSize: '18px', marginBottom: '10px' }}>
+        <div className="bg-white border border-gray-200 rounded-lg p-12 text-center">
+          <h3 className="text-lg font-semibold mb-3">
             No Objectives Generated Yet
           </h3>
-          <p style={{ color: '#666', marginBottom: '20px' }}>
+          <p className="text-gray-600 mb-6">
             Click the button below to analyze your transcript
           </p>
           <Button 
             onClick={handleGenerateObjectives}
             disabled={isGenerating}
-            style={{ minWidth: '200px' }}
+            className="min-w-[200px]"
           >
             {isGenerating ? 'Generating...' : 'Generate Objectives'}
           </Button>
         </div>
       ) : (
-        <div style={{ 
-          background: '#f8f9fa', 
-          border: '1px solid #dee2e6', 
-          borderRadius: '8px', 
-          padding: '20px',
-          marginBottom: '20px'
-        }}>
-          <pre style={{ 
-            fontFamily: 'monospace', 
-            fontSize: '12px', 
-            lineHeight: '1.6',
-            whiteSpace: 'pre-wrap',
-            wordWrap: 'break-word',
-            margin: 0,
-            color: '#333'
-          }}>
-            {textContent}
-          </pre>
+        <div className="bg-gray-50 border border-gray-200 rounded-lg">
+          <Accordion 
+            type="multiple" 
+            defaultValue={getDefaultValue()}
+            className="w-full"
+          >
+            {sections.map((section) => (
+              <AccordionItem 
+                key={section.id} 
+                value={section.id}
+                className="border-b border-gray-200 last:border-0"
+              >
+                <AccordionTrigger className="px-6 py-4 hover:bg-gray-100 transition-colors">
+                  <span className="text-left font-mono text-sm uppercase tracking-wider text-gray-700">
+                    {section.title}
+                  </span>
+                </AccordionTrigger>
+                <AccordionContent className="px-6 py-4 bg-white">
+                  <pre className="font-mono text-xs leading-relaxed whitespace-pre-wrap break-words text-gray-800">
+                    {section.content}
+                  </pre>
+                </AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
         </div>
       )}
-
-      {/* Navigation buttons */}
-      <div style={{ 
-        display: 'flex', 
-        justifyContent: 'space-between', 
-        paddingTop: '20px',
-        borderTop: '1px solid #ddd' 
-      }}>
-        <Button variant="outline" onClick={onBack}>
-          Back
-        </Button>
-        <Button onClick={onNext} disabled={!hasData}>
-          Continue
-        </Button>
-      </div>
     </div>
   );
 }
