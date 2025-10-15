@@ -75,7 +75,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const [aiMetadata, setAiMetadata] = useState<Record<string, any>>({});
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisProgress, setAnalysisProgress] = useState<{
-    stage: 'initializing' | 'analyzing' | 'complete';
+    stage: 'initializing' | 'analyzing' | 'complete' | 'error';
     currentStep: number;
     totalSteps: number;
     message: string;
@@ -85,6 +85,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     totalSteps: 4,
     message: ''
   });
+  const [keyTasksGenerationError, setKeyTasksGenerationError] = useState<string | null>(null);
   const [isCompleting, setIsCompleting] = useState(false);
   const [showThankYou, setShowThankYou] = useState(false);
   const [dataInitialized, setDataInitialized] = useState(false);
@@ -2117,6 +2118,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const triggerKeyTasksAnalysis = useCallback(async () => {
     setIsAnalyzing(true);
     setAnalysisType('keyTasks'); // Set explicit type for key tasks
+    setKeyTasksGenerationError(null); // Reset any previous error
     
     // Show initial progress
     setAnalysisProgress({
@@ -2243,6 +2245,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         message: 'Failed to generate key tasks'
       });
       
+      setKeyTasksGenerationError(errorMessage);
       setIsAnalyzing(false);
     }
   }, [shareToken, responses, saveCurrentSection, toast]);
@@ -3616,6 +3619,21 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           hideNavigation={currentQuestion.id === 'objectives'}
         >
           {renderInput()}
+          
+          {/* Show retry button if key tasks generation failed on objectives step */}
+          {currentQuestion.id === 'objectives' && keyTasksGenerationError && (
+            <div className="mt-6 p-4 bg-red-50 border border-red-200 rounded-lg">
+              <p className="text-sm text-red-800 mb-3">{keyTasksGenerationError}</p>
+              <Button
+                onClick={triggerKeyTasksAnalysis}
+                variant="default"
+                className="bg-red-600 hover:bg-red-700"
+              >
+                <RefreshCw className="w-4 h-4 mr-2" />
+                Retry Key Tasks Generation
+              </Button>
+            </div>
+          )}
         </TypeformStepWrapper>
       )}
       
