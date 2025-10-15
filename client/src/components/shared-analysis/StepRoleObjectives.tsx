@@ -1,4 +1,4 @@
-// Step 4: Role Objectives - Plain Text Display
+// Step 4: Role Objectives - Plain Text Display v2
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -369,7 +369,7 @@ export function StepRoleObjectives({
 
       {!hasGeneratedObjectives ? (
         // Generate button when no objectives exist
-        <Card>
+        <Card key={`generate-${Date.now()}`}>
           <CardContent className="pt-6">
             <div className="text-center py-12">
               <Target className="w-12 h-12 mx-auto mb-4 text-gray-400" />
@@ -398,12 +398,14 @@ export function StepRoleObjectives({
           </CardContent>
         </Card>
       ) : (
-        // Display plain text objectives
-        <Card>
+        // Display as PLAIN TEXT - No fancy formatting, just simple text output
+        <Card key={`plaintext-${Date.now()}`}>
           <CardContent className="pt-6">
-            <pre className="whitespace-pre-wrap font-mono text-sm leading-relaxed text-gray-800">
-              {plainTextObjectives || 'No objectives data available'}
-            </pre>
+            <div className="bg-gray-50 p-6 rounded border border-gray-200">
+              <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-gray-800 overflow-x-auto">
+                {plainTextObjectives || 'No objectives data available'}
+              </pre>
+            </div>
           </CardContent>
         </Card>
       )}
