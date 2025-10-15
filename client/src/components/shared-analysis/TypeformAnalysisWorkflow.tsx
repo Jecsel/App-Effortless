@@ -75,7 +75,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const [aiMetadata, setAiMetadata] = useState<Record<string, any>>({});
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisProgress, setAnalysisProgress] = useState<{
-    stage: 'initializing' | 'analyzing' | 'complete' | 'error';
+    stage: 'initializing' | 'analyzing' | 'complete';
     currentStep: number;
     totalSteps: number;
     message: string;
@@ -85,7 +85,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
     totalSteps: 4,
     message: ''
   });
-  const [keyTasksGenerationError, setKeyTasksGenerationError] = useState<string | null>(null);
   const [isCompleting, setIsCompleting] = useState(false);
   const [showThankYou, setShowThankYou] = useState(false);
   const [dataInitialized, setDataInitialized] = useState(false);
@@ -2118,7 +2117,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const triggerKeyTasksAnalysis = useCallback(async () => {
     setIsAnalyzing(true);
     setAnalysisType('keyTasks'); // Set explicit type for key tasks
-    setKeyTasksGenerationError(null); // Reset any previous error
     
     // Show initial progress
     setAnalysisProgress({
@@ -2151,11 +2149,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       // Save current section data first
       await saveCurrentSection();
       
-      // Call backend to generate Key Tasks with timeout
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 second timeout
-      
-      const response = await fetch(`/api/shared-analysis-workflow/${shareToken}/generate-tasks`, {
+      // Call backend to generate Key Tasks
+      const response = await fetch(`/api/shared-workflow/${shareToken}/generate-tasks`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2166,16 +2161,11 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             coreObjectives: responses.coreObjectives || responses.objectives || [],
             objectives: responses.objectives || responses.coreObjectives || []
           }
-        }),
-        signal: controller.signal
+        })
       });
-      
-      clearTimeout(timeoutId);
 
       if (!response.ok) {
-        const errorData = await response.json();
-        console.error('Failed to generate key tasks:', errorData);
-        throw new Error(errorData.message || 'Failed to generate key tasks');
+        throw new Error('Failed to generate key tasks');
       }
 
       const result = await response.json();
@@ -2220,32 +2210,11 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       }
     } catch (error) {
       console.error('Failed to generate key tasks:', error);
-      
-      let errorMessage = 'Failed to generate Key Tasks. Please try again.';
-      if (error instanceof Error) {
-        if (error.name === 'AbortError') {
-          errorMessage = 'The request took too long and timed out. Please try again.';
-        } else if (error.message.includes('AI service quota')) {
-          errorMessage = 'AI service is temporarily unavailable. Please try again in a moment.';
-        } else if (error.message) {
-          errorMessage = error.message;
-        }
-      }
-      
       toast({
         title: 'Error',
-        description: errorMessage,
+        description: 'Failed to generate Key Tasks. Please try again.',
         variant: 'destructive'
       });
-      
-      setAnalysisProgress({
-        stage: 'error',
-        currentStep: 3,
-        totalSteps: 4,
-        message: 'Failed to generate key tasks'
-      });
-      
-      setKeyTasksGenerationError(errorMessage);
       setIsAnalyzing(false);
     }
   }, [shareToken, responses, saveCurrentSection, toast]);
@@ -3619,21 +3588,6 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           hideNavigation={currentQuestion.id === 'objectives'}
         >
           {renderInput()}
-          
-          {/* Show retry button if key tasks generation failed on objectives step */}
-          {currentQuestion.id === 'objectives' && keyTasksGenerationError && (
-            <div className="mt-6 p-4 bg-red-50 border border-red-200 rounded-lg">
-              <p className="text-sm text-red-800 mb-3">{keyTasksGenerationError}</p>
-              <Button
-                onClick={triggerKeyTasksAnalysis}
-                variant="default"
-                className="bg-red-600 hover:bg-red-700"
-              >
-                <RefreshCw className="w-4 h-4 mr-2" />
-                Retry Key Tasks Generation
-              </Button>
-            </div>
-          )}
         </TypeformStepWrapper>
       )}
       
@@ -3643,10 +3597,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           isOpen={isAnalyzing}
           onClose={() => setIsAnalyzing(false)}
           analysisProgress={(analysisProgress.currentStep / analysisProgress.totalSteps) * 100}
-          analysisStage={analysisProgress.stage === 'complete' ? 'complete' : 
-                        analysisProgress.stage === 'error' ? 'error' : 'analyzing'}
+          analysisStage={analysisProgress.stage === 'complete' ? 'complete' : 'analyzing'}
           analysisType={analysisType} // Use explicit analysisType state
-          error={keyTasksGenerationError}
         />
       )}
       
