@@ -179,13 +179,6 @@ export function PlainTextObjectives({
 
   return (
     <div style={{ padding: '20px', maxWidth: '900px', margin: '0 auto' }}>
-      {/* Simple header */}
-      <div style={{ textAlign: 'center', marginBottom: '30px' }}>
-        <h2 style={{ fontSize: '24px', fontWeight: 'bold' }}>
-          Core Role Objectives
-        </h2>
-      </div>
-
       {/* Main content area */}
       {!hasData ? (
         <div style={{ 
