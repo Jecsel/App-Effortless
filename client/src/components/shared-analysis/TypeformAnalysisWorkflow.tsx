@@ -2149,8 +2149,11 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       // Save current section data first
       await saveCurrentSection();
       
-      // Call backend to generate Key Tasks
-      const response = await fetch(`/api/shared-workflow/${shareToken}/generate-tasks`, {
+      // Call backend to generate Key Tasks with timeout
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 second timeout
+      
+      const response = await fetch(`/api/shared-analysis-workflow/${shareToken}/generate-tasks`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2161,11 +2164,16 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             coreObjectives: responses.coreObjectives || responses.objectives || [],
             objectives: responses.objectives || responses.coreObjectives || []
           }
-        })
+        }),
+        signal: controller.signal
       });
+      
+      clearTimeout(timeoutId);
 
       if (!response.ok) {
-        throw new Error('Failed to generate key tasks');
+        const errorData = await response.json();
+        console.error('Failed to generate key tasks:', errorData);
+        throw new Error(errorData.message || 'Failed to generate key tasks');
       }
 
       const result = await response.json();
@@ -2210,11 +2218,31 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       }
     } catch (error) {
       console.error('Failed to generate key tasks:', error);
+      
+      let errorMessage = 'Failed to generate Key Tasks. Please try again.';
+      if (error instanceof Error) {
+        if (error.name === 'AbortError') {
+          errorMessage = 'The request took too long and timed out. Please try again.';
+        } else if (error.message.includes('AI service quota')) {
+          errorMessage = 'AI service is temporarily unavailable. Please try again in a moment.';
+        } else if (error.message) {
+          errorMessage = error.message;
+        }
+      }
+      
       toast({
         title: 'Error',
-        description: 'Failed to generate Key Tasks. Please try again.',
+        description: errorMessage,
         variant: 'destructive'
       });
+      
+      setAnalysisProgress({
+        stage: 'error',
+        currentStep: 3,
+        totalSteps: 4,
+        message: 'Failed to generate key tasks'
+      });
+      
       setIsAnalyzing(false);
     }
   }, [shareToken, responses, saveCurrentSection, toast]);
