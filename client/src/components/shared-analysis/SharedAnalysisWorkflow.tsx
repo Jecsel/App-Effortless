@@ -21,7 +21,7 @@ import { Step5VideoModal } from './Step5VideoModal';
 import { StepPersonalProfile } from './StepPersonalProfile';
 import { StepBusinessCore } from './StepBusinessCore';
 import { StepOperationalInsights } from './StepOperationalInsights';
-import { StepRoleObjectives } from './StepRoleObjectives';
+import { PlainTextObjectives } from './PlainTextObjectives';
 import { StepKeyTasks } from './StepKeyTasks';
 import { StepFinalReview } from './StepFinalReview';
 
@@ -1531,15 +1531,11 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       
       case 4:
         return (
-          <StepRoleObjectives
+          <PlainTextObjectives
             shareToken={shareToken}
             meetingId={meetingId}
-            initialData={currentStepData}
-            onDataChange={(data: any) => handleStepDataChange(4, data)}
             onNext={nextStep}
             onBack={previousStep}
-            isLoading={isAnalyzing}
-            analysisStatus={analysisStatuses[4] || 'idle'}
           />
         );
       
