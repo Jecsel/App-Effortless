@@ -1,6 +1,6 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
-import { Check } from 'lucide-react';
+import { Check, Brain } from 'lucide-react';
 
 interface TypeformProgressBarProps {
   currentStep: number;
@@ -48,8 +48,9 @@ export function TypeformProgressBar({
               <div className="text-gray-400">•</div>
             )}
             {contactEmail && (
-              <div className="text-sm text-gray-600">
+              <div className="text-sm text-gray-600 flex items-center gap-1">
                 {contactEmail}
+                <Brain className="w-4 h-4 text-gray-500" />
               </div>
             )}
           </div>
