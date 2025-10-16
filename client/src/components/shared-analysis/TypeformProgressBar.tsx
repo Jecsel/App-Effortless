@@ -23,6 +23,7 @@ interface TypeformProgressBarProps {
   contactName?: string;
   contactEmail?: string;
   responses?: any; // Response data from the form
+  onCreateCoreRoleOutcomes?: () => void; // Callback to trigger analysis and navigate
 }
 
 export function TypeformProgressBar({ 
@@ -32,7 +33,8 @@ export function TypeformProgressBar({
   className,
   contactName,
   contactEmail,
-  responses
+  responses,
+  onCreateCoreRoleOutcomes
 }: TypeformProgressBarProps) {
   const progress = Math.round((currentStep / totalSteps) * 100);
   const [showFieldsModal, setShowFieldsModal] = useState(false);
@@ -326,10 +328,9 @@ export function TypeformProgressBar({
             <Button 
               onClick={() => {
                 setShowFieldsModal(false);
-                // Navigate to Key Tasks or trigger the action to create core role outcomes
-                const keyTasksTab = document.querySelector('[data-testid="tab-key-tasks"]') as HTMLElement;
-                if (keyTasksTab) {
-                  keyTasksTab.click();
+                // Trigger the analysis and navigate to Core Role Objectives
+                if (onCreateCoreRoleOutcomes) {
+                  onCreateCoreRoleOutcomes();
                 }
               }}
               className="bg-blue-600 hover:bg-blue-700 text-white"

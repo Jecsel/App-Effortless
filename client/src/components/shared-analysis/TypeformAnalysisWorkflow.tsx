@@ -3560,6 +3560,22 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         contactName={responses.step1?.fullName || ''}
         contactEmail={responses.step1?.email || ''}
         responses={responses}
+        onCreateCoreRoleOutcomes={async () => {
+          // Find the objectives question index
+          const objectivesIndex = questions.findIndex(q => q.id === 'objectives');
+          if (objectivesIndex >= 0) {
+            // Set to the last question of Step 3 to trigger progressive analysis
+            const goals12MonthsIndex = questions.findIndex(q => q.id === 'goals12Months');
+            if (goals12MonthsIndex >= 0) {
+              setCurrentQuestionIndex(goals12MonthsIndex);
+              // Wait a moment then trigger the progression to objectives
+              setTimeout(async () => {
+                await triggerProgressiveAnalysis();
+                // The analysis will automatically advance to objectives when complete
+              }, 100);
+            }
+          }
+        }}
       />
       
       {/* Add spacing to prevent content from hiding under fixed header */}
