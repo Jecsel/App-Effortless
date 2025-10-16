@@ -8616,7 +8616,7 @@ router.post("/:token/generate-objectives", async (req, res) => {
 router.post("/:token/generate-tasks", async (req, res) => {
   try {
     const { token } = req.params;
-    const { step1Data, step2Data, step3Data, step4Data } = req.body;
+    const { step4Data } = req.body;
 
     SharedAnalysisLogger.info(
       "Generating key tasks from confirmed objectives",
@@ -8680,142 +8680,32 @@ router.post("/:token/generate-tasks", async (req, res) => {
       });
     }
 
-    // Build Phase1 and Phase2 data structures
-    const phase1Data = {
-      personalProfile: step1Data || {
-        fullName: data.fullName || "",
-        passions:
-          typeof data.passions === "string" && data.passions
-            ? data.passions.split(",").map((p: string) => p.trim())
-            : [],
-        personalityTraits:
-          typeof data.personality === "string" && data.personality
-            ? data.personality.split(",").map((p: string) => p.trim())
-            : [],
-        techComfortLevel: data.techComfortLevel || "intermediate",
-        freeTimeActivities:
-          typeof data.freeTimeActivities === "string" && data.freeTimeActivities
-            ? data.freeTimeActivities.split(",").map((a: string) => a.trim())
-            : [],
-        currentReading:
-          typeof data.currentReading === "string" && data.currentReading
-            ? data.currentReading.split(",").map((r: string) => r.trim())
-            : [],
-        confidenceScore: 80,
-        keyQuotes: [],
-      },
-      businessIntelligence: step2Data || {
-        industryType: Array.isArray(data.industryType) ? data.industryType : [],
-        businessDescription: data.businessDescription || "",
-        primaryClientTypes: Array.isArray(data.primaryClientTypes)
-          ? data.primaryClientTypes
-          : [],
-        coreCompanyValues: Array.isArray(data.coreCompanyValues)
-          ? data.coreCompanyValues
-          : [],
-        businessRunningLength: data.businessRunningLength || "",
-        currentSoftwareTools: Array.isArray(data.currentSoftwareTools)
-          ? data.currentSoftwareTools
-          : [],
-        website: data.website || "",
-        socialPages: Array.isArray(data.socialPages) ? data.socialPages : [],
-        confidenceScore: 80,
-        keyQuotes: [],
-      },
-      goalsAndChallenges: step3Data ? step3Data : {
-        twelveMonthGoals: (() => {
-          // Check step3Data first if it exists
-          if (step3Data?.goals12Months) {
-            if (Array.isArray(step3Data.goals12Months)) {
-              return step3Data.goals12Months.map((goal: any) => ({
-                goal: typeof goal === "string" ? goal : goal.goal,
-                priority: "high",
-                source: "transcript",
-              }));
-            }
-          }
-          // Fall back to data
-          if (Array.isArray(data?.goals12Months)) {
-            return data.goals12Months.map((goal: any) => ({
-              goal: typeof goal === "string" ? goal : goal.goal,
-              priority: "high",
-              source: "transcript",
-            }));
-          }
-          if (typeof data?.goals12Months === "string" && data.goals12Months) {
-            return data.goals12Months.split(",").map((g: string) => ({
-              goal: g.trim(),
-              priority: "high",
-              source: "transcript",
-            }));
-          }
-          return [];
-        })(),
-        currentChallenges: (() => {
-          // Check step3Data first if it exists
-          if (step3Data?.currentChallenges) {
-            if (Array.isArray(step3Data.currentChallenges)) {
-              return step3Data.currentChallenges.map((challenge: any) => ({
-                challenge:
-                  typeof challenge === "string"
-                    ? challenge
-                    : challenge.challenge || challenge.title,
-                impact: "high",
-                source: "transcript",
-              }));
-            }
-          }
-          // Fall back to data
-          if (Array.isArray(data?.currentChallenges)) {
-            return data.currentChallenges.map((challenge: any) => ({
-              challenge:
-                typeof challenge === "string"
-                  ? challenge
-                  : challenge.challenge || challenge.title,
-              impact: "high",
-              source: "transcript",
-            }));
-          }
-          if (typeof data?.currentChallenges === "string" && data.currentChallenges) {
-            return data.currentChallenges.split(",").map((c: string) => ({
-              challenge: c.trim(),
-              impact: "high",
-              source: "transcript",
-            }));
-          }
-          return [];
-        })(),
-        confidenceScore: 85,
-        keyQuotes: [],
-      },
-      overallConfidence: 80,
-    };
-
-    // Build Phase2 data from confirmed objectives
-    const phase2Data = {
+    // Build simplified data structure with just objectives
+    const objectivesData = {
       coreRoleObjectives: objectives.map((obj: any) => {
         const fullObj = obj.fullObjective || obj;
         return {
-          keyPriority:
-            fullObj.keyPriority || obj.text?.split(":")[0] || "Objective",
+          text: obj.text || fullObj.keyPriority || "Objective",
+          keyPriority: fullObj.keyPriority || obj.text?.split(":")[0] || "Objective",
           coreResponsibilities: fullObj.coreResponsibilities || [],
           successMetrics: fullObj.successMetrics || [],
+          category: fullObj.category || "operational",
+          confidence: fullObj.confidence || 0.85
         };
       }),
     };
 
-    // Generate Core Role Outcomes using the progressive analysis service
-    SharedAnalysisLogger.info("Calling progressiveAnalysisService.analyzePhase3", {
-      phase1Keys: Object.keys(phase1Data),
-      phase2ObjectivesCount: phase2Data.coreRoleObjectives?.length || 0,
+    // Generate Core Role Outcomes using only objectives
+    SharedAnalysisLogger.info("Calling progressiveAnalysisService.generateTasksFromObjectives", {
+      objectivesCount: objectivesData.coreRoleObjectives?.length || 0,
       transcriptLength: transcript[0].rawText?.length || 0
     });
 
     let coreOutcomesResult;
     try {
-      const phase3Analysis = await progressiveAnalysisService.analyzePhase3(
-        phase1Data,
-        phase2Data,
+      // Call a simplified version that only uses objectives
+      const phase3Analysis = await progressiveAnalysisService.generateTasksFromObjectives(
+        objectivesData,
         transcript[0].rawText || ""
       );
 
