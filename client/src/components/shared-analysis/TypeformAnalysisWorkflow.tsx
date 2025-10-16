@@ -2200,13 +2200,11 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           message: 'Analysis complete! Advancing to Key Tasks...'
         });
         
-        // Auto-advance to the Key Tasks question (find it dynamically)
+        // Auto-advance to the next question (which should be Key Tasks)
         setTimeout(() => {
-          const keyTasksIndex = questions.findIndex(q => q.id === 'keyTasks');
-          if (keyTasksIndex >= 0) {
-            setCurrentQuestionIndex(keyTasksIndex);
-          }
           setIsAnalyzing(false);
+          // Simply advance to the next question
+          setCurrentQuestionIndex(prev => prev + 1);
         }, 2500); // Show success state for 2.5 seconds before advancing
       }
     } catch (error) {
