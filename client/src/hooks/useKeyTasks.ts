@@ -154,23 +154,18 @@ export function useKeyTasks(shareToken: string): UseKeyTasksResult {
     }
   };
   
-  // Fetch all previous step data in parallel
-  const fetchAllStepData = async (): Promise<Record<string, any>> => {
-    const stepPromises = [1, 2, 3, 4].map(async (step) => {
-      try {
-        const response = await fetch(`/api/shared-workflow/${shareToken}/step/${step}/data`);
-        if (response.ok) {
-          const data = await response.json();
-          return { [`step${step}Data`]: data.stepData || data };
-        }
-      } catch (error) {
-        console.error(`Failed to fetch step ${step} data:`, error);
+  // Fetch only Step 4 data (Core Role Objectives)
+  const fetchObjectivesData = async (): Promise<Record<string, any>> => {
+    try {
+      const response = await fetch(`/api/shared-workflow/${shareToken}/step/4/data`);
+      if (response.ok) {
+        const data = await response.json();
+        return { step4Data: data.stepData || data };
       }
-      return { [`step${step}Data`]: {} };
-    });
-    
-    const results = await Promise.all(stepPromises);
-    return results.reduce((acc, curr) => ({ ...acc, ...curr }), {});
+    } catch (error) {
+      console.error('Failed to fetch objectives data:', error);
+    }
+    return { step4Data: {} };
   };
   
   // Generate key tasks based on all previous data
@@ -187,14 +182,14 @@ export function useKeyTasks(shareToken: string): UseKeyTasksResult {
     setIsGenerating(true);
     
     try {
-      // Fetch all step data in parallel for better performance
-      const stepsData = await fetchAllStepData();
+      // Fetch only Step 4 data (Core Role Objectives)
+      const objectivesData = await fetchObjectivesData();
       
-      // Generate key tasks based on all previous data
+      // Generate key tasks based on objectives only
       const response = await fetch(`/api/shared-workflow/${shareToken}/generate-tasks`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(stepsData)
+        body: JSON.stringify(objectivesData)
       });
       
       if (response.ok) {
