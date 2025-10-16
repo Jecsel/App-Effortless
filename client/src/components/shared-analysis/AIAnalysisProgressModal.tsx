@@ -165,7 +165,7 @@ export const AIAnalysisProgressModal: React.FC<AIAnalysisProgressModalProps> = (
             <span>Watch This Brief Introduction</span>
           </DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground">
-            BuildersVA Strategy Session (APB) - Toby Searle
+            Processing Meeting Analysis
           </DialogDescription>
         </DialogHeader>
 
