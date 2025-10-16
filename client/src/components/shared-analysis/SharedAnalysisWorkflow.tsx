@@ -1787,7 +1787,8 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         workflowData={null} // Step 6 doesn't load data anymore
       />
       
-      {/* Step 4 Video Modal - Core Role Objectives */}
+      {/* Video modals disabled - Using plain text workflow for Steps 4 & 5 */}
+      {/* Step 4 Video Modal - Core Role Objectives 
       <Step4VideoModal
         isOpen={showStep4VideoModal}
         onClose={() => setShowStep4VideoModal(false)}
@@ -1816,8 +1817,9 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           // Note: Step 4 analysis is already handled by the video modal itself
         }}
       />
+      */}
       
-      {/* Step 5 Video Modal - Key Tasks */}
+      {/* Step 5 Video Modal - Key Tasks
       <Step5VideoModal
         isOpen={showStep5VideoModal}
         onClose={() => setShowStep5VideoModal(false)}
@@ -1846,6 +1848,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
           // Note: Step 5 analysis is already handled by the video modal itself
         }}
       />
+      */}
     </div>
   );
 }
