@@ -224,83 +224,90 @@ export function TypeformProgressBar({
                 <div>
                   <h3 className="font-semibold text-lg mb-3 text-blue-600">Step 3: Operational Insights</h3>
                   <div className="space-y-2 pl-4">
-                    {/* Current Challenges (moved from Step 2) */}
-                    {responses.step3.currentChallenges && responses.step3.currentChallenges.length > 0 && (
-                      <div>
-                        <span className="font-medium">Current Challenges:</span> {responses.step3.currentChallenges.join(', ')}
-                      </div>
-                    )}
+                    {/* Current Challenges */}
+                    <div>
+                      <span className="font-medium">Current Challenges:</span> {
+                        Array.isArray(responses.step3.currentChallenges) && responses.step3.currentChallenges.length > 0
+                          ? responses.step3.currentChallenges.join(', ')
+                          : typeof responses.step3.currentChallenges === 'string' && responses.step3.currentChallenges
+                          ? responses.step3.currentChallenges
+                          : <span className="text-gray-400">Not provided</span>
+                      }
+                    </div>
                     
                     {/* Time Allocation */}
-                    {responses.step3.timeAllocation && (
-                      <div>
-                        <span className="font-medium">Time Allocation:</span>
-                        <div className="pl-4 mt-1 text-sm">
-                          {responses.step3.timeAllocation.adminWork !== undefined && (
-                            <div>Admin Work: {responses.step3.timeAllocation.adminWork}%</div>
-                          )}
-                          {responses.step3.timeAllocation.clientWork !== undefined && (
-                            <div>Client Work: {responses.step3.timeAllocation.clientWork}%</div>
-                          )}
-                          {responses.step3.timeAllocation.businessDevelopment !== undefined && (
-                            <div>Business Development: {responses.step3.timeAllocation.businessDevelopment}%</div>
-                          )}
-                          {responses.step3.timeAllocation.other !== undefined && (
-                            <div>Other: {responses.step3.timeAllocation.other}%</div>
-                          )}
+                    <div>
+                      <span className="font-medium">Time Allocation:</span>
+                      <div className="pl-4 mt-1 text-sm">
+                        <div>Admin Work: {responses.step3.timeAllocation?.adminWork !== undefined 
+                          ? `${responses.step3.timeAllocation.adminWork}%` 
+                          : <span className="text-gray-400">Not provided</span>}
+                        </div>
+                        <div>Client Work: {responses.step3.timeAllocation?.clientWork !== undefined 
+                          ? `${responses.step3.timeAllocation.clientWork}%` 
+                          : <span className="text-gray-400">Not provided</span>}
+                        </div>
+                        <div>Business Development: {responses.step3.timeAllocation?.businessDevelopment !== undefined 
+                          ? `${responses.step3.timeAllocation.businessDevelopment}%` 
+                          : <span className="text-gray-400">Not provided</span>}
+                        </div>
+                        <div>Other: {responses.step3.timeAllocation?.other !== undefined 
+                          ? `${responses.step3.timeAllocation.other}%` 
+                          : <span className="text-gray-400">Not provided</span>}
                         </div>
                       </div>
-                    )}
+                    </div>
                     
                     {/* Team Structure */}
-                    {responses.step3.teamStructure && (
-                      <div>
-                        <span className="font-medium">Team Structure:</span>
-                        <div className="pl-4 mt-1 text-sm">
-                          {responses.step3.teamStructure.totalEmployees !== undefined && (
-                            <div>Total Employees: {responses.step3.teamStructure.totalEmployees}</div>
-                          )}
-                          {responses.step3.teamStructure.teamDescription && (
-                            <div className="mt-1">{responses.step3.teamStructure.teamDescription}</div>
-                          )}
+                    <div>
+                      <span className="font-medium">Team Structure:</span>
+                      <div className="pl-4 mt-1 text-sm">
+                        <div>Total Employees: {responses.step3.teamStructure?.totalEmployees !== undefined 
+                          ? responses.step3.teamStructure.totalEmployees 
+                          : <span className="text-gray-400">Not provided</span>}
+                        </div>
+                        <div className="mt-1">Description: {responses.step3.teamStructure?.teamDescription 
+                          || <span className="text-gray-400">Not provided</span>}
                         </div>
                       </div>
-                    )}
+                    </div>
                     
                     {/* Busy Impact Ratings */}
-                    {responses.step3.busyImpact && (
-                      <div>
-                        <span className="font-medium">Business Performance Rating:</span>
-                        <div className="pl-4 mt-1 text-sm">
-                          {responses.step3.busyImpact.clientSupport !== undefined && (
-                            <div>Client Support: {responses.step3.busyImpact.clientSupport}/5</div>
-                          )}
-                          {responses.step3.busyImpact.invoicing !== undefined && (
-                            <div>Invoicing: {responses.step3.busyImpact.invoicing}/5</div>
-                          )}
-                          {responses.step3.busyImpact.bookKeeping !== undefined && (
-                            <div>Bookkeeping: {responses.step3.busyImpact.bookKeeping}/5</div>
-                          )}
-                          {responses.step3.busyImpact.meetings !== undefined && (
-                            <div>Meetings: {responses.step3.busyImpact.meetings}/5</div>
-                          )}
-                          {responses.step3.busyImpact.compliance !== undefined && (
-                            <div>Compliance: {responses.step3.busyImpact.compliance}/5</div>
-                          )}
-                          {responses.step3.busyImpact.projectManagement !== undefined && (
-                            <div>Project Management: {responses.step3.busyImpact.projectManagement}/5</div>
-                          )}
+                    <div>
+                      <span className="font-medium">Business Performance Rating:</span>
+                      <div className="pl-4 mt-1 text-sm">
+                        <div>Client Support: {responses.step3.busyImpact?.clientSupport !== undefined 
+                          ? `${responses.step3.busyImpact.clientSupport}/5` 
+                          : <span className="text-gray-400">Not provided</span>}
+                        </div>
+                        <div>Invoicing: {responses.step3.busyImpact?.invoicing !== undefined 
+                          ? `${responses.step3.busyImpact.invoicing}/5` 
+                          : <span className="text-gray-400">Not provided</span>}
+                        </div>
+                        <div>Bookkeeping: {responses.step3.busyImpact?.bookKeeping !== undefined 
+                          ? `${responses.step3.busyImpact.bookKeeping}/5` 
+                          : <span className="text-gray-400">Not provided</span>}
+                        </div>
+                        <div>Meetings: {responses.step3.busyImpact?.meetings !== undefined 
+                          ? `${responses.step3.busyImpact.meetings}/5` 
+                          : <span className="text-gray-400">Not provided</span>}
+                        </div>
+                        <div>Compliance: {responses.step3.busyImpact?.compliance !== undefined 
+                          ? `${responses.step3.busyImpact.compliance}/5` 
+                          : <span className="text-gray-400">Not provided</span>}
+                        </div>
+                        <div>Project Management: {responses.step3.busyImpact?.projectManagement !== undefined 
+                          ? `${responses.step3.busyImpact.projectManagement}/5` 
+                          : <span className="text-gray-400">Not provided</span>}
                         </div>
                       </div>
-                    )}
+                    </div>
                     
                     {/* Goals for Next 12 Months */}
-                    {responses.step3.goals12Months && (
-                      <div>
-                        <span className="font-medium">12-Month Goals:</span>
-                        <div className="mt-1">{responses.step3.goals12Months}</div>
-                      </div>
-                    )}
+                    <div>
+                      <span className="font-medium">12-Month Goals:</span>
+                      <div className="mt-1">{responses.step3.goals12Months || <span className="text-gray-400">Not provided</span>}</div>
+                    </div>
                   </div>
                 </div>
               )}
