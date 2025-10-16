@@ -42,7 +42,7 @@ export function PlainTextKeyTasks({
     if (!shareToken) return;
     
     try {
-      const response = await fetch(`/api/shared-analysis-workflow/${shareToken}/step/5/data`);
+      const response = await fetch(`/api/shared-workflow/${shareToken}/step/5/data`);
       if (response.ok) {
         const data = await response.json();
         const taskSections = buildSections(data);
@@ -124,7 +124,7 @@ export function PlainTextKeyTasks({
   };
 
   const handleGenerateKeyTasks = async () => {
-    if (!shareToken || !meetingId) {
+    if (!shareToken) {
       alert('Missing required information to generate key tasks');
       return;
     }
@@ -137,7 +137,7 @@ export function PlainTextKeyTasks({
       
       // Fetch data from steps 1-4
       for (let step = 1; step <= 4; step++) {
-        const response = await fetch(`/api/shared-analysis-workflow/${shareToken}/step/${step}/data`);
+        const response = await fetch(`/api/shared-workflow/${shareToken}/step/${step}/data`);
         if (response.ok) {
           const data = await response.json();
           stepsData[`step${step}Data`] = data.stepData || data;
@@ -145,11 +145,10 @@ export function PlainTextKeyTasks({
       }
       
       // Now generate key tasks based on all previous data
-      const response = await fetch(`/api/shared-analysis-workflow/${shareToken}/generate-tasks`, {
+      const response = await fetch(`/api/shared-workflow/${shareToken}/generate-tasks`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          meetingId,
           ...stepsData
         })
       });
@@ -160,11 +159,11 @@ export function PlainTextKeyTasks({
       } else {
         const error = await response.json();
         console.error('Failed to generate key tasks:', error);
-        alert('Failed to generate key tasks. Please try again.');
+        alert(error.message || 'Failed to generate key tasks. Please try again.');
       }
     } catch (error) {
       console.error('Error generating key tasks:', error);
-      alert('An error occurred while generating key tasks.');
+      alert('An error occurred while generating key tasks. Please try again.');
     } finally {
       setIsGenerating(false);
     }
