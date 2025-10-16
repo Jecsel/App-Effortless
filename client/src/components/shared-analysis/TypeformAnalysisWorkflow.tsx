@@ -1151,12 +1151,71 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             // All 8 Step 2 fields are now explicitly mapped above
             // Removed generic loader that was creating incorrectly named keys
           }
-          // Ensure industryType is always an array
+          // Ensure industryType is always an array and handle various formats
           if (Array.isArray(step2Data.industryType)) {
-            loadedResponses.step2.industryType = step2Data.industryType;
+            // Even if it's an array, items might be JSON strings
+            loadedResponses.step2.industryType = step2Data.industryType.map((item: any) => {
+              if (typeof item === 'string' && (item.startsWith('{') || item.startsWith('[') || item.startsWith('"'))) {
+                try {
+                  // Try to parse JSON string
+                  let parsed = JSON.parse(item);
+                  
+                  // If it's an object, extract the first value
+                  if (typeof parsed === 'object' && !Array.isArray(parsed)) {
+                    const values = Object.values(parsed);
+                    return values.length > 0 ? values[0] : item;
+                  }
+                  
+                  // If it's still a string, return it
+                  if (typeof parsed === 'string') {
+                    return parsed;
+                  }
+                  
+                  return item;
+                } catch (e) {
+                  // If parsing fails, clean up manually
+                  return item
+                    .replace(/^["'{}\[\]]+|["'{}\[\]]+$/g, '') // Remove surrounding quotes, braces
+                    .replace(/\\"/g, '"'); // Unescape quotes
+                }
+              }
+              return item;
+            }).filter((item: any) => item && item.length > 0);
           } else if (typeof step2Data.industryType === 'string' && step2Data.industryType) {
-            // If it's a string, convert to array
-            loadedResponses.step2.industryType = [step2Data.industryType];
+            // Handle double-encoded JSON strings like '{"Building - Residential"}'
+            let cleanedValue = step2Data.industryType;
+            
+            // Try to parse JSON if it looks like JSON
+            if (cleanedValue.startsWith('{') || cleanedValue.startsWith('[') || cleanedValue.startsWith('"')) {
+              try {
+                let parsed = JSON.parse(cleanedValue);
+                
+                // If we got another string, try parsing again (double-encoded)
+                if (typeof parsed === 'string' && (parsed.startsWith('{') || parsed.startsWith('['))) {
+                  parsed = JSON.parse(parsed);
+                }
+                
+                // Handle object format like {"0": "Building - Commercial"}
+                if (typeof parsed === 'object' && !Array.isArray(parsed)) {
+                  cleanedValue = Object.values(parsed);
+                } else if (Array.isArray(parsed)) {
+                  cleanedValue = parsed;
+                } else {
+                  cleanedValue = [parsed];
+                }
+              } catch (e) {
+                // If JSON parsing fails, clean up the string manually
+                cleanedValue = cleanedValue
+                  .replace(/^["'{}\[\]]+|["'{}\[\]]+$/g, '') // Remove surrounding quotes, braces
+                  .replace(/\\"/g, '"') // Unescape quotes
+                  .split(',')
+                  .map((s: string) => s.trim().replace(/^["']+|["']+$/g, ''))
+                  .filter((s: string) => s.length > 0);
+              }
+            }
+            
+            // Ensure it's an array
+            loadedResponses.step2.industryType = Array.isArray(cleanedValue) ? cleanedValue : [cleanedValue];
           } else {
             loadedResponses.step2.industryType = [];
           }
