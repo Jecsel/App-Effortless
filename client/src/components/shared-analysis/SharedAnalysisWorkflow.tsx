@@ -1664,6 +1664,16 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   const contactName = step1Data?.fullName || currentStepData?.fullName || submissionData?.fullName || null;
   const contactEmail = step1Data?.email || currentStepData?.email || submissionData?.email || null;
   
+  console.log('[ContactHeader Debug]', {
+    currentStep,
+    step1Data,
+    currentStepData,
+    submissionData,
+    contactName,
+    contactEmail,
+    shareToken
+  });
+  
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header with Progress */}
