@@ -133,51 +133,33 @@ export function TypeformProgressBar({
                 <div>
                   <h3 className="font-semibold text-lg mb-3 text-blue-600">Step 1: Personal Profile</h3>
                   <div className="space-y-2 pl-4">
-                    {responses.step1.fullName && (
-                      <div>
-                        <span className="font-medium">Full Name:</span> {responses.step1.fullName}
-                      </div>
-                    )}
-                    {responses.step1.email && (
-                      <div>
-                        <span className="font-medium">Email:</span> {responses.step1.email}
-                      </div>
-                    )}
-                    {responses.step1.mobile && (
-                      <div>
-                        <span className="font-medium">Mobile:</span> {responses.step1.mobile}
-                      </div>
-                    )}
-                    {responses.step1.birthday && (
-                      <div>
-                        <span className="font-medium">Birthday:</span> {responses.step1.birthday}
-                      </div>
-                    )}
-                    {responses.step1.passions && (
-                      <div>
-                        <span className="font-medium">Passions:</span> {responses.step1.passions}
-                      </div>
-                    )}
-                    {responses.step1.personality && (
-                      <div>
-                        <span className="font-medium">Personality:</span> {responses.step1.personality}
-                      </div>
-                    )}
-                    {responses.step1.techComfortLevel && (
-                      <div>
-                        <span className="font-medium">Tech Comfort:</span> {responses.step1.techComfortLevel}
-                      </div>
-                    )}
-                    {responses.step1.currentReading && (
-                      <div>
-                        <span className="font-medium">Current Reading:</span> {responses.step1.currentReading}
-                      </div>
-                    )}
-                    {responses.step1.freeTime && (
-                      <div>
-                        <span className="font-medium">Free Time:</span> {responses.step1.freeTime}
-                      </div>
-                    )}
+                    <div>
+                      <span className="font-medium">Full Name:</span> {responses.step1.fullName || <span className="text-gray-400">Not provided</span>}
+                    </div>
+                    <div>
+                      <span className="font-medium">Email:</span> {responses.step1.email || <span className="text-gray-400">Not provided</span>}
+                    </div>
+                    <div>
+                      <span className="font-medium">Mobile:</span> {responses.step1.mobile || <span className="text-gray-400">Not provided</span>}
+                    </div>
+                    <div>
+                      <span className="font-medium">Birthday:</span> {responses.step1.birthday || <span className="text-gray-400">Not provided</span>}
+                    </div>
+                    <div>
+                      <span className="font-medium">Passions:</span> {responses.step1.passions || <span className="text-gray-400">Not provided</span>}
+                    </div>
+                    <div>
+                      <span className="font-medium">Personality:</span> {responses.step1.personality || <span className="text-gray-400">Not provided</span>}
+                    </div>
+                    <div>
+                      <span className="font-medium">Tech Comfort:</span> {responses.step1.techComfortLevel || <span className="text-gray-400">Not provided</span>}
+                    </div>
+                    <div>
+                      <span className="font-medium">Current Reading:</span> {responses.step1.currentReading || <span className="text-gray-400">Not provided</span>}
+                    </div>
+                    <div>
+                      <span className="font-medium">Free Time:</span> {responses.step1.freeTime || <span className="text-gray-400">Not provided</span>}
+                    </div>
                   </div>
                 </div>
               )}
