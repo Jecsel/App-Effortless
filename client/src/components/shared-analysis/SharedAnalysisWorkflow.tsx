@@ -16,7 +16,6 @@ import { JobInviteModal } from '../job-invite/JobInviteModal';
 import { AIMetadataDetailsModal } from './AIMetadataDetailsModal';
 import { Step4VideoModal } from './Step4VideoModal';
 import { Step5VideoModal } from './Step5VideoModal';
-import { ContactHeader } from './ContactHeader';
 
 // Import step components normally for now (can be optimized with lazy loading later)
 import { StepPersonalProfile } from './StepPersonalProfile';
@@ -1675,14 +1674,25 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   });
   
   return (
-    <div className="min-h-screen bg-gray-50">
+    <>
+      {/* Static header - Always visible */}
+      <div className="w-full bg-blue-100 border-b-2 border-blue-400 p-4">
+        <div className="max-w-6xl mx-auto">
+          <div className="text-xl font-bold text-gray-900">
+            {submissionData?.fullName || contactName || 'Name will appear here after entering'}
+          </div>
+          <div className="text-base text-gray-700">
+            {submissionData?.email || contactEmail || 'Email will appear here after entering'}
+          </div>
+        </div>
+      </div>
+      
+      <div className="min-h-screen bg-gray-50">
+      
       {/* Header with Progress */}
       <div className="bg-white shadow-sm">
         <div className="max-w-6xl mx-auto py-4">
           <div className="px-4">
-            {/* Contact Header */}
-            <ContactHeader fullName={contactName} email={contactEmail} />
-            
             <StepProgressIndicator 
               workflowState={workflowState}
               onStepClick={(stepNumber) => {
@@ -1869,5 +1879,6 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       />
       */}
     </div>
+    </>
   );
 }

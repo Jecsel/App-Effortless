@@ -1,35 +1,26 @@
-import { User, Mail } from 'lucide-react';
-
 interface ContactHeaderProps {
   fullName: string | null;
   email: string | null;
 }
 
 export function ContactHeader({ fullName, email }: ContactHeaderProps) {
+  // Always show the header with contact info or placeholders
   return (
-    <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-lg p-4 mb-6">
-      <div className="flex items-center justify-center space-x-8">
-        <div className="flex items-center space-x-2">
-          <User className={`w-5 h-5 ${fullName ? 'text-blue-600' : 'text-gray-400'}`} />
-          <div>
-            <p className="text-xs text-gray-500 uppercase tracking-wider">Contact Name</p>
-            <p className={`text-lg font-semibold ${fullName ? 'text-gray-900' : 'text-gray-400 italic'}`}>
-              {fullName || 'Not entered yet'}
-            </p>
-          </div>
-        </div>
-        
-        <div className="h-10 w-px bg-blue-200" />
-        
-        <div className="flex items-center space-x-2">
-          <Mail className={`w-5 h-5 ${email ? 'text-blue-600' : 'text-gray-400'}`} />
-          <div>
-            <p className="text-xs text-gray-500 uppercase tracking-wider">Email Address</p>
-            <p className={`text-lg font-semibold ${email ? 'text-gray-900' : 'text-gray-400 italic'}`}>
-              {email || 'Not entered yet'}
-            </p>
-          </div>
-        </div>
+    <div 
+      data-testid="contact-header"
+      className="mb-6 pb-4 border-b-2 border-gray-300 bg-white p-4"
+    >
+      <div 
+        data-testid="contact-name"
+        className="text-xl font-bold text-gray-900"
+      >
+        {fullName || 'Contact name will appear here'}
+      </div>
+      <div 
+        data-testid="contact-email"
+        className="text-base text-gray-600 mt-1"
+      >
+        {email || 'Contact email will appear here'}
       </div>
     </div>
   );
