@@ -22,6 +22,7 @@ import { StepPersonalProfile } from './StepPersonalProfile';
 import { StepBusinessCore } from './StepBusinessCore';
 import { StepOperationalInsights } from './StepOperationalInsights';
 import { PlainTextObjectives } from './PlainTextObjectives';
+import { PlainTextKeyTasks } from './PlainTextKeyTasks';
 import { StepKeyTasks } from './StepKeyTasks';
 import { StepFinalReview } from './StepFinalReview';
 
@@ -1541,15 +1542,11 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
       
       case 5:
         return (
-          <StepKeyTasks
+          <PlainTextKeyTasks
             shareToken={shareToken}
             meetingId={meetingId}
-            initialData={currentStepData}
-            onDataChange={(data: any) => handleStepDataChange(5, data)}
             onNext={nextStep}
             onBack={previousStep}
-            isLoading={isAnalyzing}
-            analysisStatus={analysisStatuses[5] || 'idle'}
           />
         );
       
