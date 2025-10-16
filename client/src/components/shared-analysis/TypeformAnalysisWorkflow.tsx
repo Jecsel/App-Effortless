@@ -392,10 +392,10 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       id: 'coreCompanyValues',
       section: 'Business Profile',
       fieldPath: 'step2.coreCompanyValues',
-      question: 'Do you have any Company value or Core Decision-making Drivers?',
+      question: 'What values guide your business?\nList 3-5 principles that matter most to you.',
       type: 'textarea',
       required: false,
-      placeholder: 'Enter your company values or core decision-making drivers',
+      placeholder: 'e.g., Quality, Customer service, Innovation, Integrity, Sustainability',
       aiAnalysisField: 'coreCompanyValues'
     },
     {
