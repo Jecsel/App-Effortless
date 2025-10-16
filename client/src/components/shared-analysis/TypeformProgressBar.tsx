@@ -167,50 +167,55 @@ export function TypeformProgressBar({
               {responses?.step2 && (
                 <div>
                   <h3 className="font-semibold text-lg mb-3 text-blue-600">Step 2: Business Profile</h3>
-                  <div className="space-y-2 pl-4">
+                  <div className="grid grid-cols-[35%_65%] gap-y-2 gap-x-4 pl-4">
+                    <div className="font-medium">Industry:</div>
+                    <div>{responses.step2.industryType || <span className="text-gray-400">Not provided</span>}</div>
+                    
+                    <div className="font-medium">Business Description:</div>
+                    <div>{responses.step2.businessDescription || <span className="text-gray-400">Not provided</span>}</div>
+                    
+                    <div className="font-medium">Business Running Length:</div>
+                    <div>{responses.step2.businessRunningLength || <span className="text-gray-400">Not provided</span>}</div>
+                    
+                    <div className="font-medium">Website:</div>
+                    <div>{responses.step2.website || <span className="text-gray-400">Not provided</span>}</div>
+                    
+                    <div className="font-medium">Social Pages:</div>
                     <div>
-                      <span className="font-medium">Industry:</span> {responses.step2.industryType || <span className="text-gray-400">Not provided</span>}
-                    </div>
-                    <div>
-                      <span className="font-medium">Business Description:</span> {responses.step2.businessDescription || <span className="text-gray-400">Not provided</span>}
-                    </div>
-                    <div>
-                      <span className="font-medium">Business Running Length:</span> {responses.step2.businessRunningLength || <span className="text-gray-400">Not provided</span>}
-                    </div>
-                    <div>
-                      <span className="font-medium">Website:</span> {responses.step2.website || <span className="text-gray-400">Not provided</span>}
-                    </div>
-                    <div>
-                      <span className="font-medium">Social Pages:</span>
                       {responses.step2.socialPages && responses.step2.socialPages.length > 0 ? (
-                        <div className="pl-4 mt-1">
+                        <div>
                           {responses.step2.socialPages.map((page: string, idx: number) => (
                             <div key={idx} className="text-sm">{page}</div>
                           ))}
                         </div>
                       ) : (
-                        <span className="text-gray-400"> Not provided</span>
+                        <span className="text-gray-400">Not provided</span>
                       )}
                     </div>
+                    
+                    <div className="font-medium">Primary Client Types:</div>
                     <div>
-                      <span className="font-medium">Primary Client Types:</span> {responses.step2.primaryClientTypes && responses.step2.primaryClientTypes.length > 0 
+                      {responses.step2.primaryClientTypes && responses.step2.primaryClientTypes.length > 0 
                         ? responses.step2.primaryClientTypes.join(', ') 
                         : <span className="text-gray-400">Not provided</span>}
                     </div>
+                    
+                    <div className="font-medium">Core Company Values:</div>
                     <div>
-                      <span className="font-medium">Core Company Values:</span>
                       {responses.step2.coreCompanyValues && responses.step2.coreCompanyValues.length > 0 ? (
-                        <div className="pl-4 mt-1">
+                        <div>
                           {responses.step2.coreCompanyValues.map((value: string, idx: number) => (
                             <div key={idx} className="text-sm">• {value}</div>
                           ))}
                         </div>
                       ) : (
-                        <span className="text-gray-400"> Not provided</span>
+                        <span className="text-gray-400">Not provided</span>
                       )}
                     </div>
+                    
+                    <div className="font-medium">Current Software Tools:</div>
                     <div>
-                      <span className="font-medium">Current Software Tools:</span> {responses.step2.currentSoftwareTools && responses.step2.currentSoftwareTools.length > 0 
+                      {responses.step2.currentSoftwareTools && responses.step2.currentSoftwareTools.length > 0 
                         ? responses.step2.currentSoftwareTools.join(', ')
                         : <span className="text-gray-400">Not provided</span>}
                     </div>
