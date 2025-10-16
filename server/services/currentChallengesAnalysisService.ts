@@ -103,61 +103,95 @@ export class CurrentChallengesAnalysisService {
     return `
 Analyze this business meeting transcript to extract current challenges and pain points.
 
+**CRITICAL SPEAKER IDENTIFICATION RULES:**
+1. Identify the PRIMARY RESPONDENT (the person being interviewed/analyzed)
+2. Only analyze challenges from the RESPONDENT, NOT the interviewer
+3. If interviewer mentions their own business challenges, EXCLUDE those
+4. Focus on the person seeking help or being assessed
+
 **TRANSCRIPT:**
 ${this.transcript}
 
 **EXTRACTION REQUIREMENTS:**
 
-1. **CURRENT CHALLENGES:**
-   - Business operational challenges
-   - Process inefficiencies
-   - Customer service issues
-   - Time management problems
-   - Resource constraints
-   - Technology gaps
-   - Communication issues
-   - Growth bottlenecks
+1. **BUSINESS STAGE DETECTION:**
+   Determine the business stage first:
+   - STARTUP/PRE-OPERATIONAL: Registration phase, not yet trading, setting up
+   - EARLY STAGE: 0-2 years, establishing processes, finding first clients
+   - GROWTH: 2-5 years, scaling operations, hiring staff
+   - ESTABLISHED: 5+ years, optimizing efficiency, market expansion
+
+2. **CURRENT CHALLENGES BY STAGE:**
+
+   STARTUP/PRE-OPERATIONAL challenges to detect:
+   - Registration/licensing barriers ("can't issue drawings yet", "getting registered")
+   - Market entry obstacles ("trying to break into", "need to establish")
+   - Initial positioning ("want to differentiate", "market differently")
+   - Resource limitations ("working for someone else while", "partnering until")
+   - Client acquisition planning ("need to find clients", "targeting market")
    
-   Common challenge patterns in trades:
+   EARLY STAGE challenges:
+   - Building reputation and trust
+   - Establishing consistent processes
+   - Finding reliable suppliers/partners
+   - Managing cash flow while growing
+   - Balancing quality with volume
+   
+   OPERATIONAL challenges (any stage):
    - Quote response times
    - Job scheduling conflicts
    - Customer communication delays
    - Paperwork/admin burden
    - Staff management issues
-   - Cash flow management
-   - Quality control problems
-   - Supplier coordination
+   - Technology adoption
+   - Quality control
+   - Time management
 
-2. **EVIDENCE REQUIREMENTS:**
+3. **IMPLICIT CHALLENGE DETECTION:**
+   Convert opportunity statements to underlying challenges:
+   - "I want to market differently" → Challenge: Standing out in competitive market
+   - "Trying to convert volume builders" → Challenge: Changing established customer behaviors
+   - "Need to be more automated" → Challenge: Current manual processes are inefficient
+   - "Looking to scale up" → Challenge: Current capacity constraints
+   - "Want better systems" → Challenge: Existing processes are inadequate
+   - "Planning to expand" → Challenge: Limited market reach
+   - "Hope to streamline" → Challenge: Current workflow bottlenecks
+
+4. **EVIDENCE REQUIREMENTS:**
    - Quote exact phrases from transcript
-   - Include speaker name when identifiable
+   - Include speaker name (confirm it's the respondent)
+   - For implicit challenges, explain the conversion logic
    - Rate confidence (0.0-1.0) based on clarity
-   - Focus on explicitly stated problems
+   - Include both explicit problems AND implied challenges
 
 **RESPONSE FORMAT (JSON only):**
 {
+  "businessStage": "STARTUP|EARLY|GROWTH|ESTABLISHED",
   "challenges": [
-    "Challenge 1 as stated in conversation",
-    "Challenge 2 as stated in conversation",
-    "Challenge 3 as stated in conversation"
+    "Challenge 1 - explicit or derived from opportunity statement",
+    "Challenge 2 - explicit or derived from opportunity statement",
+    "Challenge 3 - explicit or derived from opportunity statement"
   ],
   "confidence": 0.0-1.0,
   "sourceQuotes": [
     {
-      "quote": "exact transcript quote about this challenge",
-      "speaker": "name or null",
-      "reason": "why this indicates a challenge",
+      "quote": "exact transcript quote",
+      "speaker": "respondent name",
+      "challengeType": "explicit|implicit",
+      "reason": "why this indicates a challenge (especially for implicit)",
       "confidence": 0.0-1.0
     }
   ],
-  "summary": "Brief summary of main challenges identified"
+  "summary": "Brief summary addressing business stage and main challenges"
 }
 
 **QUALITY CHECKS:**
+- Verify ALL challenges come from the RESPONDENT only
 - Extract 3-7 specific challenges
-- Use actual words from transcript, not interpretations
-- Focus on problems they explicitly mention
-- Include supporting evidence for each
+- Include startup/pre-operational challenges if applicable
+- Convert positive goals to underlying challenges
+- Use actual words from transcript as evidence
+- Consider business stage when identifying challenges
 
 Analyze the transcript now and provide the JSON response:`;
   }
@@ -172,11 +206,17 @@ Analyze the transcript now and provide the JSON response:`;
         try {
           const parsed = JSON.parse(jsonMatch[0]);
           
+          // Add business stage info to summary if available
+          let summary = parsed.summary || 'Analysis of current business challenges';
+          if (parsed.businessStage) {
+            summary = `${parsed.businessStage} stage business: ${summary}`;
+          }
+          
           return {
             challenges: Array.isArray(parsed.challenges) ? parsed.challenges : [],
             confidence: parsed.confidence || 0.5,
             sourceQuotes: Array.isArray(parsed.sourceQuotes) ? parsed.sourceQuotes : [],
-            summary: parsed.summary || 'Analysis of current business challenges'
+            summary: summary
           };
         } catch (jsonError) {
           // JSON parsing failed, treat as text
