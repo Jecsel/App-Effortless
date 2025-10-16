@@ -966,10 +966,10 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             };
             const mappedValue = techComfortMapping[step1Data.techComfortLevel];
             if (mappedValue) {
-              loadedResponses.step1.techComfort = mappedValue;
+              loadedResponses.step1.techComfortLevel = mappedValue;
             } else {
               // Set the raw value if no mapping exists
-              loadedResponses.step1.techComfort = step1Data.techComfortLevel;
+              loadedResponses.step1.techComfortLevel = step1Data.techComfortLevel;
             }
           }
           
