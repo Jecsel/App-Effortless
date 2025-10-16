@@ -267,56 +267,60 @@ export function TypeformProgressBar({
                           {responses.step3.timeAllocation.businessDevelopment !== undefined && (
                             <div>Business Development: {responses.step3.timeAllocation.businessDevelopment}%</div>
                           )}
+                          {responses.step3.timeAllocation.other !== undefined && (
+                            <div>Other: {responses.step3.timeAllocation.other}%</div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    
+                    {/* Team Structure */}
+                    {responses.step3.teamStructure && (
+                      <div>
+                        <span className="font-medium">Team Structure:</span>
+                        <div className="pl-4 mt-1 text-sm">
+                          {responses.step3.teamStructure.totalEmployees !== undefined && (
+                            <div>Total Employees: {responses.step3.teamStructure.totalEmployees}</div>
+                          )}
+                          {responses.step3.teamStructure.teamDescription && (
+                            <div className="mt-1">{responses.step3.teamStructure.teamDescription}</div>
+                          )}
                         </div>
                       </div>
                     )}
                     
                     {/* Busy Impact Ratings */}
-                    {responses.step3.busyImpactRatings && (
+                    {responses.step3.busyImpact && (
                       <div>
-                        <span className="font-medium">Busy Impact Ratings:</span>
+                        <span className="font-medium">Business Performance Rating:</span>
                         <div className="pl-4 mt-1 text-sm">
-                          {responses.step3.busyImpactRatings.clientSupport && (
-                            <div>Client Support: {responses.step3.busyImpactRatings.clientSupport}/5</div>
+                          {responses.step3.busyImpact.clientSupport !== undefined && (
+                            <div>Client Support: {responses.step3.busyImpact.clientSupport}/5</div>
                           )}
-                          {responses.step3.busyImpactRatings.invoicing && (
-                            <div>Invoicing: {responses.step3.busyImpactRatings.invoicing}/5</div>
+                          {responses.step3.busyImpact.invoicing !== undefined && (
+                            <div>Invoicing: {responses.step3.busyImpact.invoicing}/5</div>
                           )}
-                          {responses.step3.busyImpactRatings.bookKeeping && (
-                            <div>Bookkeeping: {responses.step3.busyImpactRatings.bookKeeping}/5</div>
+                          {responses.step3.busyImpact.bookKeeping !== undefined && (
+                            <div>Bookkeeping: {responses.step3.busyImpact.bookKeeping}/5</div>
                           )}
-                          {responses.step3.busyImpactRatings.meetings && (
-                            <div>Meetings: {responses.step3.busyImpactRatings.meetings}/5</div>
+                          {responses.step3.busyImpact.meetings !== undefined && (
+                            <div>Meetings: {responses.step3.busyImpact.meetings}/5</div>
                           )}
-                          {responses.step3.busyImpactRatings.compliance && (
-                            <div>Compliance: {responses.step3.busyImpactRatings.compliance}/5</div>
+                          {responses.step3.busyImpact.compliance !== undefined && (
+                            <div>Compliance: {responses.step3.busyImpact.compliance}/5</div>
                           )}
-                          {responses.step3.busyImpactRatings.projectManagement && (
-                            <div>Project Management: {responses.step3.busyImpactRatings.projectManagement}/5</div>
+                          {responses.step3.busyImpact.projectManagement !== undefined && (
+                            <div>Project Management: {responses.step3.busyImpact.projectManagement}/5</div>
                           )}
                         </div>
                       </div>
                     )}
                     
-                    {/* Other Step 3 fields */}
-                    {responses.step3.weeklyHours && (
+                    {/* Goals for Next 12 Months */}
+                    {responses.step3.goals12Months && (
                       <div>
-                        <span className="font-medium">Weekly Hours:</span> {responses.step3.weeklyHours}
-                      </div>
-                    )}
-                    {responses.step3.revenueTarget && (
-                      <div>
-                        <span className="font-medium">Revenue Target:</span> ${responses.step3.revenueTarget}
-                      </div>
-                    )}
-                    {responses.step3.hourlyRate && (
-                      <div>
-                        <span className="font-medium">Hourly Rate:</span> ${responses.step3.hourlyRate}
-                      </div>
-                    )}
-                    {responses.step3.billingMethod && (
-                      <div>
-                        <span className="font-medium">Billing Method:</span> {responses.step3.billingMethod}
+                        <span className="font-medium">12-Month Goals:</span>
+                        <div className="mt-1">{responses.step3.goals12Months}</div>
                       </div>
                     )}
                   </div>
