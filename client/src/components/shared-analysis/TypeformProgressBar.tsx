@@ -1,6 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Check, Brain } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 interface TypeformProgressBarProps {
   currentStep: number;
@@ -13,6 +20,7 @@ interface TypeformProgressBarProps {
   className?: string;
   contactName?: string;
   contactEmail?: string;
+  responses?: any; // Response data from the form
 }
 
 export function TypeformProgressBar({ 
@@ -21,9 +29,11 @@ export function TypeformProgressBar({
   sections,
   className,
   contactName,
-  contactEmail
+  contactEmail,
+  responses
 }: TypeformProgressBarProps) {
   const progress = Math.round((currentStep / totalSteps) * 100);
+  const [showFieldsModal, setShowFieldsModal] = useState(false);
   
   return (
     <div className={cn("fixed top-0 left-0 right-0 z-50 bg-white border-b shadow-sm", className)}>
@@ -50,7 +60,13 @@ export function TypeformProgressBar({
             {contactEmail && (
               <div className="text-sm text-gray-600 flex items-center gap-1">
                 {contactEmail}
-                <Brain className="w-4 h-4 text-gray-500" />
+                <button
+                  onClick={() => setShowFieldsModal(true)}
+                  className="hover:text-blue-600 transition-colors"
+                  title="View collected information"
+                >
+                  <Brain className="w-4 h-4" />
+                </button>
               </div>
             )}
           </div>
@@ -103,6 +119,202 @@ export function TypeformProgressBar({
           </div>
         </div>
       </div>
+      
+      {/* Fields Modal */}
+      <Dialog open={showFieldsModal} onOpenChange={setShowFieldsModal}>
+        <DialogContent className="max-w-2xl max-h-[80vh]">
+          <DialogHeader>
+            <DialogTitle>Collected Information (Steps 1-3)</DialogTitle>
+          </DialogHeader>
+          <ScrollArea className="h-[60vh] pr-4">
+            <div className="space-y-6">
+              {/* Step 1: Personal Profile */}
+              {responses?.step1 && (
+                <div>
+                  <h3 className="font-semibold text-lg mb-3 text-blue-600">Step 1: Personal Profile</h3>
+                  <div className="space-y-2 pl-4">
+                    {responses.step1.fullName && (
+                      <div>
+                        <span className="font-medium">Full Name:</span> {responses.step1.fullName}
+                      </div>
+                    )}
+                    {responses.step1.email && (
+                      <div>
+                        <span className="font-medium">Email:</span> {responses.step1.email}
+                      </div>
+                    )}
+                    {responses.step1.mobile && (
+                      <div>
+                        <span className="font-medium">Mobile:</span> {responses.step1.mobile}
+                      </div>
+                    )}
+                    {responses.step1.company && (
+                      <div>
+                        <span className="font-medium">Company:</span> {responses.step1.company}
+                      </div>
+                    )}
+                    {responses.step1.role && (
+                      <div>
+                        <span className="font-medium">Role:</span> {responses.step1.role}
+                      </div>
+                    )}
+                    {responses.step1.personality && (
+                      <div>
+                        <span className="font-medium">Personality:</span> {responses.step1.personality}
+                      </div>
+                    )}
+                    {responses.step1.passions && (
+                      <div>
+                        <span className="font-medium">Passions:</span> {responses.step1.passions}
+                      </div>
+                    )}
+                    {responses.step1.techComfort && (
+                      <div>
+                        <span className="font-medium">Tech Comfort:</span> {responses.step1.techComfort}
+                      </div>
+                    )}
+                    {responses.step1.freeTime && (
+                      <div>
+                        <span className="font-medium">Free Time:</span> {responses.step1.freeTime}
+                      </div>
+                    )}
+                    {responses.step1.readingHabits && (
+                      <div>
+                        <span className="font-medium">Reading Habits:</span> {responses.step1.readingHabits}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+              
+              {/* Step 2: Business Profile */}
+              {responses?.step2 && (
+                <div>
+                  <h3 className="font-semibold text-lg mb-3 text-blue-600">Step 2: Business Profile</h3>
+                  <div className="space-y-2 pl-4">
+                    {responses.step2.businessIndustry && responses.step2.businessIndustry.length > 0 && (
+                      <div>
+                        <span className="font-medium">Industries:</span> {responses.step2.businessIndustry.join(', ')}
+                      </div>
+                    )}
+                    {responses.step2.businessOverview && (
+                      <div>
+                        <span className="font-medium">Business Overview:</span> {responses.step2.businessOverview}
+                      </div>
+                    )}
+                    {responses.step2.primaryClientTypes && responses.step2.primaryClientTypes.length > 0 && (
+                      <div>
+                        <span className="font-medium">Client Types:</span> {responses.step2.primaryClientTypes.join(', ')}
+                      </div>
+                    )}
+                    {responses.step2.teamSize && (
+                      <div>
+                        <span className="font-medium">Team Size:</span> {responses.step2.teamSize}
+                      </div>
+                    )}
+                    {responses.step2.currentSoftware && responses.step2.currentSoftware.length > 0 && (
+                      <div>
+                        <span className="font-medium">Current Software:</span> {responses.step2.currentSoftware.join(', ')}
+                      </div>
+                    )}
+                    {responses.step2.twelveMonthtarget && (
+                      <div>
+                        <span className="font-medium">12 Month Target:</span> {responses.step2.twelveMonthtarget}
+                      </div>
+                    )}
+                    {responses.step2.currentChallenges && responses.step2.currentChallenges.length > 0 && (
+                      <div>
+                        <span className="font-medium">Current Challenges:</span> {responses.step2.currentChallenges.join(', ')}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+              
+              {/* Step 3: Operational Insights */}
+              {responses?.step3 && (
+                <div>
+                  <h3 className="font-semibold text-lg mb-3 text-blue-600">Step 3: Operational Insights</h3>
+                  <div className="space-y-2 pl-4">
+                    {/* Time Allocation */}
+                    {responses.step3.timeAllocation && (
+                      <div>
+                        <span className="font-medium">Time Allocation:</span>
+                        <div className="pl-4 mt-1 text-sm">
+                          {responses.step3.timeAllocation.adminWork && (
+                            <div>Admin Work: {responses.step3.timeAllocation.adminWork}%</div>
+                          )}
+                          {responses.step3.timeAllocation.clientWork && (
+                            <div>Client Work: {responses.step3.timeAllocation.clientWork}%</div>
+                          )}
+                          {responses.step3.timeAllocation.businessDevelopment && (
+                            <div>Business Development: {responses.step3.timeAllocation.businessDevelopment}%</div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    
+                    {/* Busy Impact Ratings */}
+                    {responses.step3.busyImpactRatings && (
+                      <div>
+                        <span className="font-medium">Busy Impact Ratings:</span>
+                        <div className="pl-4 mt-1 text-sm">
+                          {responses.step3.busyImpactRatings.clientSupport && (
+                            <div>Client Support: {responses.step3.busyImpactRatings.clientSupport}/5</div>
+                          )}
+                          {responses.step3.busyImpactRatings.invoicing && (
+                            <div>Invoicing: {responses.step3.busyImpactRatings.invoicing}/5</div>
+                          )}
+                          {responses.step3.busyImpactRatings.bookKeeping && (
+                            <div>Bookkeeping: {responses.step3.busyImpactRatings.bookKeeping}/5</div>
+                          )}
+                          {responses.step3.busyImpactRatings.meetings && (
+                            <div>Meetings: {responses.step3.busyImpactRatings.meetings}/5</div>
+                          )}
+                          {responses.step3.busyImpactRatings.compliance && (
+                            <div>Compliance: {responses.step3.busyImpactRatings.compliance}/5</div>
+                          )}
+                          {responses.step3.busyImpactRatings.projectManagement && (
+                            <div>Project Management: {responses.step3.busyImpactRatings.projectManagement}/5</div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    
+                    {/* Other Step 3 fields */}
+                    {responses.step3.weeklyHours && (
+                      <div>
+                        <span className="font-medium">Weekly Hours:</span> {responses.step3.weeklyHours}
+                      </div>
+                    )}
+                    {responses.step3.revenueTarget && (
+                      <div>
+                        <span className="font-medium">Revenue Target:</span> ${responses.step3.revenueTarget}
+                      </div>
+                    )}
+                    {responses.step3.hourlyRate && (
+                      <div>
+                        <span className="font-medium">Hourly Rate:</span> ${responses.step3.hourlyRate}
+                      </div>
+                    )}
+                    {responses.step3.billingMethod && (
+                      <div>
+                        <span className="font-medium">Billing Method:</span> {responses.step3.billingMethod}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+              
+              {!responses?.step1 && !responses?.step2 && !responses?.step3 && (
+                <div className="text-gray-500 text-center py-8">
+                  No data has been collected yet. Complete the form steps to see information here.
+                </div>
+              )}
+            </div>
+          </ScrollArea>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

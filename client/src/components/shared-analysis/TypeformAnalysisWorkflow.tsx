@@ -3559,6 +3559,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         className="pt-[70px]" // Account for progress bar height
         contactName={responses.step1?.fullName || ''}
         contactEmail={responses.step1?.email || ''}
+        responses={responses}
       />
       
       {/* Add spacing to prevent content from hiding under fixed header */}
