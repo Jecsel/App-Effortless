@@ -6,8 +6,10 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogFooter,
 } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Button } from '@/components/ui/button';
 
 interface TypeformProgressBarProps {
   currentStep: number;
@@ -320,6 +322,21 @@ export function TypeformProgressBar({
               )}
             </div>
           </ScrollArea>
+          <DialogFooter className="mt-4">
+            <Button 
+              onClick={() => {
+                setShowFieldsModal(false);
+                // Navigate to Key Tasks or trigger the action to create core role outcomes
+                const keyTasksTab = document.querySelector('[data-testid="tab-key-tasks"]') as HTMLElement;
+                if (keyTasksTab) {
+                  keyTasksTab.click();
+                }
+              }}
+              className="bg-blue-600 hover:bg-blue-700 text-white"
+            >
+              Create Core Role Outcomes
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
