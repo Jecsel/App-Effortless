@@ -8723,21 +8723,50 @@ router.post("/:token/generate-tasks", async (req, res) => {
         keyQuotes: [],
       },
       goalsAndChallenges: {
-        twelveMonthGoals: (step3Data?.goals12Months || []).map((goal: any) => ({
-          goal: typeof goal === "string" ? goal : goal.goal,
-          priority: "high",
-          source: "transcript",
-        })),
-        currentChallenges: (step3Data?.currentChallenges || []).map(
-          (challenge: any) => ({
-            challenge:
-              typeof challenge === "string"
-                ? challenge
-                : challenge.challenge || challenge.title,
-            impact: "high",
-            source: "transcript",
-          }),
-        ),
+        twelveMonthGoals: Array.isArray(step3Data?.goals12Months) 
+          ? step3Data.goals12Months.map((goal: any) => ({
+              goal: typeof goal === "string" ? goal : goal.goal,
+              priority: "high",
+              source: "transcript",
+            }))
+          : Array.isArray(step3Data?.goals_12_months)
+          ? step3Data.goals_12_months.map((goal: any) => ({
+              goal: typeof goal === "string" ? goal : goal.goal,
+              priority: "high",
+              source: "transcript",
+            }))
+          : typeof data.goals_12_months === "string" && data.goals_12_months
+          ? data.goals_12_months.split(",").map((g: string) => ({
+              goal: g.trim(),
+              priority: "high",
+              source: "transcript",
+            }))
+          : [],
+        currentChallenges: Array.isArray(step3Data?.currentChallenges) 
+          ? step3Data.currentChallenges.map((challenge: any) => ({
+              challenge:
+                typeof challenge === "string"
+                  ? challenge
+                  : challenge.challenge || challenge.title,
+              impact: "high",
+              source: "transcript",
+            }))
+          : Array.isArray(step3Data?.current_challenges)
+          ? step3Data.current_challenges.map((challenge: any) => ({
+              challenge:
+                typeof challenge === "string"
+                  ? challenge
+                  : challenge.challenge || challenge.title,
+              impact: "high",
+              source: "transcript",
+            }))
+          : typeof data.current_challenges === "string" && data.current_challenges
+          ? data.current_challenges.split(",").map((c: string) => ({
+              challenge: c.trim(),
+              impact: "high",
+              source: "transcript",
+            }))
+          : [],
         confidenceScore: 85,
         keyQuotes: [],
       },
