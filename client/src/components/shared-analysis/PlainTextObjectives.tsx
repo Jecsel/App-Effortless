@@ -313,28 +313,6 @@ export function PlainTextObjectives({
           </Accordion>
         </div>
       )}
-      
-      {/* Navigation buttons */}
-      <div className="flex justify-between mt-8">
-        <Button
-          variant="outline"
-          onClick={onBack}
-          className="min-w-[100px]"
-          disabled={isGenerating}
-        >
-          Previous
-        </Button>
-        
-        {hasData && (
-          <Button
-            onClick={handleApproveObjectives}
-            disabled={isGenerating}
-            className="min-w-[100px]"
-          >
-            {isGenerating ? 'Generating Key Tasks...' : 'Approve'}
-          </Button>
-        )}
-      </div>
     </div>
   );
 }
