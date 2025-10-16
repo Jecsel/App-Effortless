@@ -217,14 +217,14 @@ export function StepPersonalProfile({
     const fetchStepData = async () => {
       setIsInitialLoading(true);
       
-      // Show AI analysis modal immediately for better UX (only once)
-      if (!hasPrefilledData && !hasShownModal) {
-        hasShownModal = true;
-        setIsAnalysisModalOpen(true);
-        setAnalysisStage('initializing');
-        setAnalysisProgress(10);
-        console.log('🎭 Showing AI analysis modal during Step 1 initialization');
-      }
+      // Disabled: AI analysis modal - using plain text workflow without modal popups
+      // if (!hasPrefilledData && !hasShownModal) {
+      //   hasShownModal = true;
+      //   setIsAnalysisModalOpen(true);
+      //   setAnalysisStage('initializing');
+      //   setAnalysisProgress(10);
+      //   console.log('🎭 Showing AI analysis modal during Step 1 initialization');
+      // }
       
       try {
         const response = await apiRequest(`/api/shared-workflow/${shareToken}/step/1/data`, {
@@ -741,11 +741,11 @@ export function StepPersonalProfile({
   const onSubmit = async (data: PersonalProfile) => {
     onDataChange(data);
     
-    // Show AI analysis modal for Step 2 preparation
-    setIsAnalysisModalOpen(true);
-    setAnalysisStage('analyzing');
-    setAnalysisProgress(20);
-    setAnalysisError(null);
+    // Disabled: AI analysis modal for Step 2 - using plain text workflow
+    // setIsAnalysisModalOpen(true);
+    // setAnalysisStage('analyzing');
+    // setAnalysisProgress(20);
+    // setAnalysisError(null);
     console.log('🚀 Step 1 complete, showing analysis modal for Step 2 preparation');
     
     // Small delay to show modal before navigation
@@ -1367,8 +1367,8 @@ export function StepPersonalProfile({
         </CardContent>
       </Card>
       
-      {/* AI Analysis Progress Modal */}
-      <AIAnalysisProgressModal
+      {/* AI Analysis Progress Modal - Disabled for plain text workflow */}
+      {/* <AIAnalysisProgressModal
         isOpen={isAnalysisModalOpen}
         onClose={() => {
           // Don't allow closing during initial loading
@@ -1380,7 +1380,7 @@ export function StepPersonalProfile({
         analysisProgress={analysisProgress}
         analysisStage={analysisStage}
         error={analysisError}
-      />
+      /> */}
     </div>
   );
 }

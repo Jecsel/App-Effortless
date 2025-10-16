@@ -1232,8 +1232,8 @@ export const StepKeyTasks = memo(function StepKeyTasks({
 
   return (
     <>
-      {/* AI Analysis Progress Modal */}
-      <AIAnalysisProgressModal
+      {/* AI Analysis Progress Modal - Disabled for plain text workflow */}
+      {/* <AIAnalysisProgressModal
         isOpen={isAnalysisModalOpen}
         onClose={() => {
           setIsAnalysisModalOpen(false);
@@ -1242,7 +1242,7 @@ export const StepKeyTasks = memo(function StepKeyTasks({
         analysisProgress={analysisProgress}
         analysisStage={analysisStage}
         analysisType="keyTasks"
-      />
+      /> */}
       
       <div className="max-w-4xl mx-auto space-y-6">
       {/* Header */}

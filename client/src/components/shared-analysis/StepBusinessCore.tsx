@@ -1390,8 +1390,8 @@ export function StepBusinessCore({
 
   return (
     <>
-      {/* AI Analysis Progress Modal */}
-      <AIAnalysisProgressModal
+      {/* AI Analysis Progress Modal - Disabled for plain text workflow */}
+      {/* <AIAnalysisProgressModal
         isOpen={isAnalysisModalOpen}
         onClose={() => {
           setIsAnalysisModalOpen(false);
@@ -1403,7 +1403,7 @@ export function StepBusinessCore({
         analysisProgress={analysisProgress}
         analysisStage={analysisStage}
         error={analysisError}
-      />
+      /> */}
       
       <div className="max-w-3xl mx-auto space-y-6">
       <div className="text-center space-y-2">
