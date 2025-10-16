@@ -227,22 +227,21 @@ export function TypeformProgressBar({
               {responses?.step3 && (
                 <div>
                   <h3 className="font-semibold text-lg mb-3 text-blue-600">Step 3: Operational Insights</h3>
-                  <div className="space-y-2 pl-4">
+                  <div className="grid grid-cols-[35%_65%] gap-y-2 gap-x-4 pl-4">
                     {/* Current Challenges */}
+                    <div className="font-medium">Current Challenges:</div>
                     <div>
-                      <span className="font-medium">Current Challenges:</span> {
-                        Array.isArray(responses.step3.currentChallenges) && responses.step3.currentChallenges.length > 0
-                          ? responses.step3.currentChallenges.join(', ')
-                          : typeof responses.step3.currentChallenges === 'string' && responses.step3.currentChallenges
-                          ? responses.step3.currentChallenges
-                          : <span className="text-gray-400">Not provided</span>
-                      }
+                      {Array.isArray(responses.step3.currentChallenges) && responses.step3.currentChallenges.length > 0
+                        ? responses.step3.currentChallenges.join(', ')
+                        : typeof responses.step3.currentChallenges === 'string' && responses.step3.currentChallenges
+                        ? responses.step3.currentChallenges
+                        : <span className="text-gray-400">Not provided</span>}
                     </div>
                     
                     {/* Time Allocation */}
+                    <div className="font-medium">Time Allocation:</div>
                     <div>
-                      <span className="font-medium">Time Allocation:</span>
-                      <div className="pl-4 mt-1 text-sm">
+                      <div className="text-sm space-y-1">
                         <div>Admin Work: {responses.step3.timeAllocation?.adminWork !== undefined 
                           ? `${responses.step3.timeAllocation.adminWork}%` 
                           : <span className="text-gray-400">Not provided</span>}
@@ -263,23 +262,23 @@ export function TypeformProgressBar({
                     </div>
                     
                     {/* Team Structure */}
+                    <div className="font-medium">Team Structure:</div>
                     <div>
-                      <span className="font-medium">Team Structure:</span>
-                      <div className="pl-4 mt-1 text-sm">
+                      <div className="text-sm space-y-1">
                         <div>Total Employees: {responses.step3.teamStructure?.totalEmployees !== undefined 
                           ? responses.step3.teamStructure.totalEmployees 
                           : <span className="text-gray-400">Not provided</span>}
                         </div>
-                        <div className="mt-1">Description: {responses.step3.teamStructure?.teamDescription 
+                        <div>Description: {responses.step3.teamStructure?.teamDescription 
                           || <span className="text-gray-400">Not provided</span>}
                         </div>
                       </div>
                     </div>
                     
                     {/* Busy Impact Ratings */}
+                    <div className="font-medium">Business Performance Rating:</div>
                     <div>
-                      <span className="font-medium">Business Performance Rating:</span>
-                      <div className="pl-4 mt-1 text-sm">
+                      <div className="text-sm space-y-1">
                         <div>Client Support: {responses.step3.busyImpact?.clientSupport !== undefined 
                           ? `${responses.step3.busyImpact.clientSupport}/5` 
                           : <span className="text-gray-400">Not provided</span>}
@@ -308,10 +307,8 @@ export function TypeformProgressBar({
                     </div>
                     
                     {/* Goals for Next 12 Months */}
-                    <div>
-                      <span className="font-medium">12-Month Goals:</span>
-                      <div className="mt-1">{responses.step3.goals12Months || <span className="text-gray-400">Not provided</span>}</div>
-                    </div>
+                    <div className="font-medium">12-Month Goals:</div>
+                    <div>{responses.step3.goals12Months || <span className="text-gray-400">Not provided</span>}</div>
                   </div>
                 </div>
               )}
