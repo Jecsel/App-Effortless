@@ -8867,9 +8867,7 @@ router.post("/:token/generate-tasks", async (req, res) => {
     SharedAnalysisLogger.error("Failed to generate tasks", error, {
       token: req.params.token,
       errorMessage,
-      errorStack,
-      phase1DataKeys: Object.keys(phase1Data || {}),
-      phase2ObjectivesCount: phase2Data?.coreRoleObjectives?.length || 0
+      errorStack
     });
     
     // Determine user-friendly error message based on the error
@@ -8893,9 +8891,7 @@ router.post("/:token/generate-tasks", async (req, res) => {
       error: errorMessage,
       hint: "If this issue persists, please contact support with the error details.",
       debugInfo: process.env.NODE_ENV === 'development' ? {
-        errorStack: errorStack?.split('\n').slice(0, 5),
-        phase1Available: !!phase1Data,
-        phase2Available: !!phase2Data
+        errorStack: errorStack?.split('\n').slice(0, 5)
       } : undefined
     });
   }
