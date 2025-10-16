@@ -1,5 +1,4 @@
 // Plain Text Key Tasks Component - Accordion Implementation
-import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Accordion,
@@ -7,20 +6,13 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
-
-interface TaskSection {
-  id: string;
-  title: string;
-  content: string;
-  defaultOpen?: boolean;
-}
+import { useKeyTasks } from '@/hooks/useKeyTasks';
 
 interface PlainTextKeyTasksProps {
   shareToken: string;
   meetingId?: number;
   onNext: () => void;
   onBack: () => void;
-  [key: string]: any; // Accept any other props to avoid type errors
 }
 
 export function PlainTextKeyTasks({
@@ -29,145 +21,13 @@ export function PlainTextKeyTasks({
   onNext,
   onBack,
 }: PlainTextKeyTasksProps) {
-  const [sections, setSections] = useState<TaskSection[]>([]);
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [hasData, setHasData] = useState(false);
-
-  // Load data on mount
-  useEffect(() => {
-    loadKeyTasksData();
-  }, [shareToken]);
-
-  const loadKeyTasksData = async () => {
-    if (!shareToken) return;
-    
-    try {
-      const response = await fetch(`/api/shared-workflow/${shareToken}/step/5/data`);
-      if (response.ok) {
-        const data = await response.json();
-        const taskSections = buildSections(data);
-        if (taskSections.length > 0) {
-          setSections(taskSections);
-          setHasData(true);
-        }
-      }
-    } catch (error) {
-      console.error('Failed to load key tasks:', error);
-    }
-  };
-
-  const buildSections = (data: any): TaskSection[] => {
-    const sections: TaskSection[] = [];
-    
-    // Look for key tasks data in various possible locations
-    const tasksData = data?.stepData?.keyTasks || 
-                      data?.keyTasks ||
-                      data?.coreOutcomes ||
-                      data?.tasks ||
-                      [];
-    
-    // Check if we have core outcomes (grouped tasks)
-    if (data?.stepData?.coreOutcomes || data?.coreOutcomes) {
-      const coreOutcomes = data?.stepData?.coreOutcomes || data?.coreOutcomes;
-      
-      // Process each outcome category
-      Object.entries(coreOutcomes).forEach(([category, outcome]: [string, any]) => {
-        if (outcome && outcome.tasks && outcome.tasks.length > 0) {
-          let content = '';
-          
-          // Add success explanation if available
-          if (outcome.successExplanation) {
-            content += `Success Criteria: ${outcome.successExplanation}\n\n`;
-          }
-          
-          // Add tasks
-          content += 'Tasks:\n';
-          outcome.tasks.forEach((task: string, i: number) => {
-            content += `${i + 1}. ${task}\n`;
-          });
-          
-          sections.push({
-            id: category.toLowerCase().replace(/[^a-z0-9]/g, '-'),
-            title: category.toUpperCase(),
-            content: content.trim(),
-            defaultOpen: sections.length === 0 // First section open by default
-          });
-        }
-      });
-    }
-    
-    // Fallback to simple task list if no core outcomes structure
-    if (sections.length === 0 && Array.isArray(tasksData) && tasksData.length > 0) {
-      let content = '';
-      tasksData.forEach((task: any, i: number) => {
-        if (typeof task === 'string') {
-          content += `${i + 1}. ${task}\n`;
-        } else if (task.title || task.description) {
-          content += `${i + 1}. ${task.title || task.description}\n`;
-          if (task.details) {
-            content += `   Details: ${task.details}\n`;
-          }
-        }
-      });
-      
-      if (content) {
-        sections.push({
-          id: 'key-tasks',
-          title: 'KEY TASKS & RESPONSIBILITIES',
-          content: content.trim(),
-          defaultOpen: true
-        });
-      }
-    }
-    
-    return sections;
-  };
-
-  const handleGenerateKeyTasks = async () => {
-    if (!shareToken) {
-      alert('Missing required information to generate key tasks');
-      return;
-    }
-    
-    setIsGenerating(true);
-    
-    try {
-      // First get all the previous step data
-      const stepsData: any = {};
-      
-      // Fetch data from steps 1-4
-      for (let step = 1; step <= 4; step++) {
-        const response = await fetch(`/api/shared-workflow/${shareToken}/step/${step}/data`);
-        if (response.ok) {
-          const data = await response.json();
-          stepsData[`step${step}Data`] = data.stepData || data;
-        }
-      }
-      
-      // Now generate key tasks based on all previous data
-      const response = await fetch(`/api/shared-workflow/${shareToken}/generate-tasks`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...stepsData
-        })
-      });
-      
-      if (response.ok) {
-        // Reload the data after generation
-        await loadKeyTasksData();
-      } else {
-        const error = await response.json();
-        console.error('Failed to generate key tasks:', error);
-        alert(error.message || 'Failed to generate key tasks. Please try again.');
-      }
-    } catch (error) {
-      console.error('Error generating key tasks:', error);
-      alert('An error occurred while generating key tasks. Please try again.');
-    } finally {
-      setIsGenerating(false);
-    }
-  };
+  // Use the custom hook for all data management
+  const { 
+    sections, 
+    isGenerating, 
+    hasData, 
+    generateKeyTasks 
+  } = useKeyTasks(shareToken);
 
   // Determine which sections should be open by default
   const getDefaultValue = () => {
@@ -189,7 +49,7 @@ export function PlainTextKeyTasks({
             Click the button below to generate key tasks based on your objectives
           </p>
           <Button 
-            onClick={handleGenerateKeyTasks}
+            onClick={generateKeyTasks}
             disabled={isGenerating}
             className="min-w-[200px]"
             data-testid="button-generate-key-tasks"
@@ -227,7 +87,7 @@ export function PlainTextKeyTasks({
           {/* Regenerate Button */}
           <div className="p-4 border-t border-gray-200 text-center">
             <Button 
-              onClick={handleGenerateKeyTasks}
+              onClick={generateKeyTasks}
               disabled={isGenerating}
               variant="outline"
               size="sm"
