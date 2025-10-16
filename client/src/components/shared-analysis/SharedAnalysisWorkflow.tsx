@@ -1659,9 +1659,10 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
 
   const currentStep = workflowState.currentStep;
   
-  // Extract contact information from currentStepData or submissionData
-  const contactName = currentStepData?.fullName || submissionData?.fullName || null;
-  const contactEmail = currentStepData?.email || submissionData?.email || null;
+  // Extract contact information - prioritize step 1 data if available, otherwise use current step data or submission data
+  const step1Data = currentStep === 1 ? currentStepData : getCachedData(`step-${shareToken}-1`);
+  const contactName = step1Data?.fullName || currentStepData?.fullName || submissionData?.fullName || null;
+  const contactEmail = step1Data?.email || currentStepData?.email || submissionData?.email || null;
   
   return (
     <div className="min-h-screen bg-gray-50">
