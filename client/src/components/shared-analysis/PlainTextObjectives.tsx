@@ -27,12 +27,13 @@ interface PlainTextObjectivesProps {
 export function PlainTextObjectives({
   shareToken,
   meetingId,
-  onNext,
+  onNext: originalOnNext,
   onBack,
 }: PlainTextObjectivesProps) {
   const [sections, setSections] = useState<ObjectiveSection[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [hasData, setHasData] = useState(false);
+  const [keyTasksTriggered, setKeyTasksTriggered] = useState(false);
 
   // Load data on mount
   useEffect(() => {
@@ -229,6 +230,7 @@ export function PlainTextObjectives({
     // First, trigger Key Tasks generation
     console.log('[PlainTextObjectives] Approve clicked - triggering Key Tasks generation');
     setIsGenerating(true);
+    setKeyTasksTriggered(true);
     
     try {
       // Call the generate-tasks endpoint to generate Key Tasks
@@ -244,19 +246,30 @@ export function PlainTextObjectives({
       if (response.ok) {
         console.log('[PlainTextObjectives] Key Tasks generation started successfully');
         // Navigate to Step 5 after successful trigger
-        onNext();
+        originalOnNext();
       } else {
         const errorData = await response.json();
         console.error('[PlainTextObjectives] Failed to generate Key Tasks:', errorData);
         alert('Failed to generate Key Tasks. Please try again.');
+        setKeyTasksTriggered(false);
       }
     } catch (error) {
       console.error('[PlainTextObjectives] Error triggering Key Tasks generation:', error);
       alert('An error occurred while generating Key Tasks. Please try again.');
+      setKeyTasksTriggered(false);
     } finally {
       setIsGenerating(false);
     }
   };
+  
+  // Intercept onNext calls from external navigation
+  useEffect(() => {
+    // If external navigation tries to move forward and we have data but haven't triggered Key Tasks yet
+    if (hasData && !keyTasksTriggered) {
+      // We need to override the window/component navigation somehow
+      // This is tricky - we'd need to coordinate with the parent component
+    }
+  }, [hasData, keyTasksTriggered]);
 
   // Determine which sections should be open by default
   const getDefaultValue = () => {
@@ -284,18 +297,6 @@ export function PlainTextObjectives({
               className="min-w-[200px]"
             >
               {isGenerating ? 'Generating...' : 'Generate Objectives'}
-            </Button>
-          </div>
-          
-          {/* Previous button even when no data */}
-          <div className="flex justify-start mt-8">
-            <Button
-              variant="outline"
-              onClick={onBack}
-              className="min-w-[100px]"
-              disabled={isGenerating}
-            >
-              Previous
             </Button>
           </div>
         </>
@@ -328,24 +329,16 @@ export function PlainTextObjectives({
         </div>
       )}
       
-      {/* Navigation buttons - properly connected to trigger Key Tasks */}
+      {/* Primary navigation - triggers Key Tasks generation */}
       {hasData && (
-        <div className="flex justify-between mt-8">
-          <Button
-            variant="outline"
-            onClick={onBack}
-            className="min-w-[100px]"
-            disabled={isGenerating}
-          >
-            Previous
-          </Button>
-          
+        <div className="flex justify-center mt-8">
           <Button
             onClick={handleApproveObjectives}
             disabled={isGenerating}
-            className="min-w-[150px] bg-blue-600 hover:bg-blue-700 text-white"
+            size="lg"
+            className="min-w-[200px] bg-blue-600 hover:bg-blue-700 text-white"
           >
-            {isGenerating ? 'Generating Key Tasks...' : 'Approve'}
+            {isGenerating ? 'Generating Key Tasks...' : 'Approve & Generate Key Tasks'}
           </Button>
         </div>
       )}
