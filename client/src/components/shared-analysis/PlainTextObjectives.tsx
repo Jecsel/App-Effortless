@@ -221,6 +221,43 @@ export function PlainTextObjectives({
     }
   };
 
+  const handleApproveObjectives = async () => {
+    if (!shareToken || !meetingId || !hasData) {
+      return;
+    }
+
+    // First, trigger Key Tasks generation
+    console.log('[PlainTextObjectives] Approve clicked - triggering Key Tasks generation');
+    setIsGenerating(true);
+    
+    try {
+      // Call the generate-tasks endpoint to generate Key Tasks
+      const response = await fetch(`/api/shared-workflow/${shareToken}/generate-tasks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          meetingId,
+          step: 5 
+        })
+      });
+      
+      if (response.ok) {
+        console.log('[PlainTextObjectives] Key Tasks generation started successfully');
+        // Navigate to Step 5 after successful trigger
+        onNext();
+      } else {
+        const errorData = await response.json();
+        console.error('[PlainTextObjectives] Failed to generate Key Tasks:', errorData);
+        alert('Failed to generate Key Tasks. Please try again.');
+      }
+    } catch (error) {
+      console.error('[PlainTextObjectives] Error triggering Key Tasks generation:', error);
+      alert('An error occurred while generating Key Tasks. Please try again.');
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
   // Determine which sections should be open by default
   const getDefaultValue = () => {
     const defaultOpen = sections
@@ -277,6 +314,27 @@ export function PlainTextObjectives({
         </div>
       )}
       
+      {/* Navigation buttons */}
+      <div className="flex justify-between mt-8">
+        <Button
+          variant="outline"
+          onClick={onBack}
+          className="min-w-[100px]"
+          disabled={isGenerating}
+        >
+          Previous
+        </Button>
+        
+        {hasData && (
+          <Button
+            onClick={handleApproveObjectives}
+            disabled={isGenerating}
+            className="min-w-[100px]"
+          >
+            {isGenerating ? 'Generating Key Tasks...' : 'Approve'}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
