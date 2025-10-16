@@ -187,39 +187,54 @@ export function TypeformProgressBar({
                 <div>
                   <h3 className="font-semibold text-lg mb-3 text-blue-600">Step 2: Business Profile</h3>
                   <div className="space-y-2 pl-4">
-                    {responses.step2.businessIndustry && responses.step2.businessIndustry.length > 0 && (
+                    {responses.step2.industryType && (
                       <div>
-                        <span className="font-medium">Industries:</span> {responses.step2.businessIndustry.join(', ')}
+                        <span className="font-medium">Industry:</span> {responses.step2.industryType}
                       </div>
                     )}
-                    {responses.step2.businessOverview && (
+                    {responses.step2.businessDescription && (
                       <div>
-                        <span className="font-medium">Business Overview:</span> {responses.step2.businessOverview}
+                        <span className="font-medium">Business Description:</span> {responses.step2.businessDescription}
+                      </div>
+                    )}
+                    {responses.step2.businessRunningLength && (
+                      <div>
+                        <span className="font-medium">Business Running Length:</span> {responses.step2.businessRunningLength}
+                      </div>
+                    )}
+                    {responses.step2.website && (
+                      <div>
+                        <span className="font-medium">Website:</span> {responses.step2.website}
+                      </div>
+                    )}
+                    {responses.step2.socialPages && responses.step2.socialPages.length > 0 && (
+                      <div>
+                        <span className="font-medium">Social Pages:</span>
+                        <div className="pl-4 mt-1">
+                          {responses.step2.socialPages.map((page: string, idx: number) => (
+                            <div key={idx} className="text-sm">{page}</div>
+                          ))}
+                        </div>
                       </div>
                     )}
                     {responses.step2.primaryClientTypes && responses.step2.primaryClientTypes.length > 0 && (
                       <div>
-                        <span className="font-medium">Client Types:</span> {responses.step2.primaryClientTypes.join(', ')}
+                        <span className="font-medium">Primary Client Types:</span> {responses.step2.primaryClientTypes.join(', ')}
                       </div>
                     )}
-                    {responses.step2.teamSize && (
+                    {responses.step2.coreCompanyValues && responses.step2.coreCompanyValues.length > 0 && (
                       <div>
-                        <span className="font-medium">Team Size:</span> {responses.step2.teamSize}
+                        <span className="font-medium">Core Company Values:</span>
+                        <div className="pl-4 mt-1">
+                          {responses.step2.coreCompanyValues.map((value: string, idx: number) => (
+                            <div key={idx} className="text-sm">• {value}</div>
+                          ))}
+                        </div>
                       </div>
                     )}
-                    {responses.step2.currentSoftware && responses.step2.currentSoftware.length > 0 && (
+                    {responses.step2.currentSoftwareTools && responses.step2.currentSoftwareTools.length > 0 && (
                       <div>
-                        <span className="font-medium">Current Software:</span> {responses.step2.currentSoftware.join(', ')}
-                      </div>
-                    )}
-                    {responses.step2.twelveMonthtarget && (
-                      <div>
-                        <span className="font-medium">12 Month Target:</span> {responses.step2.twelveMonthtarget}
-                      </div>
-                    )}
-                    {responses.step2.currentChallenges && responses.step2.currentChallenges.length > 0 && (
-                      <div>
-                        <span className="font-medium">Current Challenges:</span> {responses.step2.currentChallenges.join(', ')}
+                        <span className="font-medium">Current Software Tools:</span> {responses.step2.currentSoftwareTools.join(', ')}
                       </div>
                     )}
                   </div>
@@ -231,18 +246,25 @@ export function TypeformProgressBar({
                 <div>
                   <h3 className="font-semibold text-lg mb-3 text-blue-600">Step 3: Operational Insights</h3>
                   <div className="space-y-2 pl-4">
+                    {/* Current Challenges (moved from Step 2) */}
+                    {responses.step3.currentChallenges && responses.step3.currentChallenges.length > 0 && (
+                      <div>
+                        <span className="font-medium">Current Challenges:</span> {responses.step3.currentChallenges.join(', ')}
+                      </div>
+                    )}
+                    
                     {/* Time Allocation */}
                     {responses.step3.timeAllocation && (
                       <div>
                         <span className="font-medium">Time Allocation:</span>
                         <div className="pl-4 mt-1 text-sm">
-                          {responses.step3.timeAllocation.adminWork && (
+                          {responses.step3.timeAllocation.adminWork !== undefined && (
                             <div>Admin Work: {responses.step3.timeAllocation.adminWork}%</div>
                           )}
-                          {responses.step3.timeAllocation.clientWork && (
+                          {responses.step3.timeAllocation.clientWork !== undefined && (
                             <div>Client Work: {responses.step3.timeAllocation.clientWork}%</div>
                           )}
-                          {responses.step3.timeAllocation.businessDevelopment && (
+                          {responses.step3.timeAllocation.businessDevelopment !== undefined && (
                             <div>Business Development: {responses.step3.timeAllocation.businessDevelopment}%</div>
                           )}
                         </div>
