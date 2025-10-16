@@ -1096,6 +1096,145 @@ CRITICAL REQUIREMENTS:
     
     return jsonText;
   }
+
+  /**
+   * Generate Key Tasks based solely on Core Role Objectives
+   * This is a simplified version that doesn't require Steps 1-3 data
+   */
+  async generateTasksFromObjectives(
+    objectivesData: { coreRoleObjectives: any[] },
+    transcriptText: string
+  ): Promise<Phase3Analysis> {
+    // Build a prompt focused only on the objectives
+    const prompt = `You are analyzing confirmed Core Role Objectives to generate specific, actionable key tasks that can be delegated to a virtual assistant.
+
+CORE ROLE OBJECTIVES:
+${objectivesData.coreRoleObjectives.map((obj, i) => `
+${i + 1}. ${obj.text || obj.keyPriority}
+   Success Metrics: ${obj.successMetrics?.join('; ') || 'Not specified'}
+   Category: ${obj.category || 'operational'}
+   Confidence: ${obj.confidence || 0.85}
+`).join('\n')}
+
+TRANSCRIPT CONTEXT (for reference):
+${transcriptText.substring(0, 3000)}...
+
+Generate 4 Core Role Outcomes, one for each category:
+1. Communication
+2. Bookkeeping  
+3. Operations/Compliance
+4. Systems/Processes
+
+Each outcome should have:
+- outcomeName: Category name
+- successExplanation: Clear explanation of what success looks like (2-3 sentences)
+- tasks: Array of 4 specific tasks
+
+Each task must include:
+- title: Clear, actionable task name (verb + noun)
+- description: Detailed explanation of the task (3-4 sentences)
+- impactRating: 1-10 scale
+- effortRating: 1-10 scale
+- estimatedHours: Weekly hours needed
+
+Focus on practical tasks directly derived from the objectives provided.
+
+Respond with ONLY valid JSON in this format:
+{
+  "keyTasks": [
+    {
+      "title": "Task title",
+      "description": "Detailed description",
+      "impactRating": 8,
+      "effortRating": 5,
+      "estimatedHours": 3
+    }
+  ],
+  "coreOutcomes": [
+    {
+      "outcomeName": "Communication",
+      "successExplanation": "What success looks like",
+      "tasks": [
+        {
+          "title": "Task title",
+          "description": "Detailed description",
+          "estimatedHours": 2,
+          "impactRating": 7,
+          "effortRating": 4
+        }
+      ]
+    }
+  ]
+}`;
+
+    try {
+      const aiResponse = await aiProvider.createCompletion(prompt);
+      const content = aiResponse.content;
+      
+      // Clean and parse JSON
+      const jsonText = this.cleanJsonResponse(content);
+      const result = JSON.parse(jsonText) as Phase3Analysis;
+      
+      // Ensure we have the expected structure
+      if (!result.keyTasks) {
+        result.keyTasks = [];
+      }
+      if (!result.coreOutcomes) {
+        result.coreOutcomes = [];
+      }
+      
+      return result;
+    } catch (error) {
+      console.error('Failed to generate tasks from objectives:', error);
+      
+      // Return fallback tasks based on objectives
+      return this.getFallbackTasks(objectivesData);
+    }
+  }
+
+  /**
+   * Generate fallback tasks when AI fails
+   */
+  private getFallbackTasks(objectivesData: { coreRoleObjectives: any[] }): Phase3Analysis {
+    const tasks = objectivesData.coreRoleObjectives.flatMap((obj, index) => {
+      const baseTask = {
+        title: `Implement ${obj.text || obj.keyPriority}`,
+        description: `Execute tasks related to ${obj.text || obj.keyPriority}. ${obj.successMetrics?.[0] || 'Achieve defined success metrics.'}`,
+        impactRating: 8,
+        effortRating: 6,
+        estimatedHours: 3
+      };
+      return [baseTask];
+    });
+
+    return {
+      keyTasks: tasks.slice(0, 16), // Limit to 16 tasks
+      coreOutcomes: [
+        {
+          outcomeName: "Communication",
+          successExplanation: "Effective communication systems established",
+          tasks: tasks.slice(0, 4)
+        },
+        {
+          outcomeName: "Bookkeeping",
+          successExplanation: "Financial processes streamlined",
+          tasks: tasks.slice(4, 8)
+        },
+        {
+          outcomeName: "Operations/Compliance",
+          successExplanation: "Operational efficiency achieved",
+          tasks: tasks.slice(8, 12)
+        },
+        {
+          outcomeName: "Systems/Processes",
+          successExplanation: "Systematic processes implemented",
+          tasks: tasks.slice(12, 16)
+        }
+      ],
+      talentWorkHours: "Flexible, based on task requirements",
+      talentWorkTimezone: "To be determined"
+    };
+  }
 }
 
 export default new ProgressiveAnalysisService();
