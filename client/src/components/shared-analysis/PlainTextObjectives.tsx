@@ -328,20 +328,6 @@ export function PlainTextObjectives({
           </Accordion>
         </div>
       )}
-      
-      {/* Primary navigation - triggers Key Tasks generation */}
-      {hasData && (
-        <div className="flex justify-center mt-8">
-          <Button
-            onClick={handleApproveObjectives}
-            disabled={isGenerating}
-            size="lg"
-            className="min-w-[200px] bg-blue-600 hover:bg-blue-700 text-white"
-          >
-            {isGenerating ? 'Generating Key Tasks...' : 'Approve & Generate Key Tasks'}
-          </Button>
-        </div>
-      )}
     </div>
   );
 }
