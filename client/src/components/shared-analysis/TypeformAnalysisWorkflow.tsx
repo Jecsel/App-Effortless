@@ -35,6 +35,7 @@ import { Badge } from '@/components/ui/badge';
 import { AIAnalysisProgressModal } from './AIAnalysisProgressModal';
 import { AIFieldIndicator } from '@/components/ui/ai-field-indicator';
 import { PlainTextObjectives } from './PlainTextObjectives';
+import { PlainTextKeyTasks } from './PlainTextKeyTasks';
 import { useToast } from '@/hooks/use-toast';
 import * as Sentry from '@sentry/react';
 import { apiRequest } from '@/lib/queryClient';
@@ -3405,8 +3406,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           <PlainTextObjectives
             shareToken={shareToken}
             meetingId={meetingId}
-            onNext={() => {}}
-            onBack={() => {}}
+            onNext={handleNext}
+            onBack={handlePrevious}
           />
         );
         
@@ -3427,6 +3428,17 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             aiMetadata={aiMetadata}
             shareToken={shareToken}
             onBrainClick={handleBrainClick}
+          />
+        );
+      
+      case 'tasks':
+        // Use the plain text key tasks component
+        return (
+          <PlainTextKeyTasks
+            shareToken={shareToken}
+            meetingId={meetingId}
+            onNext={handleNext}
+            onBack={handlePrevious}
           />
         );
         
