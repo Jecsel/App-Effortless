@@ -148,19 +148,9 @@ export function TypeformProgressBar({
                         <span className="font-medium">Mobile:</span> {responses.step1.mobile}
                       </div>
                     )}
-                    {responses.step1.company && (
+                    {responses.step1.birthday && (
                       <div>
-                        <span className="font-medium">Company:</span> {responses.step1.company}
-                      </div>
-                    )}
-                    {responses.step1.role && (
-                      <div>
-                        <span className="font-medium">Role:</span> {responses.step1.role}
-                      </div>
-                    )}
-                    {responses.step1.personality && (
-                      <div>
-                        <span className="font-medium">Personality:</span> {responses.step1.personality}
+                        <span className="font-medium">Birthday:</span> {responses.step1.birthday}
                       </div>
                     )}
                     {responses.step1.passions && (
@@ -168,19 +158,24 @@ export function TypeformProgressBar({
                         <span className="font-medium">Passions:</span> {responses.step1.passions}
                       </div>
                     )}
-                    {responses.step1.techComfort && (
+                    {responses.step1.personality && (
                       <div>
-                        <span className="font-medium">Tech Comfort:</span> {responses.step1.techComfort}
+                        <span className="font-medium">Personality:</span> {responses.step1.personality}
+                      </div>
+                    )}
+                    {responses.step1.techComfortLevel && (
+                      <div>
+                        <span className="font-medium">Tech Comfort:</span> {responses.step1.techComfortLevel}
+                      </div>
+                    )}
+                    {responses.step1.currentReading && (
+                      <div>
+                        <span className="font-medium">Current Reading:</span> {responses.step1.currentReading}
                       </div>
                     )}
                     {responses.step1.freeTime && (
                       <div>
                         <span className="font-medium">Free Time:</span> {responses.step1.freeTime}
-                      </div>
-                    )}
-                    {responses.step1.readingHabits && (
-                      <div>
-                        <span className="font-medium">Reading Habits:</span> {responses.step1.readingHabits}
                       </div>
                     )}
                   </div>
