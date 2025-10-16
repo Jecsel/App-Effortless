@@ -8722,36 +8722,69 @@ router.post("/:token/generate-tasks", async (req, res) => {
         confidenceScore: 80,
         keyQuotes: [],
       },
-      goalsAndChallenges: step3Data || {
-        twelveMonthGoals: Array.isArray(data?.goals12Months) 
-          ? data.goals12Months.map((goal: any) => ({
+      goalsAndChallenges: step3Data ? step3Data : {
+        twelveMonthGoals: (() => {
+          // Check step3Data first if it exists
+          if (step3Data?.goals12Months) {
+            if (Array.isArray(step3Data.goals12Months)) {
+              return step3Data.goals12Months.map((goal: any) => ({
+                goal: typeof goal === "string" ? goal : goal.goal,
+                priority: "high",
+                source: "transcript",
+              }));
+            }
+          }
+          // Fall back to data
+          if (Array.isArray(data?.goals12Months)) {
+            return data.goals12Months.map((goal: any) => ({
               goal: typeof goal === "string" ? goal : goal.goal,
               priority: "high",
               source: "transcript",
-            }))
-          : typeof data?.goals12Months === "string" && data.goals12Months
-          ? data.goals12Months.split(",").map((g: string) => ({
+            }));
+          }
+          if (typeof data?.goals12Months === "string" && data.goals12Months) {
+            return data.goals12Months.split(",").map((g: string) => ({
               goal: g.trim(),
               priority: "high",
               source: "transcript",
-            }))
-          : [],
-        currentChallenges: Array.isArray(data?.currentChallenges) 
-          ? data.currentChallenges.map((challenge: any) => ({
+            }));
+          }
+          return [];
+        })(),
+        currentChallenges: (() => {
+          // Check step3Data first if it exists
+          if (step3Data?.currentChallenges) {
+            if (Array.isArray(step3Data.currentChallenges)) {
+              return step3Data.currentChallenges.map((challenge: any) => ({
+                challenge:
+                  typeof challenge === "string"
+                    ? challenge
+                    : challenge.challenge || challenge.title,
+                impact: "high",
+                source: "transcript",
+              }));
+            }
+          }
+          // Fall back to data
+          if (Array.isArray(data?.currentChallenges)) {
+            return data.currentChallenges.map((challenge: any) => ({
               challenge:
                 typeof challenge === "string"
                   ? challenge
                   : challenge.challenge || challenge.title,
               impact: "high",
               source: "transcript",
-            }))
-          : typeof data?.currentChallenges === "string" && data.currentChallenges
-          ? data.currentChallenges.split(",").map((c: string) => ({
+            }));
+          }
+          if (typeof data?.currentChallenges === "string" && data.currentChallenges) {
+            return data.currentChallenges.split(",").map((c: string) => ({
               challenge: c.trim(),
               impact: "high",
               source: "transcript",
-            }))
-          : [],
+            }));
+          }
+          return [];
+        })(),
         confidenceScore: 85,
         keyQuotes: [],
       },
