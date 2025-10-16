@@ -64,10 +64,10 @@ export function TypeformProgressBar({
                 {contactEmail}
                 <button
                   onClick={() => setShowFieldsModal(true)}
-                  className="hover:text-blue-600 transition-colors"
+                  className="group transition-colors"
                   title="View collected information"
                 >
-                  <Brain className="w-4 h-4" />
+                  <Brain className="w-4 h-4 text-transparent transition-colors duration-300 group-hover:text-blue-600" />
                 </button>
               </div>
             )}
