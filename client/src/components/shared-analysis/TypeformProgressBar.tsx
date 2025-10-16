@@ -11,13 +11,17 @@ interface TypeformProgressBarProps {
     completed: boolean;
   }[];
   className?: string;
+  contactName?: string;
+  contactEmail?: string;
 }
 
 export function TypeformProgressBar({ 
   currentStep, 
   totalSteps, 
   sections,
-  className 
+  className,
+  contactName,
+  contactEmail
 }: TypeformProgressBarProps) {
   const progress = Math.round((currentStep / totalSteps) * 100);
   
@@ -30,6 +34,27 @@ export function TypeformProgressBar({
           style={{ width: `${progress}%` }}
         />
       </div>
+      
+      {/* Contact Information Display */}
+      {(contactName || contactEmail) && (
+        <div className="bg-blue-50 border-b border-blue-200 px-4 py-2">
+          <div className="max-w-4xl mx-auto flex items-center justify-center space-x-4">
+            {contactName && (
+              <div className="text-sm font-medium text-gray-900">
+                {contactName}
+              </div>
+            )}
+            {contactName && contactEmail && (
+              <div className="text-gray-400">•</div>
+            )}
+            {contactEmail && (
+              <div className="text-sm text-gray-600">
+                {contactEmail}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
       
       {/* Section indicators */}
       <div className="max-w-4xl mx-auto px-4 py-3">

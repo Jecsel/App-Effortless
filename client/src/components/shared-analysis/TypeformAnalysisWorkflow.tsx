@@ -3557,6 +3557,8 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         totalSteps={countableQuestions.length}
         sections={sections}
         className="pt-[70px]" // Account for progress bar height
+        contactName={responses.step1?.fullName || ''}
+        contactEmail={responses.step1?.email || ''}
       />
       
       {/* Add spacing to prevent content from hiding under fixed header */}
