@@ -1,0 +1,79 @@
+Extract how long the business has been operating from the transcript.
+
+TRANSCRIPT: {{transcript}}
+INDUSTRY: {{industry}}
+CONTACT DATA: {{contactData}}
+
+Return JSON with business running length:
+{
+  "businessRunningLength": {
+    "value": "Duration (e.g., '5 years', 'Since 2015', '10+ years experience')",
+    "confidence": 0.7,
+    "source": "transcript|contact_data|inferred",
+    "evidence": "Quote or reasoning for the duration"
+  }
+}
+
+BUSINESS DURATION EXTRACTION GUIDELINES:
+
+EXPLICIT MENTIONS:
+- Listen for: "been in business for X years", "started in [year]", "founded [year]"
+- Experience mentions: "20 years experience", "been doing this since"
+- Generation references: "second generation", "family business since"
+- License dates: "licensed since", "qualified in"
+
+TIME INDICATORS:
+DIRECT STATEMENTS:
+- "X years in business"
+- "Started X years ago"
+- "Been operating since [year]"
+- "Established [year]"
+
+EXPERIENCE REFERENCES:
+- "X years experience in the industry"
+- "Been a [trade] for X years"
+- "Working in [industry] since"
+
+BUSINESS MATURITY CLUES:
+- "Just started" → Less than 1 year
+- "New business" → 1-2 years
+- "Been around a while" → 5+ years
+- "Well established" → 10+ years
+- "Family business" → Often 10+ years
+- "Second/third generation" → 20+ years
+
+CALCULATION METHODS:
+- If start year mentioned: Calculate from current year
+- If age mentioned with business start: Calculate duration
+- If license/qualification year: Use as minimum duration
+- If employee tenure mentioned: Use as minimum
+
+INDUSTRY PATTERNS:
+TRADES:
+- Often mention apprenticeship completion dates
+- License or certification dates
+- Years on tools
+
+PROFESSIONAL SERVICES:
+- Qualification dates
+- Practice establishment
+- Partnership formation dates
+
+RETAIL:
+- Store opening dates
+- Franchise start dates
+- Online launch dates
+
+INFERENCE RULES:
+- Multiple long-term employees → Likely 5+ years
+- Established client base → Likely 3+ years
+- Multiple locations → Likely 5+ years
+- Legacy systems mentioned → Likely 10+ years
+- Recent startup language → Less than 2 years
+
+CONFIDENCE LEVELS:
+- 90-100: Exact date or years stated
+- 70-89: Clear experience mentions
+- 50-69: Calculated from related dates
+- 30-49: Inferred from business maturity
+- 0-29: No clear indicators
