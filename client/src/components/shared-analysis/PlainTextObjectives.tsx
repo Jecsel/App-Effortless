@@ -270,21 +270,35 @@ export function PlainTextObjectives({
     <div className="w-full max-w-4xl mx-auto px-6 py-8">
       {/* Main content area */}
       {!hasData ? (
-        <div className="bg-white border border-gray-200 rounded-lg p-12 text-center">
-          <h3 className="text-lg font-semibold mb-3">
-            No Objectives Generated Yet
-          </h3>
-          <p className="text-gray-600 mb-6">
-            Click the button below to analyze your transcript
-          </p>
-          <Button 
-            onClick={handleGenerateObjectives}
-            disabled={isGenerating}
-            className="min-w-[200px]"
-          >
-            {isGenerating ? 'Generating...' : 'Generate Objectives'}
-          </Button>
-        </div>
+        <>
+          <div className="bg-white border border-gray-200 rounded-lg p-12 text-center">
+            <h3 className="text-lg font-semibold mb-3">
+              No Objectives Generated Yet
+            </h3>
+            <p className="text-gray-600 mb-6">
+              Click the button below to analyze your transcript
+            </p>
+            <Button 
+              onClick={handleGenerateObjectives}
+              disabled={isGenerating}
+              className="min-w-[200px]"
+            >
+              {isGenerating ? 'Generating...' : 'Generate Objectives'}
+            </Button>
+          </div>
+          
+          {/* Previous button even when no data */}
+          <div className="flex justify-start mt-8">
+            <Button
+              variant="outline"
+              onClick={onBack}
+              className="min-w-[100px]"
+              disabled={isGenerating}
+            >
+              Previous
+            </Button>
+          </div>
+        </>
       ) : (
         <div className="bg-gray-50 border border-gray-200 rounded-lg">
           <Accordion 
@@ -311,6 +325,28 @@ export function PlainTextObjectives({
               </AccordionItem>
             ))}
           </Accordion>
+        </div>
+      )}
+      
+      {/* Navigation buttons - properly connected to trigger Key Tasks */}
+      {hasData && (
+        <div className="flex justify-between mt-8">
+          <Button
+            variant="outline"
+            onClick={onBack}
+            className="min-w-[100px]"
+            disabled={isGenerating}
+          >
+            Previous
+          </Button>
+          
+          <Button
+            onClick={handleApproveObjectives}
+            disabled={isGenerating}
+            className="min-w-[150px] bg-blue-600 hover:bg-blue-700 text-white"
+          >
+            {isGenerating ? 'Generating Key Tasks...' : 'Approve'}
+          </Button>
         </div>
       )}
     </div>
