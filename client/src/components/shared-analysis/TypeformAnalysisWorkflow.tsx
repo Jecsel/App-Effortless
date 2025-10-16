@@ -957,19 +957,24 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
           }
           
           // Map tech comfort level enum to form option values - Set even if empty
-          if (step1Data.techComfortLevel !== undefined && step1Data.techComfortLevel !== null) {
+          // Handle both old field name (techComfort) and new field name (techComfortLevel) for backward compatibility
+          const techComfortValue = step1Data.techComfortLevel || step1Data.techComfort;
+          if (techComfortValue !== undefined && techComfortValue !== null) {
             const techComfortMapping: Record<string, string> = {
               'beginner': 'Beginner - Need help with basics',
               'intermediate': 'Intermediate - Can handle most tasks', 
               'advanced': 'Advanced - Very comfortable',
               'expert': 'Expert - Can troubleshoot anything'
             };
-            const mappedValue = techComfortMapping[step1Data.techComfortLevel];
+            const mappedValue = techComfortMapping[techComfortValue];
             if (mappedValue) {
               loadedResponses.step1.techComfortLevel = mappedValue;
+              // Also set the old field for backward compatibility during transition
+              loadedResponses.step1.techComfort = mappedValue;
             } else {
               // Set the raw value if no mapping exists
-              loadedResponses.step1.techComfortLevel = step1Data.techComfortLevel;
+              loadedResponses.step1.techComfortLevel = techComfortValue;
+              loadedResponses.step1.techComfort = techComfortValue;
             }
           }
           
