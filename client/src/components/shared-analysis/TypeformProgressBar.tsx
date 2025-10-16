@@ -130,58 +130,58 @@ export function TypeformProgressBar({
             <div className="space-y-6">
               {/* Step 1: Personal Profile */}
               {responses?.step1 && (
-                <div>
+                <div className="bg-gray-50 rounded-lg p-4">
                   <h3 className="font-semibold text-lg mb-3 text-blue-600">Step 1: Personal Profile</h3>
-                  <div className="grid grid-cols-[35%_65%] gap-y-2 gap-x-4 pl-4">
-                    <div className="font-medium">Full Name:</div>
-                    <div>{responses.step1.fullName || <span className="text-gray-400">Not provided</span>}</div>
+                  <div className="grid grid-cols-[35%_65%] gap-x-4 bg-white rounded border">
+                    <div className="font-medium px-3 py-2 bg-gray-50 border-b">Full Name:</div>
+                    <div className="px-3 py-2 border-b">{responses.step1.fullName || <span className="text-gray-400">Not provided</span>}</div>
                     
-                    <div className="font-medium">Email:</div>
-                    <div>{responses.step1.email || <span className="text-gray-400">Not provided</span>}</div>
+                    <div className="font-medium px-3 py-2 bg-gray-50 border-b">Email:</div>
+                    <div className="px-3 py-2 border-b">{responses.step1.email || <span className="text-gray-400">Not provided</span>}</div>
                     
-                    <div className="font-medium">Mobile:</div>
-                    <div>{responses.step1.mobile || <span className="text-gray-400">Not provided</span>}</div>
+                    <div className="font-medium px-3 py-2 bg-gray-50 border-b">Mobile:</div>
+                    <div className="px-3 py-2 border-b">{responses.step1.mobile || <span className="text-gray-400">Not provided</span>}</div>
                     
-                    <div className="font-medium">Birthday:</div>
-                    <div>{responses.step1.birthday || <span className="text-gray-400">Not provided</span>}</div>
+                    <div className="font-medium px-3 py-2 bg-gray-50 border-b">Birthday:</div>
+                    <div className="px-3 py-2 border-b">{responses.step1.birthday || <span className="text-gray-400">Not provided</span>}</div>
                     
-                    <div className="font-medium">Passions:</div>
-                    <div>{responses.step1.passions || <span className="text-gray-400">Not provided</span>}</div>
+                    <div className="font-medium px-3 py-2 bg-gray-50 border-b">Passions:</div>
+                    <div className="px-3 py-2 border-b">{responses.step1.passions || <span className="text-gray-400">Not provided</span>}</div>
                     
-                    <div className="font-medium">Personality:</div>
-                    <div>{responses.step1.personality || <span className="text-gray-400">Not provided</span>}</div>
+                    <div className="font-medium px-3 py-2 bg-gray-50 border-b">Personality:</div>
+                    <div className="px-3 py-2 border-b">{responses.step1.personality || <span className="text-gray-400">Not provided</span>}</div>
                     
-                    <div className="font-medium">Tech Comfort:</div>
-                    <div>{responses.step1.techComfortLevel || <span className="text-gray-400">Not provided</span>}</div>
+                    <div className="font-medium px-3 py-2 bg-gray-50 border-b">Tech Comfort:</div>
+                    <div className="px-3 py-2 border-b">{responses.step1.techComfortLevel || <span className="text-gray-400">Not provided</span>}</div>
                     
-                    <div className="font-medium">Current Reading:</div>
-                    <div>{responses.step1.currentReading || <span className="text-gray-400">Not provided</span>}</div>
+                    <div className="font-medium px-3 py-2 bg-gray-50 border-b">Current Reading:</div>
+                    <div className="px-3 py-2 border-b">{responses.step1.currentReading || <span className="text-gray-400">Not provided</span>}</div>
                     
-                    <div className="font-medium">Free Time:</div>
-                    <div>{responses.step1.freeTime || <span className="text-gray-400">Not provided</span>}</div>
+                    <div className="font-medium px-3 py-2 bg-gray-50">Free Time:</div>
+                    <div className="px-3 py-2">{responses.step1.freeTime || <span className="text-gray-400">Not provided</span>}</div>
                   </div>
                 </div>
               )}
               
               {/* Step 2: Business Profile */}
               {responses?.step2 && (
-                <div>
+                <div className="bg-gray-50 rounded-lg p-4">
                   <h3 className="font-semibold text-lg mb-3 text-blue-600">Step 2: Business Profile</h3>
-                  <div className="grid grid-cols-[35%_65%] gap-y-2 gap-x-4 pl-4">
-                    <div className="font-medium">Industry:</div>
-                    <div>{responses.step2.industryType || <span className="text-gray-400">Not provided</span>}</div>
+                  <div className="grid grid-cols-[35%_65%] gap-x-4 bg-white rounded border">
+                    <div className="font-medium px-3 py-2 bg-gray-50 border-b">Industry:</div>
+                    <div className="px-3 py-2 border-b">{responses.step2.industryType || <span className="text-gray-400">Not provided</span>}</div>
                     
-                    <div className="font-medium">Business Description:</div>
-                    <div>{responses.step2.businessDescription || <span className="text-gray-400">Not provided</span>}</div>
+                    <div className="font-medium px-3 py-2 bg-gray-50 border-b">Business Description:</div>
+                    <div className="px-3 py-2 border-b">{responses.step2.businessDescription || <span className="text-gray-400">Not provided</span>}</div>
                     
-                    <div className="font-medium">Business Running Length:</div>
-                    <div>{responses.step2.businessRunningLength || <span className="text-gray-400">Not provided</span>}</div>
+                    <div className="font-medium px-3 py-2 bg-gray-50 border-b">Business Running Length:</div>
+                    <div className="px-3 py-2 border-b">{responses.step2.businessRunningLength || <span className="text-gray-400">Not provided</span>}</div>
                     
-                    <div className="font-medium">Website:</div>
-                    <div>{responses.step2.website || <span className="text-gray-400">Not provided</span>}</div>
+                    <div className="font-medium px-3 py-2 bg-gray-50 border-b">Website:</div>
+                    <div className="px-3 py-2 border-b">{responses.step2.website || <span className="text-gray-400">Not provided</span>}</div>
                     
-                    <div className="font-medium">Social Pages:</div>
-                    <div>
+                    <div className="font-medium px-3 py-2 bg-gray-50 border-b">Social Pages:</div>
+                    <div className="px-3 py-2 border-b">
                       {responses.step2.socialPages && responses.step2.socialPages.length > 0 ? (
                         <div>
                           {responses.step2.socialPages.map((page: string, idx: number) => (
@@ -193,15 +193,15 @@ export function TypeformProgressBar({
                       )}
                     </div>
                     
-                    <div className="font-medium">Primary Client Types:</div>
-                    <div>
+                    <div className="font-medium px-3 py-2 bg-gray-50 border-b">Primary Client Types:</div>
+                    <div className="px-3 py-2 border-b">
                       {responses.step2.primaryClientTypes && responses.step2.primaryClientTypes.length > 0 
                         ? responses.step2.primaryClientTypes.join(', ') 
                         : <span className="text-gray-400">Not provided</span>}
                     </div>
                     
-                    <div className="font-medium">Core Company Values:</div>
-                    <div>
+                    <div className="font-medium px-3 py-2 bg-gray-50 border-b">Core Company Values:</div>
+                    <div className="px-3 py-2 border-b">
                       {responses.step2.coreCompanyValues && responses.step2.coreCompanyValues.length > 0 ? (
                         <div>
                           {responses.step2.coreCompanyValues.map((value: string, idx: number) => (
@@ -213,8 +213,8 @@ export function TypeformProgressBar({
                       )}
                     </div>
                     
-                    <div className="font-medium">Current Software Tools:</div>
-                    <div>
+                    <div className="font-medium px-3 py-2 bg-gray-50">Current Software Tools:</div>
+                    <div className="px-3 py-2">
                       {responses.step2.currentSoftwareTools && responses.step2.currentSoftwareTools.length > 0 
                         ? responses.step2.currentSoftwareTools.join(', ')
                         : <span className="text-gray-400">Not provided</span>}
@@ -225,12 +225,12 @@ export function TypeformProgressBar({
               
               {/* Step 3: Operational Insights */}
               {responses?.step3 && (
-                <div>
+                <div className="bg-gray-50 rounded-lg p-4">
                   <h3 className="font-semibold text-lg mb-3 text-blue-600">Step 3: Operational Insights</h3>
-                  <div className="grid grid-cols-[35%_65%] gap-y-2 gap-x-4 pl-4">
+                  <div className="grid grid-cols-[35%_65%] gap-x-4 bg-white rounded border">
                     {/* Current Challenges */}
-                    <div className="font-medium">Current Challenges:</div>
-                    <div>
+                    <div className="font-medium px-3 py-2 bg-gray-50 border-b">Current Challenges:</div>
+                    <div className="px-3 py-2 border-b">
                       {Array.isArray(responses.step3.currentChallenges) && responses.step3.currentChallenges.length > 0
                         ? responses.step3.currentChallenges.join(', ')
                         : typeof responses.step3.currentChallenges === 'string' && responses.step3.currentChallenges
@@ -239,8 +239,8 @@ export function TypeformProgressBar({
                     </div>
                     
                     {/* Time Allocation */}
-                    <div className="font-medium">Time Allocation:</div>
-                    <div>
+                    <div className="font-medium px-3 py-2 bg-gray-50 border-b">Time Allocation:</div>
+                    <div className="px-3 py-2 border-b">
                       <div className="text-sm space-y-1">
                         <div>Admin Work: {responses.step3.timeAllocation?.adminWork !== undefined 
                           ? `${responses.step3.timeAllocation.adminWork}%` 
@@ -262,8 +262,8 @@ export function TypeformProgressBar({
                     </div>
                     
                     {/* Team Structure */}
-                    <div className="font-medium">Team Structure:</div>
-                    <div>
+                    <div className="font-medium px-3 py-2 bg-gray-50 border-b">Team Structure:</div>
+                    <div className="px-3 py-2 border-b">
                       <div className="text-sm space-y-1">
                         <div>Total Employees: {responses.step3.teamStructure?.totalEmployees !== undefined 
                           ? responses.step3.teamStructure.totalEmployees 
@@ -276,8 +276,8 @@ export function TypeformProgressBar({
                     </div>
                     
                     {/* Busy Impact Ratings */}
-                    <div className="font-medium">Business Performance Rating:</div>
-                    <div>
+                    <div className="font-medium px-3 py-2 bg-gray-50 border-b">Business Performance Rating:</div>
+                    <div className="px-3 py-2 border-b">
                       <div className="text-sm space-y-1">
                         <div>Client Support: {responses.step3.busyImpact?.clientSupport !== undefined 
                           ? `${responses.step3.busyImpact.clientSupport}/5` 
@@ -307,8 +307,8 @@ export function TypeformProgressBar({
                     </div>
                     
                     {/* Goals for Next 12 Months */}
-                    <div className="font-medium">12-Month Goals:</div>
-                    <div>{responses.step3.goals12Months || <span className="text-gray-400">Not provided</span>}</div>
+                    <div className="font-medium px-3 py-2 bg-gray-50">12-Month Goals:</div>
+                    <div className="px-3 py-2">{responses.step3.goals12Months || <span className="text-gray-400">Not provided</span>}</div>
                   </div>
                 </div>
               )}
