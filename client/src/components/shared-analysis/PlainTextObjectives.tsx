@@ -277,25 +277,6 @@ export function PlainTextObjectives({
         </div>
       )}
       
-      {/* Navigation buttons */}
-      <div className="flex justify-between mt-8">
-        <Button
-          variant="outline"
-          onClick={onBack}
-          className="min-w-[100px]"
-        >
-          Previous
-        </Button>
-        
-        {hasData && (
-          <Button
-            onClick={onNext}
-            className="min-w-[100px] bg-green-600 hover:bg-green-700"
-          >
-            Approve
-          </Button>
-        )}
-      </div>
     </div>
   );
 }
