@@ -262,14 +262,16 @@ export function PlainTextObjectives({
     }
   };
   
-  // Intercept onNext calls from external navigation
-  useEffect(() => {
-    // If external navigation tries to move forward and we have data but haven't triggered Key Tasks yet
-    if (hasData && !keyTasksTriggered) {
-      // We need to override the window/component navigation somehow
-      // This is tricky - we'd need to coordinate with the parent component
+  // Hook the onNext prop to trigger Key Tasks generation
+  const onNext = async () => {
+    if (hasData && shareToken && meetingId && !keyTasksTriggered) {
+      // Trigger Key Tasks generation before proceeding
+      await handleApproveObjectives();
+    } else {
+      // If no data or already triggered, just proceed
+      originalOnNext();
     }
-  }, [hasData, keyTasksTriggered]);
+  };
 
   // Determine which sections should be open by default
   const getDefaultValue = () => {
