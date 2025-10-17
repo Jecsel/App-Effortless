@@ -28,6 +28,7 @@ import { registerNotificationRoutes } from "./routes/notificationRoutes";
 import industryRoutes from "./routes/industryRoutes.js";
 import clientTypeRoutes from "./routes/clientTypeRoutes.js";
 import softwareToolRoutes from "./routes/softwareToolRoutes.js";
+import croWebhookRoutes from "./routes/croWebhookRoutes";
 import fieldVersionControlRoutes from "./routes/fieldVersionControlRoutes";
 import simpleFieldVersionRoutes from "./routes/simpleFieldVersionRoutes";
 import apiKeyRoutes from "./routes/apiKeyRoutes";
@@ -1269,6 +1270,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // External API endpoints (API key authentication only)
   app.use('/api/external', externalApiRoutes);
+  
+  // CRO webhook routes (send transcripts to Customer Success Chatbot)
+  app.use(croWebhookRoutes);
   
   // Email routes
   registerEmailRoutes(app);

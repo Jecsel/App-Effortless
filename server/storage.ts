@@ -13,6 +13,7 @@ import {
   analysisSubmissions,
   appConfig,
   ghlContacts,
+  webhookLogs,
   type User, 
   type InsertUser,
   type ZoomCredentials,
@@ -37,7 +38,9 @@ import {
   type InsertAnalysisSubmission,
   type AppConfig,
   type InsertAppConfig,
-  type GhlContact
+  type GhlContact,
+  type WebhookLog,
+  type InsertWebhookLog
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, sql, ilike, or } from "drizzle-orm";
@@ -142,6 +145,13 @@ export interface IStorage {
   updateAnalysisSubmission(id: number, submission: Partial<AnalysisSubmission>): Promise<AnalysisSubmission | undefined>;
   deleteAnalysisSubmission(id: number): Promise<void>;
   reorderAnalysisPrompts(category: string, reorderedIds: Array<{id: number, order: number}>): Promise<void>;
+  
+  // Webhook Log methods
+  createWebhookLog(log: InsertWebhookLog): Promise<WebhookLog>;
+  updateWebhookLog(id: number, log: Partial<WebhookLog>): Promise<WebhookLog | undefined>;
+  getWebhookLogsByMeetingId(meetingId: number): Promise<WebhookLog[]>;
+  getWebhookLogById(id: number): Promise<WebhookLog | undefined>;
+  getWebhookLogs(limit?: number): Promise<WebhookLog[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1086,6 +1096,48 @@ export class DatabaseStorage implements IStorage {
   
   async deleteAnalysisSubmission(id: number): Promise<void> {
     await db.delete(analysisSubmissions).where(eq(analysisSubmissions.id, id));
+  }
+  
+  // Webhook Log methods
+  async createWebhookLog(log: InsertWebhookLog): Promise<WebhookLog> {
+    const [webhookLog] = await db
+      .insert(webhookLogs)
+      .values(log)
+      .returning();
+    return webhookLog;
+  }
+  
+  async updateWebhookLog(id: number, log: Partial<WebhookLog>): Promise<WebhookLog | undefined> {
+    const [updated] = await db
+      .update(webhookLogs)
+      .set(log)
+      .where(eq(webhookLogs.id, id))
+      .returning();
+    return updated || undefined;
+  }
+  
+  async getWebhookLogsByMeetingId(meetingId: number): Promise<WebhookLog[]> {
+    return await db
+      .select()
+      .from(webhookLogs)
+      .where(eq(webhookLogs.meetingId, meetingId))
+      .orderBy(desc(webhookLogs.createdAt));
+  }
+  
+  async getWebhookLogById(id: number): Promise<WebhookLog | undefined> {
+    const [log] = await db
+      .select()
+      .from(webhookLogs)
+      .where(eq(webhookLogs.id, id));
+    return log || undefined;
+  }
+  
+  async getWebhookLogs(limit: number = 100): Promise<WebhookLog[]> {
+    return await db
+      .select()
+      .from(webhookLogs)
+      .orderBy(desc(webhookLogs.createdAt))
+      .limit(limit);
   }
 
   // Trigger TaskSync after analysis creation

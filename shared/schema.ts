@@ -1856,6 +1856,56 @@ export const insertAnalysisSubmissionSchema = createInsertSchema(analysisSubmiss
 export type AnalysisSubmission = typeof analysisSubmissions.$inferSelect;
 export type InsertAnalysisSubmission = z.infer<typeof insertAnalysisSubmissionSchema>;
 
+// Webhook Logs Table - tracks webhook sends and responses
+export const webhookLogs = pgTable('webhook_logs', {
+  id: serial('id').primaryKey(),
+  meetingId: integer('meeting_id').notNull().references(() => meetings.id),
+  webhookUrl: text('webhook_url').notNull(),
+  
+  // Request payload fields (matching webhook API documentation)
+  requestPayload: json('request_payload').$type<{
+    clientName: string;
+    clientEmail: string;
+    clientMobile: string;
+    clientGhlContactId?: string;
+    clientMeetingId?: string;
+    clientMeetingTitle?: string;
+    clientMeetingDate?: string;
+    clientMeetingParticipants?: string;
+    zoomTranscript: string;
+  }>().notNull(),
+  
+  // Response data from webhook
+  responseData: json('response_data').$type<{
+    success: boolean;
+    conversationId?: string;
+    chatUrl?: string;
+    message?: string;
+    error?: string;
+  }>(),
+  
+  // Status tracking
+  status: text('status').notNull(), // 'pending', 'success', 'failed', 'retrying'
+  statusCode: integer('status_code'), // HTTP response code
+  errorMessage: text('error_message'),
+  retryCount: integer('retry_count').default(0),
+  
+  // Timestamps
+  sentAt: timestamp('sent_at'),
+  responseReceivedAt: timestamp('response_received_at'),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+export const insertWebhookLogSchema = createInsertSchema(webhookLogs).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type WebhookLog = typeof webhookLogs.$inferSelect;
+export type InsertWebhookLog = z.infer<typeof insertWebhookLogSchema>;
+
 // Application Configuration Table
 export const appConfig = pgTable('app_config', {
   id: serial('id').primaryKey(),
