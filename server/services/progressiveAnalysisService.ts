@@ -1105,39 +1105,47 @@ CRITICAL REQUIREMENTS:
     objectivesData: { coreRoleObjectives: any[] },
     transcriptText: string
   ): Promise<Phase3Analysis> {
+    // Handle both old complex format and new simple format
+    const objectives = objectivesData.coreRoleObjectives.map((obj, i) => {
+      // If it's a simple string
+      if (typeof obj === 'string') {
+        return `${i + 1}. ${obj}`;
+      }
+      // If it's the new simple object format with just text
+      if (obj.text && typeof obj.text === 'string') {
+        return `${i + 1}. ${obj.text}`;
+      }
+      // Fallback for old complex format
+      return `${i + 1}. ${obj.text || obj.keyPriority || JSON.stringify(obj)}`;
+    });
+
     // Build a prompt focused only on the objectives
     const prompt = `You are analyzing confirmed Core Role Objectives to generate specific, actionable key tasks that can be delegated to a virtual assistant.
 
 CORE ROLE OBJECTIVES:
-${objectivesData.coreRoleObjectives.map((obj, i) => `
-${i + 1}. ${obj.text || obj.keyPriority}
-   Success Metrics: ${obj.successMetrics?.join('; ') || 'Not specified'}
-   Category: ${obj.category || 'operational'}
-   Confidence: ${obj.confidence || 0.85}
-`).join('\n')}
+${objectives.join('\n')}
 
 TRANSCRIPT CONTEXT (for reference):
 ${transcriptText.substring(0, 3000)}...
 
-Generate 4 Core Role Outcomes, one for each category:
-1. Communication
-2. Bookkeeping  
-3. Operations/Compliance
-4. Systems/Processes
+Generate comprehensive KEY TASKS based on the Core Role Objectives above. Create 4 Core Role Outcomes, one for each category:
+1. COMMUNICATION - Client correspondence, team updates, reporting
+2. BOOKKEEPING - Financial tracking, invoicing, record keeping  
+3. OPERATIONS/COMPLIANCE - Process management, regulatory requirements, quality control
+4. SYSTEMS/PROCESSES - Workflow automation, documentation, tool management
 
-Each outcome should have:
-- outcomeName: Category name
-- successExplanation: Clear explanation of what success looks like (2-3 sentences)
-- tasks: Array of 4 specific tasks
+For each category, generate 3-5 specific, actionable tasks that:
+- Directly support achieving the Core Role Objectives
+- Can be delegated to a virtual assistant
+- Are clear and measurable
+- Include specific tools or systems when relevant
 
-Each task must include:
-- title: Clear, actionable task name (verb + noun)
-- description: Detailed explanation of the task (3-4 sentences)
-- impactRating: 1-10 scale
-- effortRating: 1-10 scale
-- estimatedHours: Weekly hours needed
+Each task should be formatted as a clear action statement following this pattern:
+"[Action Verb] + [What] + [Tool/System] + [Frequency]"
 
-Focus on practical tasks directly derived from the objectives provided.
+Example: "Update project status reports in Monday.com weekly"
+
+Focus on practical, implementable tasks that streamline operations and improve efficiency.
 
 Respond with ONLY valid JSON in this format:
 {
@@ -1197,9 +1205,11 @@ Respond with ONLY valid JSON in this format:
    */
   private getFallbackTasks(objectivesData: { coreRoleObjectives: any[] }): Phase3Analysis {
     const tasks = objectivesData.coreRoleObjectives.flatMap((obj, index) => {
+      // Handle both string and object formats
+      const objectiveText = typeof obj === 'string' ? obj : (obj.text || obj.keyPriority || 'Objective');
       const baseTask = {
-        title: `Implement ${obj.text || obj.keyPriority}`,
-        description: `Execute tasks related to ${obj.text || obj.keyPriority}. ${obj.successMetrics?.[0] || 'Achieve defined success metrics.'}`,
+        title: `Implement ${objectiveText}`,
+        description: `Execute tasks related to ${objectiveText}. Achieve defined success metrics.`,
         impactRating: 8,
         effortRating: 6,
         estimatedHours: 3

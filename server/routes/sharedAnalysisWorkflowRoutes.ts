@@ -8681,17 +8681,20 @@ router.post("/:token/generate-tasks", async (req, res) => {
     }
 
     // Build simplified data structure with just objectives
+    // Handle both old complex format and new simple format
     const objectivesData = {
       coreRoleObjectives: objectives.map((obj: any) => {
+        // If it's already a simple string, keep it as is
+        if (typeof obj === 'string') {
+          return obj;
+        }
+        // If it's an object with a text property, use that
+        if (obj.text) {
+          return obj.text;
+        }
+        // Fallback for old complex format
         const fullObj = obj.fullObjective || obj;
-        return {
-          text: obj.text || fullObj.keyPriority || "Objective",
-          keyPriority: fullObj.keyPriority || obj.text?.split(":")[0] || "Objective",
-          coreResponsibilities: fullObj.coreResponsibilities || [],
-          successMetrics: fullObj.successMetrics || [],
-          category: fullObj.category || "operational",
-          confidence: fullObj.confidence || 0.85
-        };
+        return fullObj.keyPriority || fullObj.text || "Objective";
       }),
     };
 

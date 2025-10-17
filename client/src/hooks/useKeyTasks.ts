@@ -75,10 +75,25 @@ function parseSimpleTaskList(tasksData: any[]): TaskSection[] {
   tasksData.forEach((task: any, i: number) => {
     if (typeof task === 'string') {
       content += `${i + 1}. ${task}\n`;
-    } else if (task.title || task.description) {
-      content += `${i + 1}. ${task.title || task.description}\n`;
-      if (task.details) {
-        content += `   Details: ${task.details}\n`;
+    } else if (typeof task === 'object' && task !== null) {
+      // Handle object format - check for various property names
+      const taskText = task.title || task.description || task.text || task.name;
+      if (taskText) {
+        content += `${i + 1}. ${taskText}\n`;
+        // Add additional details if available
+        if (task.details) {
+          content += `   Details: ${task.details}\n`;
+        }
+        if (task.estimatedHours) {
+          content += `   Estimated Hours: ${task.estimatedHours} hrs/week\n`;
+        }
+        if (task.impactRating && task.effortRating) {
+          content += `   Impact: ${task.impactRating}/10, Effort: ${task.effortRating}/10\n`;
+        }
+      } else {
+        // If object doesn't have expected properties, stringify it for debugging
+        console.warn('Unexpected task object format:', task);
+        content += `${i + 1}. ${JSON.stringify(task)}\n`;
       }
     }
   });
