@@ -386,9 +386,8 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     onSuccess: (data) => {
       // Store the GHL contact ID if returned
       if (data.ghlContactId) {
-        console.log('[useSharedWorkflow] Updating state with GHL contact ID:', data.ghlContactId);
-        // Update state with the GHL contact ID for redirect
-        setWorkflowState(prev => prev ? { ...prev, ghlContactId: data.ghlContactId } : prev);
+        console.log('[useSharedWorkflow] Got GHL contact ID from completion:', data.ghlContactId);
+        // The GHL contact ID will be available in the returned data for the caller to use
       }
       
       // Check if sync was successful
