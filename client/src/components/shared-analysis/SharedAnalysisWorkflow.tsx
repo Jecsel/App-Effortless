@@ -31,7 +31,7 @@ interface SharedAnalysisWorkflowProps {
   meetingId?: number;
 }
 
-export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysisWorkflowProps) {
+export function SharedAnalysisWorkflow({ shareToken = '', meetingId }: SharedAnalysisWorkflowProps) {
   const [currentStepData, setCurrentStepData] = useState<any>({});
   const [analysisStatuses, setAnalysisStatuses] = useState<Record<number, AnalysisStatus>>({
     1: 'idle',
@@ -1097,7 +1097,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
   // Handle step data changes with autosave (optimized with memoization)
   const handleStepDataChange = useCallback((stepNumber: number, data: any) => {
     // For Step 4, we need to merge data to preserve objectives when other fields change
-    setCurrentStepData(prevData => {
+    setCurrentStepData((prevData: any) => {
       const mergedData = stepNumber === 4 ? { ...prevData, ...data } : data;
       
       // Debug logging for Step 4 to track objectives
@@ -1491,7 +1491,6 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
             initialData={currentStepData}
             onDataChange={(data: any) => handleStepDataChange(1, data)}
             onNext={nextStep}
-            onBack={previousStep}
             isLoading={isAnalyzing}
           />
         );
