@@ -61,14 +61,41 @@ export function PlainTextObjectives({
   const buildSections = (data: any): ObjectiveSection[] => {
     const sections: ObjectiveSection[] = [];
     
+    // Extract the actual step data
+    const stepData = data?.stepData || data || {};
+    
     // Look for recruitment analysis in various possible locations
-    const analysis = data?.stepData?.recruitmentIntelligence || 
+    const analysis = stepData?.recruitmentIntelligence || 
                     data?.recruitmentIntelligence ||
                     data?.recruitmentAnalysis ||
                     data?.analysis ||
                     {};
     
-    // Build sections from the data
+    // First, add Core Role Objectives if they exist
+    if (stepData.coreObjectives?.length > 0) {
+      let content = '';
+      stepData.coreObjectives.forEach((obj: any, i: number) => {
+        // Check if it's an enhanced objective with more structure
+        if (typeof obj === 'object' && obj.text) {
+          content += `${i + 1}. ${obj.text}\n`;
+        } else if (typeof obj === 'object' && obj.objective) {
+          content += `${i + 1}. ${obj.objective}\n`;
+        } else if (typeof obj === 'string') {
+          content += `${i + 1}. ${obj}\n`;
+        }
+      });
+      
+      if (content) {
+        sections.push({
+          id: 'core-objectives',
+          title: 'CORE ROLE OBJECTIVES',
+          content: content.trim(),
+          defaultOpen: true // First section open by default
+        });
+      }
+    }
+    
+    // Then add reasoning/quotes if they exist (from recruitment intelligence)
     if (analysis.whyTheseSuggestions?.quotes?.length || analysis.reasoningQuotes?.length) {
       const quotes = analysis.whyTheseSuggestions?.quotes || analysis.reasoningQuotes || [];
       let content = '';
@@ -76,12 +103,14 @@ export function PlainTextObjectives({
         content += `${i + 1}. "${quote}"\n\n`;
       });
       
-      sections.push({
-        id: 'why-suggested',
-        title: 'WHY THESE CORE ROLE OUTCOMES WERE SUGGESTED',
-        content: content.trim(),
-        defaultOpen: true // First section open by default
-      });
+      if (content) {
+        sections.push({
+          id: 'why-suggested',
+          title: 'WHY THESE CORE ROLE OUTCOMES WERE SUGGESTED',
+          content: content.trim(),
+          defaultOpen: false
+        });
+      }
     }
     
     if (analysis.recruitmentChallenges) {
@@ -174,21 +203,6 @@ export function PlainTextObjectives({
           content: content.trim()
         });
       }
-    }
-    
-    // Fallback to old format if needed
-    if (sections.length === 0 && data.coreObjectives?.length > 0) {
-      let content = '';
-      data.coreObjectives.forEach((obj: any, i: number) => {
-        content += `${i + 1}. ${obj.text || obj.objective}\n`;
-      });
-      
-      sections.push({
-        id: 'core-objectives',
-        title: 'CORE ROLE OBJECTIVES',
-        content: content.trim(),
-        defaultOpen: true
-      });
     }
     
     return sections;
@@ -330,6 +344,36 @@ export function PlainTextObjectives({
           </Accordion>
         </div>
       )}
+
+      {/* Navigation buttons */}
+      <div className="flex justify-between mt-6">
+        <Button
+          variant="outline"
+          onClick={onBack}
+          disabled={isGenerating}
+        >
+          Back
+        </Button>
+        
+        <div className="flex gap-2">
+          {hasData && (
+            <Button
+              variant="outline"
+              onClick={handleGenerateObjectives}
+              disabled={isGenerating}
+            >
+              {isGenerating ? 'Regenerating...' : 'Regenerate Objectives'}
+            </Button>
+          )}
+          
+          <Button
+            onClick={handleApproveObjectives}
+            disabled={!hasData || isGenerating || keyTasksTriggered}
+          >
+            {isGenerating || keyTasksTriggered ? 'Processing...' : 'Approve & Continue'}
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }
