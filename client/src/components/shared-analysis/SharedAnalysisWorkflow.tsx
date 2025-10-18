@@ -1534,7 +1534,7 @@ export function SharedAnalysisWorkflow({ shareToken, meetingId }: SharedAnalysis
         return (
           <PlainTextObjectives
             shareToken={shareToken}
-            meetingId={meetingId}
+            meetingId={submissionData?.meetingId || meetingId}
             onNext={nextStep}
             onBack={previousStep}
           />

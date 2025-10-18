@@ -143,6 +143,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   const {
     workflowState,
     workflowData,
+    submissionData, // Extract submission data which contains meetingId
     ghlContactId, // Extract GHL contact ID
     isInitialized,
     isInitializing,
@@ -3467,7 +3468,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
         return (
           <PlainTextObjectives
             shareToken={shareToken}
-            meetingId={meetingId}
+            meetingId={submissionData?.meetingId || meetingId}
             onNext={handleNext}
             onBack={handlePrevious}
           />
