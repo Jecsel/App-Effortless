@@ -5739,6 +5739,9 @@ router.post("/:token/complete", async (req, res) => {
       itemsAdded: 0,
       error: null as string | null,
     };
+    
+    // Get the GHL contact ID to include in response
+    let ghlContactId = null;
 
     try {
       if (
@@ -5755,6 +5758,49 @@ router.post("/:token/complete", async (req, res) => {
 
         if (shareLink.length > 0) {
           const meetingId = shareLink[0].meetingId;
+          
+          // Get GHL contact ID from meeting link
+          const meetingLink = await db
+            .select({
+              ghlContactId: ghlContacts.ghlContactId,
+            })
+            .from(meetingClientLinks)
+            .innerJoin(
+              ghlContacts,
+              eq(meetingClientLinks.ghlContactId, ghlContacts.id),
+            )
+            .where(eq(meetingClientLinks.meetingId, meetingId))
+            .orderBy(desc(meetingClientLinks.confidenceScore))
+            .limit(1);
+          
+          if (meetingLink.length > 0) {
+            ghlContactId = meetingLink[0].ghlContactId;
+            SharedAnalysisLogger.info("Found GHL contact ID for completion", {
+              token,
+              meetingId,
+              ghlContactId,
+            });
+          }
+          
+          // If no linked contact, try to find by email
+          if (!ghlContactId && submissionData.email) {
+            const emailContact = await db
+              .select({
+                ghlContactId: ghlContacts.ghlContactId,
+              })
+              .from(ghlContacts)
+              .where(eq(ghlContacts.email, submissionData.email))
+              .limit(1);
+            
+            if (emailContact.length > 0) {
+              ghlContactId = emailContact[0].ghlContactId;
+              SharedAnalysisLogger.info("Found GHL contact ID by email for completion", {
+                token,
+                email: submissionData.email,
+                ghlContactId,
+              });
+            }
+          }
 
           // Sync to GoHighLevel
           syncResult = await syncContactToTaskSync(
@@ -5804,11 +5850,12 @@ router.post("/:token/complete", async (req, res) => {
       };
     }
 
-    // Return the response with sync status included
+    // Return the response with sync status and GHL contact ID included
     res.json({
       success: true,
       message: "Workflow completed successfully",
       syncStatus: syncResult,
+      ghlContactId: ghlContactId, // Include GHL contact ID for redirect
     });
   } catch (error) {
     SharedAnalysisLogger.error("Failed to complete workflow", error, {

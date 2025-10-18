@@ -34,6 +34,7 @@ export function StepFinalReview({
 }: StepFinalReviewProps) {
   const [syncError, setSyncError] = useState<string | null>(null);
   const [isRetrying, setIsRetrying] = useState(false);
+  const [finalGhlContactId, setFinalGhlContactId] = useState<string | null>(ghlContactId);
   
   // Check if tasks have been synced from Step 5
   const isTasksSynced = workflowData?.tasksSyncedToTaskSync || 
@@ -52,17 +53,22 @@ export function StepFinalReview({
       // The onComplete should be the completeWorkflow function that waits for sync
       const result = await onComplete();
       
+      // Update the GHL contact ID from the completion response
+      if (result && result.ghlContactId) {
+        setFinalGhlContactId(result.ghlContactId);
+      }
+      
       // Check if there was a sync error in the result
       if (result && result.syncStatus && !result.syncStatus.success) {
         setSyncError('Tasks could not be synced automatically. You can continue or try again.');
         // Still allow redirect after a delay, but show warning
         setTimeout(() => {
-          redirectToContact();
+          redirectToContact(result?.ghlContactId || finalGhlContactId);
         }, 3000);
       } else {
         // Sync was successful, redirect normally
         setTimeout(() => {
-          redirectToContact();
+          redirectToContact(result?.ghlContactId || finalGhlContactId);
         }, 1500);
       }
     } catch (error) {
@@ -79,10 +85,13 @@ export function StepFinalReview({
     setIsRetrying(false);
   };
   
-  const redirectToContact = () => {
+  const redirectToContact = (contactId?: string | null) => {
+    // Use passed contactId or fall back to state
+    const idToUse = contactId || finalGhlContactId;
+    
     // Build dynamic redirect URL based on environment
     const isDevelopment = window.location.hostname.includes('replit.dev');
-    const contactPath = ghlContactId ? `/contact/${ghlContactId}` : '/';
+    const contactPath = idToUse ? `/contact/${idToUse}` : '/';
     
     let redirectUrl: string;
     if (isDevelopment) {

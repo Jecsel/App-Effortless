@@ -382,6 +382,12 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
       });
     },
     onSuccess: (data) => {
+      // Store the GHL contact ID if returned
+      if (data.ghlContactId) {
+        // Update state with the GHL contact ID for redirect
+        setWorkflowState(prev => prev ? { ...prev, ghlContactId: data.ghlContactId } : prev);
+      }
+      
       // Check if sync was successful
       if (data.syncStatus) {
         if (data.syncStatus.success) {
