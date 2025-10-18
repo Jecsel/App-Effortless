@@ -223,18 +223,16 @@ export function StepFinalReview({
               {isCompleting ? 'Completing Workflow...' : 'Complete'}
             </Button>
             
-            {/* Redirect URL Display */}
-            {isTasksSynced && (
-              <p className="mt-3 text-sm text-gray-500">
-                Will redirect to: {' '}
-                <span className="font-mono text-xs break-all">
-                  {window.location.hostname.includes('replit.dev') ? 
-                    `https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev/contact/${finalGhlContactId || ghlContactId || '[ID]'}` : 
-                    `https://task-flow-sync.replit.app/contact/${finalGhlContactId || ghlContactId || '[ID]'}`
-                  }
-                </span>
-              </p>
-            )}
+            {/* Redirect URL Display - Always visible */}
+            <p className="mt-3 text-sm text-gray-500">
+              {isTasksSynced ? 'Will redirect to:' : 'After task sync, will redirect to:'} {' '}
+              <span className="font-mono text-xs break-all">
+                {window.location.hostname.includes('replit.dev') ? 
+                  `https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev/contact/${finalGhlContactId || ghlContactId || '[Pending]'}` : 
+                  `https://task-flow-sync.replit.app/contact/${finalGhlContactId || ghlContactId || '[Pending]'}`
+                }
+              </span>
+            </p>
             
             {!isTasksSynced && (
               <div className="mt-4">
