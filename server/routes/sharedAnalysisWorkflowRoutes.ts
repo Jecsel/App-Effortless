@@ -8667,83 +8667,50 @@ router.post("/:token/generate-objectives", async (req, res) => {
       overallConfidence: 80,
     };
 
-    // Import the improved objectives service for better SMART objectives
-    const { ImprovedObjectivesService } = await import('../services/improvedObjectivesService');
+    // Import the document format service
+    const { DocumentFormatObjectivesService } = await import('../services/documentFormatObjectivesService');
     
-    // Prepare personal profile from step 1 or existing data
-    const personalProfile = {
-      personality: step1Data?.personality || data.personality,
-      passions: step1Data?.passions || data.passions,
-      techComfortLevel: step1Data?.techComfortLevel || data.techComfortLevel,
-      freeTimeActivities: step1Data?.freeTimeActivities || data.freeTimeActivities,
-      currentReading: step1Data?.currentReading || data.currentReading
-    };
-    
-    // Prepare business core from step 2 or existing data
-    const businessCore = {
-      website: step2Data?.website || data.website,
-      industryType: step2Data?.industryType || data.industryType,
-      businessDescription: step2Data?.businessDescription || data.businessDescription,
-      businessRunningLength: step2Data?.businessRunningLength || data.businessRunningLength,
-      primaryClientTypes: step2Data?.primaryClientTypes || data.primaryClientTypes,
-      coreCompanyValues: step2Data?.coreCompanyValues || data.coreCompanyValues,
-      currentSoftwareTools: step2Data?.currentSoftwareTools || data.currentSoftwareTools
-    };
-    
-    // Prepare operational insights from step 3 or existing data
-    const operationalInsights = {
+    // Prepare form data for the document format service
+    const formData = {
+      businessName: step2Data?.businessName || data.fullName || 'Not specified',
+      industry: step2Data?.industryType?.join(', ') || data.industryType || 'Not specified',
+      businessOverview: step2Data?.businessDescription || data.businessDescription || '',
       currentChallenges: safeExtractChallengesArray(step3Data?.currentChallenges || data.currentChallenges),
       goals12Months: safeExtractGoalsArray(step3Data?.goals12Months || data.goals12Months),
-      timeAllocation: step3Data?.timeAllocation || data.timeAllocationData
+      teamStructure: step3Data?.teamStructure || data.teamStructureData || { totalEmployees: 0 },
+      timeAllocation: step3Data?.timeAllocation || data.timeAllocationData || {}
     };
     
-    // Generate improved objectives using ImprovedObjectivesService
-    const result = await ImprovedObjectivesService.generateImprovedObjectives(
+    // Generate objectives using Document Format Service
+    const result = await DocumentFormatObjectivesService.generateDocumentFormatObjectives(
       transcript[0].rawText || "",
-      personalProfile,
-      businessCore,
-      operationalInsights,
-      undefined, // salesAnalysisData
+      formData,
       meetingId
     );
     
-    // Transform enhanced objectives to the format expected by the database
-    const transformedObjectives = result.objectives.map((obj, index) => ({
-      text: obj.objective,
+    // Transform coreOutcomes to the format expected by the database
+    const transformedObjectives = result.analysis.coreOutcomes?.map((outcome, index) => ({
+      text: `${outcome.title}`,
       isApproved: true,
       fullObjective: {
-        title: obj.objective,
-        metric: obj.metric,
-        timebound: obj.timebound,
-        priority: obj.priority,
-        category: obj.category,
-        dependencies: obj.dependencies
+        title: outcome.title,
+        successMetrics: outcome.successMetrics
       }
-    }));
+    })) || [];
     
-    // Store the improved objectives and enhanced metadata
-    SharedAnalysisLogger.info("Saving improved objectives to database", {
+    // Store the recruitment analysis
+    SharedAnalysisLogger.info("Saving objectives to database", {
       token,
       dataId: data.id,
       objectivesCount: transformedObjectives.length,
-      hasEnhancedMetadata: !!result.metadata
+      hasRecruitmentAnalysis: !!result.analysis
     });
-    
-    // Store enhanced objectives in aiConfidenceScores for additional metadata
-    const updatedConfidenceScores = {
-      ...(data.aiConfidenceScores || {}),
-      enhancedObjectives: result.objectives,
-      autoAnalyzed: true,
-      analysisTimestamp: new Date().toISOString(),
-      confidence: result.confidence,
-      source: "ImprovedObjectivesService"
-    };
     
     const updateResult = await db
       .update(sharedAnalysisWorkflowSubmissions)
       .set({
+        recruitmentIntelligence: result.analysis,
         coreObjectives: transformedObjectives,
-        aiConfidenceScores: updatedConfidenceScores,
         updatedAt: new Date(),
       })
       .where(eq(sharedAnalysisWorkflowSubmissions.id, data.id));
@@ -8755,22 +8722,21 @@ router.post("/:token/generate-objectives", async (req, res) => {
       savedObjectivesCount: transformedObjectives.length
     });
 
-    SharedAnalysisLogger.info("Improved objectives generated successfully", {
+    SharedAnalysisLogger.info("Document format objectives generated successfully", {
       token,
-      objectivesCount: result.objectives.length,
-      confidence: result.confidence
+      outcomesCount: result.analysis.coreOutcomes?.length || 0,
+      hasRecruitmentAnalysis: !!result.analysis
     });
 
     res.json({
       success: true,
-      message: "Core Role Objectives generated successfully using improved analysis",
+      message: "Core Role Outcomes Analysis generated successfully",
       data: {
-        coreObjectives: transformedObjectives,
-        enhancedObjectives: result.objectives,
-        objectives: result.objectives // For backward compatibility
+        recruitmentAnalysis: result.analysis,
+        objectives: result.analysis.coreOutcomes,
+        coreObjectives: transformedObjectives  // Add this field that the client expects
       },
-      metadata: result.metadata,
-      confidence: result.confidence
+      metadata: result.metadata
     });
   } catch (error) {
     SharedAnalysisLogger.error("Failed to generate objectives", error, {
