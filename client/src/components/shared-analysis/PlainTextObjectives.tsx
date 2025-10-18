@@ -217,9 +217,14 @@ export function PlainTextObjectives({
   };
 
   const handleGenerateObjectives = async () => {
-    if (!shareToken || !meetingId) {
-      alert('Missing required information to generate objectives');
+    if (!shareToken) {
+      alert('Missing share token to generate objectives');
       return;
+    }
+    
+    // Log if meetingId is missing but don't block - backend can extract from shareToken
+    if (!meetingId) {
+      console.log('[PlainTextObjectives] MeetingId not provided, backend will extract from shareToken');
     }
     
     setIsGenerating(true);
@@ -228,25 +233,36 @@ export function PlainTextObjectives({
       const response = await fetch(`/api/shared-workflow/${shareToken}/generate-objectives`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ meetingId, step: 4 })
+        body: JSON.stringify({ 
+          meetingId, // Pass meetingId if available, otherwise backend extracts from token
+          step: 4 
+        })
       });
       
       if (response.ok) {
         // Reload the data after generation
         await loadObjectivesData();
       } else {
-        console.error('Failed to generate objectives');
+        const errorData = await response.json();
+        console.error('[PlainTextObjectives] Failed to generate objectives:', errorData);
+        alert(errorData.message || 'Failed to generate objectives. Please try again.');
       }
     } catch (error) {
-      console.error('Error generating objectives:', error);
+      console.error('[PlainTextObjectives] Error generating objectives:', error);
+      alert('An error occurred while generating objectives. Please try again.');
     } finally {
       setIsGenerating(false);
     }
   };
 
   const handleApproveObjectives = async () => {
-    if (!shareToken || !meetingId || !hasData) {
+    if (!shareToken || !hasData) {
       return;
+    }
+
+    // Log if meetingId is missing but don't block - backend can extract from shareToken
+    if (!meetingId) {
+      console.log('[PlainTextObjectives] MeetingId not provided for Key Tasks, backend will extract from shareToken');
     }
 
     // First, trigger Key Tasks generation
@@ -260,7 +276,7 @@ export function PlainTextObjectives({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
-          meetingId,
+          meetingId, // Pass meetingId if available, otherwise backend extracts from token
           step: 5 
         })
       });
