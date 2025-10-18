@@ -22,8 +22,9 @@ croWebhookRoutes.post('/api/cro-webhook/send/:meetingId', requireAuth, async (re
       return res.status(403).json({ error: 'Access denied' });
     }
     
-    // Send to webhook
-    const result = await webhookService.sendMeetingToWebhook(meetingId);
+    // Send to webhook - pass the host to determine environment
+    const host = req.get('host') || '';
+    const result = await webhookService.sendMeetingToWebhook(meetingId, host);
     
     res.json({
       success: true,
@@ -93,8 +94,9 @@ croWebhookRoutes.post('/api/cro-webhook/retry/:logId', requireAuth, async (req, 
       return res.status(403).json({ error: 'Access denied' });
     }
     
-    // Retry webhook
-    const result = await webhookService.retryWebhook(logId);
+    // Retry webhook - pass the host to determine environment
+    const host = req.get('host') || '';
+    const result = await webhookService.retryWebhook(logId, host);
     
     res.json({
       success: true,

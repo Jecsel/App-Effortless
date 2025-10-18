@@ -24,31 +24,10 @@ export interface WebhookResponse {
 }
 
 export class WebhookService {
-  private webhookUrl: string;
-  
-  constructor(webhookUrl?: string) {
-    // Detect environment and use appropriate CRO Bot URL
-    if (webhookUrl) {
-      // Use provided URL if specified
-      this.webhookUrl = webhookUrl;
-    } else if (process.env.CRO_BOT_WEBHOOK_URL) {
-      // Use environment variable if set
-      this.webhookUrl = process.env.CRO_BOT_WEBHOOK_URL;
-    } else {
-      // Auto-detect based on environment
-      if (config.isProduction) {
-        // Production CRO Bot URL
-        this.webhookUrl = 'https://effortless-cro.replit.app/api/webhook';
-        console.log('[WebhookService] Using PRODUCTION CRO Bot URL:', this.webhookUrl);
-      } else {
-        // Development CRO Bot URL
-        this.webhookUrl = 'https://b010f67a-b664-41dc-91f6-d86dada3264e-00-ts26z1sfrgm.worf.replit.dev/api/webhook';
-        console.log('[WebhookService] Using DEVELOPMENT CRO Bot URL:', this.webhookUrl);
-      }
-    }
-    
-    console.log('[WebhookService] Initialized with URL:', this.webhookUrl);
-    console.log('[WebhookService] Environment:', config.isProduction ? 'PRODUCTION' : 'DEVELOPMENT');
+  constructor() {
+    // Log initialization
+    console.log('[WebhookService] Initialized. Environment detection will be based on request host.');
+    console.log('[WebhookService] CRO_BOT_ENV override:', process.env.CRO_BOT_ENV || 'not set');
   }
   
   /**
@@ -101,9 +80,56 @@ export class WebhookService {
   }
   
   /**
+   * Determine if we're in development based on the host
+   */
+  private isDevelopmentHost(host?: string): boolean {
+    if (!host) return !config.isProduction;
+    
+    // Check for development indicators in the host
+    const devIndicators = [
+      '.replit.dev',      // Replit development domains
+      'localhost',        // Local development
+      '127.0.0.1',       // Local IP
+      ':5000',           // Development port
+      ':3000'            // Alternative dev port
+    ];
+    
+    return devIndicators.some(indicator => host.includes(indicator));
+  }
+  
+  /**
+   * Get the appropriate webhook URL based on the environment
+   */
+  private getWebhookUrl(host?: string): string {
+    // First check for environment variable override
+    if (process.env.CRO_BOT_ENV === 'development') {
+      return 'https://b010f67a-b664-41dc-91f6-d86dada3264e-00-ts26z1sfrgm.worf.replit.dev/api/webhook';
+    }
+    if (process.env.CRO_BOT_ENV === 'production') {
+      return 'https://effortless-cro.replit.app/api/webhook';
+    }
+    
+    // Check if CRO_BOT_WEBHOOK_URL is explicitly set
+    if (process.env.CRO_BOT_WEBHOOK_URL) {
+      return process.env.CRO_BOT_WEBHOOK_URL;
+    }
+    
+    // Determine based on host
+    const isDev = this.isDevelopmentHost(host);
+    
+    if (isDev) {
+      console.log(`[WebhookService] Detected DEVELOPMENT environment from host: ${host}`);
+      return 'https://b010f67a-b664-41dc-91f6-d86dada3264e-00-ts26z1sfrgm.worf.replit.dev/api/webhook';
+    } else {
+      console.log(`[WebhookService] Detected PRODUCTION environment from host: ${host}`);
+      return 'https://effortless-cro.replit.app/api/webhook';
+    }
+  }
+  
+  /**
    * Send meeting transcript to webhook
    */
-  async sendMeetingToWebhook(meetingId: number): Promise<WebhookLog> {
+  async sendMeetingToWebhook(meetingId: number, host?: string): Promise<WebhookLog> {
     // Get meeting and transcript
     const meeting = await storage.getMeetingById(meetingId);
     if (!meeting) {
@@ -118,10 +144,13 @@ export class WebhookService {
     // Format the payload
     const payload = await this.formatMeetingPayload(meeting, transcript);
     
+    // Determine the webhook URL based on the host
+    const webhookUrl = this.getWebhookUrl(host);
+    
     // Create initial log entry
     const webhookLog = await storage.createWebhookLog({
       meetingId: meetingId,
-      webhookUrl: this.webhookUrl,
+      webhookUrl: webhookUrl,
       requestPayload: payload,
       status: 'pending',
       retryCount: 0
@@ -131,10 +160,11 @@ export class WebhookService {
       // Send the webhook
       const startTime = new Date();
       // Use longer timeout for development environment
-      const timeout = config.isProduction ? 30000 : 60000; // 30s for prod, 60s for dev
-      console.log(`[WebhookService] Sending webhook with ${timeout/1000}s timeout to:`, this.webhookUrl);
+      const isDev = this.isDevelopmentHost(host);
+      const timeout = isDev ? 60000 : 30000; // 60s for dev, 30s for prod
+      console.log(`[WebhookService] Sending webhook with ${timeout/1000}s timeout to:`, webhookUrl);
       
-      const response = await axios.post<WebhookResponse>(this.webhookUrl, payload, {
+      const response = await axios.post<WebhookResponse>(webhookUrl, payload, {
         timeout: timeout,
         headers: {
           'Content-Type': 'application/json'
@@ -161,11 +191,12 @@ export class WebhookService {
       
       // Provide more specific error messages
       if (error.code === 'ECONNABORTED' || errorMessage.includes('timeout')) {
-        errorMessage = `Request timeout after ${config.isProduction ? 30 : 60} seconds. The CRO Bot may be processing the request slowly.`;
-        console.error('[WebhookService] Timeout sending to webhook:', this.webhookUrl);
+        const isDev = this.isDevelopmentHost(host);
+        errorMessage = `Request timeout after ${isDev ? 60 : 30} seconds. The CRO Bot may be processing the request slowly.`;
+        console.error('[WebhookService] Timeout sending to webhook:', webhookUrl);
       } else if (error.code === 'ENOTFOUND' || error.code === 'ECONNREFUSED') {
-        errorMessage = `Cannot connect to CRO Bot at ${this.webhookUrl}. Please check if the service is running.`;
-        console.error('[WebhookService] Connection failed to webhook:', this.webhookUrl);
+        errorMessage = `Cannot connect to CRO Bot at ${webhookUrl}. Please check if the service is running.`;
+        console.error('[WebhookService] Connection failed to webhook:', webhookUrl);
       } else {
         console.error(`[WebhookService] Failed to send meeting ${meetingId} to webhook:`, errorMessage);
       }
@@ -186,7 +217,7 @@ export class WebhookService {
   /**
    * Retry a failed webhook
    */
-  async retryWebhook(webhookLogId: number): Promise<WebhookLog> {
+  async retryWebhook(webhookLogId: number, host?: string): Promise<WebhookLog> {
     const webhookLog = await storage.getWebhookLogById(webhookLogId);
     if (!webhookLog) {
       throw new Error(`Webhook log ${webhookLogId} not found`);
@@ -206,12 +237,15 @@ export class WebhookService {
     try {
       // Resend the webhook
       const startTime = new Date();
+      // Determine the webhook URL based on the host (may differ from original)
+      const webhookUrl = this.getWebhookUrl(host);
       // Use longer timeout for development environment
-      const timeout = config.isProduction ? 30000 : 60000; // 30s for prod, 60s for dev
-      console.log(`[WebhookService] Retrying webhook with ${timeout/1000}s timeout to:`, webhookLog.webhookUrl);
+      const isDev = this.isDevelopmentHost(host);
+      const timeout = isDev ? 60000 : 30000; // 60s for dev, 30s for prod
+      console.log(`[WebhookService] Retrying webhook with ${timeout/1000}s timeout to:`, webhookUrl);
       
       const response = await axios.post<WebhookResponse>(
-        webhookLog.webhookUrl,
+        webhookUrl,
         webhookLog.requestPayload,
         {
           timeout: timeout,
