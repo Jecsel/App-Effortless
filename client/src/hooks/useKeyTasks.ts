@@ -3,9 +3,20 @@ import { useState, useEffect } from 'react';
 import { useToast } from '@/hooks/use-toast';
 
 // Type definitions for Key Tasks data structures
+interface TaskItem {
+  title?: string;
+  text?: string;
+  name?: string;
+  description?: string;
+  estimatedHours?: number;
+  impactRating?: number;
+  effortRating?: number;
+  priority?: string;
+}
+
 interface CoreOutcomeTask {
   successExplanation?: string;
-  tasks: string[];
+  tasks: (string | TaskItem)[];
 }
 
 interface CoreOutcomes {
@@ -49,8 +60,32 @@ function parseCoreOutcomes(coreOutcomes: CoreOutcomes): TaskSection[] {
       
       // Add tasks
       content += 'Tasks:\n';
-      outcome.tasks.forEach((task: string, i: number) => {
-        content += `${i + 1}. ${task}\n`;
+      outcome.tasks.forEach((task: any, i: number) => {
+        // Handle both string and object formats
+        if (typeof task === 'string') {
+          content += `${i + 1}. ${task}\n`;
+        } else if (typeof task === 'object' && task !== null) {
+          // Extract task details from object
+          const taskTitle = task.title || task.text || task.name || 'Untitled Task';
+          content += `${i + 1}. ${taskTitle}\n`;
+          
+          // Add description if available
+          if (task.description && task.description !== taskTitle) {
+            content += `   ${task.description}\n`;
+          }
+          
+          // Add metrics if available
+          if (task.estimatedHours) {
+            content += `   Estimated Hours: ${task.estimatedHours} hrs\n`;
+          }
+          if (task.impactRating !== undefined && task.effortRating !== undefined) {
+            content += `   Impact: ${task.impactRating}/10, Effort: ${task.effortRating}/10\n`;
+          }
+          if (task.priority) {
+            content += `   Priority: ${task.priority}\n`;
+          }
+          content += '\n'; // Add extra line break between tasks for readability
+        }
       });
       
       sections.push({
