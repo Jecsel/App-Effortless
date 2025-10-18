@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { storage } from '../storage';
 import { InsertWebhookLog, WebhookLog, Meeting, Transcript } from '@shared/schema';
+import { config } from '../config/environment';
 
 export interface WebhookPayload {
   clientName: string;
@@ -26,8 +27,28 @@ export class WebhookService {
   private webhookUrl: string;
   
   constructor(webhookUrl?: string) {
-    // Default to production URL, but allow override for testing
-    this.webhookUrl = webhookUrl || process.env.CRO_BOT_WEBHOOK_URL || 'https://effortless-cro.replit.app/api/webhook';
+    // Detect environment and use appropriate CRO Bot URL
+    if (webhookUrl) {
+      // Use provided URL if specified
+      this.webhookUrl = webhookUrl;
+    } else if (process.env.CRO_BOT_WEBHOOK_URL) {
+      // Use environment variable if set
+      this.webhookUrl = process.env.CRO_BOT_WEBHOOK_URL;
+    } else {
+      // Auto-detect based on environment
+      if (config.isProduction) {
+        // Production CRO Bot URL
+        this.webhookUrl = 'https://effortless-cro.replit.app/api/webhook';
+        console.log('[WebhookService] Using PRODUCTION CRO Bot URL:', this.webhookUrl);
+      } else {
+        // Development CRO Bot URL
+        this.webhookUrl = 'https://b010f67a-b664-41dc-91f6-d86dada3264e-00-ts26z1sfrgm.worf.replit.dev/api/webhook';
+        console.log('[WebhookService] Using DEVELOPMENT CRO Bot URL:', this.webhookUrl);
+      }
+    }
+    
+    console.log('[WebhookService] Initialized with URL:', this.webhookUrl);
+    console.log('[WebhookService] Environment:', config.isProduction ? 'PRODUCTION' : 'DEVELOPMENT');
   }
   
   /**
@@ -109,8 +130,12 @@ export class WebhookService {
     try {
       // Send the webhook
       const startTime = new Date();
+      // Use longer timeout for development environment
+      const timeout = config.isProduction ? 30000 : 60000; // 30s for prod, 60s for dev
+      console.log(`[WebhookService] Sending webhook with ${timeout/1000}s timeout to:`, this.webhookUrl);
+      
       const response = await axios.post<WebhookResponse>(this.webhookUrl, payload, {
-        timeout: 30000, // 30 second timeout
+        timeout: timeout,
         headers: {
           'Content-Type': 'application/json'
         }
@@ -130,9 +155,20 @@ export class WebhookService {
       return updatedLog || webhookLog;
       
     } catch (error: any) {
-      // Update log with error
-      const errorMessage = error.response?.data?.error || error.message || 'Unknown error';
+      // Determine error type for better messaging
+      let errorMessage = error.response?.data?.error || error.message || 'Unknown error';
       const statusCode = error.response?.status;
+      
+      // Provide more specific error messages
+      if (error.code === 'ECONNABORTED' || errorMessage.includes('timeout')) {
+        errorMessage = `Request timeout after ${config.isProduction ? 30 : 60} seconds. The CRO Bot may be processing the request slowly.`;
+        console.error('[WebhookService] Timeout sending to webhook:', this.webhookUrl);
+      } else if (error.code === 'ENOTFOUND' || error.code === 'ECONNREFUSED') {
+        errorMessage = `Cannot connect to CRO Bot at ${this.webhookUrl}. Please check if the service is running.`;
+        console.error('[WebhookService] Connection failed to webhook:', this.webhookUrl);
+      } else {
+        console.error(`[WebhookService] Failed to send meeting ${meetingId} to webhook:`, errorMessage);
+      }
       
       const updatedLog = await storage.updateWebhookLog(webhookLog.id, {
         status: 'failed',
@@ -143,7 +179,6 @@ export class WebhookService {
         updatedAt: new Date()
       });
       
-      console.error(`[WebhookService] Failed to send meeting ${meetingId} to webhook:`, errorMessage);
       throw new Error(`Failed to send webhook: ${errorMessage}`);
     }
   }
@@ -171,11 +206,15 @@ export class WebhookService {
     try {
       // Resend the webhook
       const startTime = new Date();
+      // Use longer timeout for development environment
+      const timeout = config.isProduction ? 30000 : 60000; // 30s for prod, 60s for dev
+      console.log(`[WebhookService] Retrying webhook with ${timeout/1000}s timeout to:`, webhookLog.webhookUrl);
+      
       const response = await axios.post<WebhookResponse>(
         webhookLog.webhookUrl,
         webhookLog.requestPayload,
         {
-          timeout: 30000,
+          timeout: timeout,
           headers: {
             'Content-Type': 'application/json'
           }
