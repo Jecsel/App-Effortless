@@ -8688,15 +8688,46 @@ router.post("/:token/generate-objectives", async (req, res) => {
       meetingId
     );
     
-    // Transform coreOutcomes to the format expected by the database
-    const transformedObjectives = result.analysis.coreOutcomes?.map((outcome, index) => ({
-      text: `${outcome.title}`,
+    // Validate the AI response contains proper objectives
+    if (!result?.analysis?.coreOutcomes || !Array.isArray(result.analysis.coreOutcomes)) {
+      SharedAnalysisLogger.warn("AI response missing coreOutcomes", {
+        token,
+        hasAnalysis: !!result?.analysis,
+        hasCoreOutcomes: !!result?.analysis?.coreOutcomes
+      });
+      throw new Error("Generated analysis is missing core objectives. Please try again.");
+    }
+    
+    if (result.analysis.coreOutcomes.length === 0) {
+      SharedAnalysisLogger.warn("AI response has empty coreOutcomes array", { token });
+      throw new Error("No objectives were generated. Please try again.");
+    }
+    
+    // Validate each outcome has required fields
+    const validOutcomes = result.analysis.coreOutcomes.filter((outcome: any) => {
+      return outcome && (outcome.title || outcome.outcomeName) && 
+             Array.isArray(outcome.successMetrics) && outcome.successMetrics.length > 0;
+    });
+    
+    if (validOutcomes.length === 0) {
+      SharedAnalysisLogger.warn("No valid objectives after validation", {
+        token,
+        originalCount: result.analysis.coreOutcomes.length
+      });
+      throw new Error("Generated objectives are incomplete. Please try again.");
+    }
+    
+    // Transform valid coreOutcomes to the format expected by the database
+    const transformedObjectives = validOutcomes.map((outcome, index) => ({
+      text: `${outcome.title || outcome.outcomeName}`,
       isApproved: true,
       fullObjective: {
-        title: outcome.title,
-        successMetrics: outcome.successMetrics
+        title: outcome.title || outcome.outcomeName,
+        successMetrics: outcome.successMetrics,
+        tasks: outcome.tasks || [],
+        category: outcome.category || 'general'
       }
-    })) || [];
+    }));
     
     // Store the recruitment analysis
     SharedAnalysisLogger.info("Saving objectives to database", {

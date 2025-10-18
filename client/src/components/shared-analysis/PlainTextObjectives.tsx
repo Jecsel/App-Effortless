@@ -7,7 +7,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, RefreshCw } from 'lucide-react';
 
 interface ObjectiveSection {
   id: string;
@@ -68,7 +68,45 @@ export function PlainTextObjectives({
                     data?.analysis ||
                     {};
     
-    // Build sections from the data
+    // First, display the actual CORE OBJECTIVES if they exist
+    if (analysis.coreOutcomes?.length) {
+      let content = '';
+      analysis.coreOutcomes.forEach((outcome: any, i: number) => {
+        content += `OBJECTIVE ${i + 1}: ${outcome.title || outcome.outcomeName}\n`;
+        content += '='.repeat(60) + '\n\n';
+        
+        if (outcome.successMetrics?.length) {
+          content += 'Success Metrics:\n';
+          outcome.successMetrics.forEach((metric: string) => {
+            content += `  • ${metric}\n`;
+          });
+          content += '\n';
+        }
+        
+        if (outcome.tasks?.length) {
+          content += 'Key Tasks:\n';
+          outcome.tasks.forEach((task: string) => {
+            content += `  • ${task}\n`;
+          });
+          content += '\n';
+        }
+        
+        if (outcome.currentPainPoints) {
+          content += `Current Pain Points: ${outcome.currentPainPoints}\n\n`;
+        }
+        
+        content += '\n';
+      });
+      
+      sections.push({
+        id: 'core-objectives',
+        title: 'CORE ROLE OBJECTIVES',
+        content: content.trim(),
+        defaultOpen: true // Primary section should be open by default
+      });
+    }
+    
+    // Then show supporting information
     if (analysis.whyTheseSuggestions?.quotes?.length || analysis.reasoningQuotes?.length) {
       const quotes = analysis.whyTheseSuggestions?.quotes || analysis.reasoningQuotes || [];
       let content = '';
@@ -76,12 +114,14 @@ export function PlainTextObjectives({
         content += `${i + 1}. "${quote}"\n\n`;
       });
       
-      sections.push({
-        id: 'why-suggested',
-        title: 'WHY THESE CORE ROLE OUTCOMES WERE SUGGESTED',
-        content: content.trim(),
-        defaultOpen: true // First section open by default
-      });
+      if (content) {
+        sections.push({
+          id: 'supporting-quotes',
+          title: 'SUPPORTING INSIGHTS FROM ANALYSIS',
+          content: content.trim(),
+          defaultOpen: false // Secondary section closed by default
+        });
+      }
     }
     
     if (analysis.recruitmentChallenges) {
@@ -128,26 +168,7 @@ export function PlainTextObjectives({
       });
     }
     
-    if (analysis.coreOutcomes?.length) {
-      let content = '';
-      analysis.coreOutcomes.forEach((outcome: any, i: number) => {
-        content += `OUTCOME ${i + 1}: ${outcome.title}\n`;
-        content += '-'.repeat(50) + '\n';
-        if (outcome.successMetrics?.length) {
-          content += 'Success Metrics:\n';
-          outcome.successMetrics.forEach((metric: string, j: number) => {
-            content += `  ${j + 1}. ${metric}\n`;
-          });
-        }
-        content += '\n';
-      });
-      
-      sections.push({
-        id: 'core-outcomes',
-        title: 'CORE ROLE OUTCOMES',
-        content: content.trim()
-      });
-    }
+    // Removed duplicate coreOutcomes section - already handled above
     
     if (analysis.candidateProfile) {
       let content = '';
@@ -303,13 +324,29 @@ export function PlainTextObjectives({
           </div>
         </>
       ) : (
-        <div className="bg-gray-50 border border-gray-200 rounded-lg">
-          <Accordion 
-            type="multiple" 
-            defaultValue={getDefaultValue()}
-            className="w-full"
-          >
-            {sections.map((section) => (
+        <div className="space-y-4">
+          {/* Regenerate button */}
+          <div className="flex justify-end">
+            <Button 
+              onClick={handleGenerateObjectives}
+              disabled={isGenerating}
+              variant="outline"
+              size="sm"
+              className="gap-2"
+            >
+              <RefreshCw className={`w-4 h-4 ${isGenerating ? 'animate-spin' : ''}`} />
+              {isGenerating ? 'Regenerating...' : 'Regenerate Objectives'}
+            </Button>
+          </div>
+          
+          {/* Objectives accordion */}
+          <div className="bg-gray-50 border border-gray-200 rounded-lg">
+            <Accordion 
+              type="multiple" 
+              defaultValue={getDefaultValue()}
+              className="w-full"
+            >
+              {sections.map((section) => (
               <AccordionItem 
                 key={section.id} 
                 value={section.id}
@@ -328,6 +365,7 @@ export function PlainTextObjectives({
               </AccordionItem>
             ))}
           </Accordion>
+          </div>
         </div>
       )}
     </div>
