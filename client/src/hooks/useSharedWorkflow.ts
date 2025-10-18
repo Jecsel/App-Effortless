@@ -377,13 +377,16 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
   // Complete workflow
   const completeWorkflowMutation = useMutation({
     mutationFn: async () => {
-      return apiRequest(`${apiPath}/complete`, {
+      const response = await apiRequest(`${apiPath}/complete`, {
         method: 'POST'
       });
+      console.log('[useSharedWorkflow] Complete workflow response:', response);
+      return response;
     },
     onSuccess: (data) => {
       // Store the GHL contact ID if returned
       if (data.ghlContactId) {
+        console.log('[useSharedWorkflow] Updating state with GHL contact ID:', data.ghlContactId);
         // Update state with the GHL contact ID for redirect
         setWorkflowState(prev => prev ? { ...prev, ghlContactId: data.ghlContactId } : prev);
       }
@@ -627,7 +630,7 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     
     // Completion
     markStepComplete: markCompleteMutation.mutate,
-    completeWorkflow: completeWorkflowMutation.mutate,
+    completeWorkflow: completeWorkflowMutation.mutateAsync, // Use mutateAsync to return a promise
     isCompleting: completeWorkflowMutation.isPending,
     
     // Error states
