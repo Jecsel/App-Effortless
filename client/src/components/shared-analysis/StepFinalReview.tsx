@@ -40,12 +40,22 @@ export function StepFinalReview({
 }: StepFinalReviewProps) {
   const [syncError, setSyncError] = useState<string | null>(null);
   const [isRetrying, setIsRetrying] = useState(false);
-  const [finalGhlContactId, setFinalGhlContactId] = useState<string | null>(ghlContactId);
+  const [finalGhlContactId, setFinalGhlContactId] = useState<string | null>(ghlContactId || null);
+  const [isInitializing, setIsInitializing] = useState(true);
   
   // Check if tasks have been synced from Step 5
   const isTasksSynced = workflowData?.tasksSyncedToTaskSync || 
                         workflowData?.taskSyncStatus?.success || 
                         workflowData?.taskSyncedAt !== null;
+  
+  // Set initialization complete after component mounts
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIsInitializing(false);
+    }, 500); // Small delay to ensure smooth transition
+    
+    return () => clearTimeout(timer);
+  }, []);
 
   const handleCompleteAnalysis = async () => {
     // Clear any previous errors
@@ -115,6 +125,22 @@ export function StepFinalReview({
     
     window.location.href = redirectUrl;
   };
+
+  // Show loading spinner while initializing
+  if (isInitializing) {
+    return (
+      <div className="max-w-2xl mx-auto">
+        <Card className="border-0 shadow-lg">
+          <CardContent className="p-12 text-center">
+            <div className="flex flex-col items-center space-y-4">
+              <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
+              <p className="text-lg text-gray-600">Loading final review...</p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-2xl mx-auto">
