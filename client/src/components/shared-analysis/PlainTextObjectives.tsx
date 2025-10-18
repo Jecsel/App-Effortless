@@ -225,7 +225,7 @@ export function PlainTextObjectives({
     setIsGenerating(true);
     
     try {
-      const response = await fetch(`/api/shared-analysis-workflow/${shareToken}/generate-objectives`, {
+      const response = await fetch(`/api/shared-workflow/${shareToken}/generate-objectives`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ meetingId, step: 4 })
