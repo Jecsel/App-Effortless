@@ -50,21 +50,31 @@ class NewTaskSyncService {
   private mockMode: boolean = false;
 
   constructor() {
-    // Detect environment and use appropriate API key
-    const isProductionEnv = process.env.NODE_ENV === 'production' || 
-                          process.env.REPL_ID !== undefined; // Replit production detection
+    // Check if we're in Replit development environment
+    // REPLIT_DEV_DOMAIN only exists in development, not in production
+    const isReplitDev = process.env.REPLIT_DEV_DOMAIN !== undefined;
+    
+    // Check if this is a published production app (has .replit.app domain)
+    const isPublishedApp = process.env.REPL_ID !== undefined && !isReplitDev;
+    
+    // Determine environment: production if NODE_ENV says so OR if it's a published app
+    const isProductionEnv = process.env.NODE_ENV === 'production' || isPublishedApp;
+    
+    // In development (including Replit dev), always use development settings
+    const useProductionSettings = isProductionEnv && !isReplitDev;
     
     // Select API key based on environment
-    if (isProductionEnv) {
+    if (useProductionSettings) {
       this.apiKey = process.env.TASKSYNC_PRODUCTION_API_KEY || '';
       console.log(`🚀 [TaskSync] Running in PRODUCTION environment`);
     } else {
+      // Use development key when in development OR Replit dev
       this.apiKey = process.env.TASKSYNC_API_KEY || '';
-      console.log(`🔧 [TaskSync] Running in DEVELOPMENT environment`);
+      console.log(`🔧 [TaskSync] Running in DEVELOPMENT environment (Replit dev: ${isReplitDev})`);
     }
     
     if (!this.apiKey) {
-      console.warn(`⚠️ [TaskSync] No API key found for ${isProductionEnv ? 'production' : 'development'} - enabling mock mode`);
+      console.warn(`⚠️ [TaskSync] No API key found for ${useProductionSettings ? 'production' : 'development'} - enabling mock mode`);
       this.mockMode = true;
       this.baseURL = '';
     } else {
@@ -72,21 +82,37 @@ class NewTaskSyncService {
       const isProductionKey = this.apiKey.startsWith('pk_live_');
       const isDevelopmentKey = this.apiKey.startsWith('pk_test_');
       
-      if (isProductionKey) {
+      // In Replit dev, always use development URL regardless of key
+      if (isReplitDev) {
+        // Force development URL when in Replit dev environment
+        this.baseURL = 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
+        console.log(`✅ [TaskSync] FORCED DEVELOPMENT MODE (Replit Dev) - Syncing to development Task management`);
+        console.log(`📍 [TaskSync] Base URL: ${this.baseURL}`);
+      } else if (isProductionKey && useProductionSettings) {
+        // Production URL for production key in production environment
         this.baseURL = 'https://task-flow-sync.replit.app';
         console.log(`✅ [TaskSync] Using PRODUCTION API key (pk_live_) - Syncing to production Task management`);
         console.log(`📍 [TaskSync] Base URL: ${this.baseURL}`);
-      } else if (isDevelopmentKey) {
-        // Development URL
+      } else if (isDevelopmentKey || !useProductionSettings) {
+        // Development URL for development key or non-production environment
         this.baseURL = 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
-        console.log(`✅ [TaskSync] Using DEVELOPMENT API key (pk_test_) - Syncing to development Task management`);
+        console.log(`✅ [TaskSync] Using DEVELOPMENT settings - Syncing to development Task management`);
         console.log(`📍 [TaskSync] Base URL: ${this.baseURL}`);
       } else {
+        // Default to development if we can't determine
         console.warn(`⚠️ [TaskSync] Unknown API key format - defaulting to development URL`);
         this.baseURL = 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
       }
 
       console.log(`🔑 [TaskSync] API Key: ${this.apiKey.substring(0, 8)}...`);
+      console.log(`🌍 [TaskSync] Environment Details:`, {
+        isReplitDev,
+        isPublishedApp,
+        isProductionEnv,
+        useProductionSettings,
+        hasReplitDevDomain: !!process.env.REPLIT_DEV_DOMAIN,
+        nodeEnv: process.env.NODE_ENV
+      });
     }
 
     // Create HTTP client
