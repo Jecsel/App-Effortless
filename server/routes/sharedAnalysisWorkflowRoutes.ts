@@ -5454,29 +5454,127 @@ async function syncContactToTaskSync(
       .orderBy(desc(meetingClientLinks.confidenceScore))
       .limit(1);
 
-    // Prepare contact data for the new TaskSync service format
-    const firstName =
-      linkedContact[0]?.firstName ||
-      submissionData.fullName?.split(" ")[0] ||
-      "";
-    const lastName =
-      linkedContact[0]?.lastName ||
-      submissionData.fullName?.split(" ").slice(1).join(" ") ||
-      "";
+    let ghlContactId = linkedContact[0]?.ghlContactId || "";
+    let firstName = linkedContact[0]?.firstName || submissionData.fullName?.split(" ")[0] || "";
+    let lastName = linkedContact[0]?.lastName || submissionData.fullName?.split(" ").slice(1).join(" ") || "";
+    let companyName = linkedContact[0]?.company || submissionData.companyName || "";
+    
+    // If no linked contact, try to find by email
+    if (!ghlContactId && submissionData.email) {
+      SharedAnalysisLogger.info("No linked contact found, searching by email", {
+        token,
+        email: submissionData.email,
+      });
+      
+      const emailContact = await db
+        .select({
+          ghlContactId: ghlContacts.ghlContactId,
+          firstName: ghlContacts.firstName,
+          lastName: ghlContacts.lastName,
+          company: ghlContacts.companyName,
+        })
+        .from(ghlContacts)
+        .where(eq(ghlContacts.email, submissionData.email))
+        .limit(1);
+      
+      if (emailContact[0]) {
+        ghlContactId = emailContact[0].ghlContactId;
+        firstName = emailContact[0].firstName || firstName;
+        lastName = emailContact[0].lastName || lastName;
+        companyName = emailContact[0].company || companyName;
+        
+        SharedAnalysisLogger.info("Found GHL contact by email", {
+          token,
+          email: submissionData.email,
+          ghlContactId,
+        });
+      }
+    }
+    
+    // If still no GHL contact, create one
+    if (!ghlContactId && submissionData.email) {
+      SharedAnalysisLogger.info("No existing GHL contact found, creating new contact", {
+        token,
+        email: submissionData.email,
+      });
+      
+      // Import GHL service to create contact
+      const { ghlService } = await import("../services/ghlService");
+      
+      try {
+        const newContact = await ghlService.createContact({
+          email: submissionData.email,
+          firstName: firstName || "Unknown",
+          lastName: lastName || "User",
+          phone: submissionData.mobile || "",
+          name: `${firstName || ""} ${lastName || ""}`.trim() || submissionData.fullName || "Unknown User",
+          companyName: companyName || "",
+        });
+        
+        if (newContact && newContact.id) {
+          // Save the new contact to our database
+          const insertedContact = await db.insert(ghlContacts).values({
+            ghlContactId: newContact.id,
+            email: submissionData.email,
+            firstName: firstName || "Unknown",
+            lastName: lastName || "User",
+            phone: submissionData.mobile || null,
+            companyName: companyName || null,
+            source: "shared_workflow",
+            tags: [],
+            customFields: {},
+          }).returning();
+          
+          ghlContactId = newContact.id;
+          SharedAnalysisLogger.info("Created new GHL contact successfully", {
+            token,
+            ghlContactId,
+            email: submissionData.email,
+          });
+        }
+      } catch (ghlError: any) {
+        SharedAnalysisLogger.error("Failed to create GHL contact", ghlError, {
+          token,
+          email: submissionData.email,
+        });
+        
+        // Return error if we can't create a GHL contact
+        return {
+          success: false,
+          taskCount: 0,
+          itemsAdded: 0,
+          error: `Cannot sync to EVA TaskSync without a GHL Contact ID. Please ensure the contact exists in GoHighLevel first.`,
+        };
+      }
+    }
+    
+    // If still no GHL contact ID, we cannot proceed
+    if (!ghlContactId) {
+      SharedAnalysisLogger.error("No GHL contact ID available for TaskSync", null, {
+        token,
+        email: submissionData.email || "No email provided",
+      });
+      
+      return {
+        success: false,
+        taskCount: 0,
+        itemsAdded: 0,
+        error: "Cannot sync to EVA TaskSync without a valid email address and GHL Contact ID.",
+      };
+    }
 
     const syncData = {
-      meetingId: meetingId, // Add required meetingId property
+      meetingId: meetingId.toString(), // Convert to string as required by TaskSync
       contact: {
         id: `workflow-${token}-${Date.now()}`,
-        ghlContactId: linkedContact[0]?.ghlContactId || "",
+        ghlContactId: ghlContactId,
         firstName: firstName,
         lastName: lastName,
         email: submissionData.email || "",
         phone: submissionData.mobile || "",
-        companyName:
-          linkedContact[0]?.company || submissionData.companyName || "",
+        companyName: companyName,
       },
-      tasks: [],
+      tasks: [] as any[], // Type will be set when tasks are assigned
     };
 
     // Import the transformation utility
