@@ -1,13 +1,14 @@
 // Plain Text Core Role Objectives Component - Accordion Implementation
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
-import { ChevronDown, RefreshCw } from 'lucide-react';
+import { ChevronDown, RefreshCw, Loader2 } from 'lucide-react';
 
 interface ObjectiveSection {
   id: string;
@@ -304,6 +305,28 @@ export function PlainTextObjectives({
 
   return (
     <div className="w-full max-w-4xl mx-auto px-6 py-8">
+      {/* Loading overlay when regenerating */}
+      {isGenerating && hasData && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <Card className="w-96">
+            <CardContent className="p-6">
+              <div className="flex flex-col items-center space-y-4">
+                <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
+                <div className="text-center">
+                  <p className="text-lg font-semibold mb-2">Regenerating Objectives</p>
+                  <p className="text-sm text-gray-600">
+                    Analyzing transcript and context data...
+                  </p>
+                  <p className="text-xs text-gray-500 mt-2">
+                    This may take 10-20 seconds
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
       {/* Main content area */}
       {!hasData ? (
         <>
