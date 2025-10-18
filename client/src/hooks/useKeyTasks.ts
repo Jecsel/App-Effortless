@@ -46,56 +46,115 @@ interface UseKeyTasksResult {
 }
 
 // Utility function to parse core outcomes into sections
-function parseCoreOutcomes(coreOutcomes: CoreOutcomes): TaskSection[] {
+function parseCoreOutcomes(coreOutcomes: any): TaskSection[] {
   const sections: TaskSection[] = [];
   
-  Object.entries(coreOutcomes).forEach(([category, outcome]) => {
-    if (outcome && outcome.tasks && outcome.tasks.length > 0) {
-      let content = '';
-      
-      // Add success explanation if available
-      if (outcome.successExplanation) {
-        content += `Success Criteria: ${outcome.successExplanation}\n\n`;
-      }
-      
-      // Add tasks
-      content += 'Tasks:\n';
-      outcome.tasks.forEach((task: any, i: number) => {
-        // Handle both string and object formats
-        if (typeof task === 'string') {
-          content += `${i + 1}. ${task}\n`;
-        } else if (typeof task === 'object' && task !== null) {
-          // Extract task details from object
-          const taskTitle = task.title || task.text || task.name || 'Untitled Task';
-          content += `${i + 1}. ${taskTitle}\n`;
-          
-          // Add description if available
-          if (task.description && task.description !== taskTitle) {
-            content += `   ${task.description}\n`;
-          }
-          
-          // Add metrics if available
-          if (task.estimatedHours) {
-            content += `   Estimated Hours: ${task.estimatedHours} hrs\n`;
-          }
-          if (task.impactRating !== undefined && task.effortRating !== undefined) {
-            content += `   Impact: ${task.impactRating}/10, Effort: ${task.effortRating}/10\n`;
-          }
-          if (task.priority) {
-            content += `   Priority: ${task.priority}\n`;
-          }
-          content += '\n'; // Add extra line break between tasks for readability
+  // Handle array format (e.g., from coreOutcomes array)
+  if (Array.isArray(coreOutcomes)) {
+    coreOutcomes.forEach((outcome: any) => {
+      if (outcome && outcome.tasks && outcome.tasks.length > 0) {
+        let content = '';
+        
+        // Get the category name dynamically
+        const categoryName = outcome.outcomeName || outcome.category || outcome.name || 'Category';
+        
+        // Add success explanation if available
+        if (outcome.successExplanation) {
+          content += `Success Criteria: ${outcome.successExplanation}\n\n`;
         }
-      });
-      
-      sections.push({
-        id: category.toLowerCase().replace(/[^a-z0-9]/g, '-'),
-        title: category.toUpperCase(),
-        content: content.trim(),
-        defaultOpen: sections.length === 0 // First section open by default
-      });
-    }
-  });
+        
+        // Add tasks
+        content += 'Tasks:\n';
+        outcome.tasks.forEach((task: any, i: number) => {
+          // Handle both string and object formats
+          if (typeof task === 'string') {
+            content += `${i + 1}. ${task}\n`;
+          } else if (typeof task === 'object' && task !== null) {
+            // Extract task details from object
+            const taskTitle = task.title || task.text || task.name || 'Untitled Task';
+            content += `${i + 1}. ${taskTitle}\n`;
+            
+            // Add description if available
+            if (task.description && task.description !== taskTitle) {
+              content += `   ${task.description}\n`;
+            }
+            
+            // Add metrics if available
+            if (task.estimatedHours) {
+              content += `   Estimated Hours: ${task.estimatedHours} hrs\n`;
+            }
+            if (task.impactRating !== undefined && task.effortRating !== undefined) {
+              content += `   Impact: ${task.impactRating}/10, Effort: ${task.effortRating}/10\n`;
+            }
+            if (task.priority) {
+              content += `   Priority: ${task.priority}\n`;
+            }
+            content += '\n'; // Add extra line break between tasks for readability
+          }
+        });
+        
+        sections.push({
+          id: categoryName.toLowerCase().replace(/[^a-z0-9]/g, '-'),
+          title: categoryName.toUpperCase(),
+          content: content.trim(),
+          defaultOpen: sections.length === 0 // First section open by default
+        });
+      }
+    });
+  } 
+  // Handle object format (for backward compatibility)
+  else if (typeof coreOutcomes === 'object' && coreOutcomes !== null) {
+    Object.entries(coreOutcomes).forEach(([category, outcome]: [string, any]) => {
+      if (outcome && outcome.tasks && outcome.tasks.length > 0) {
+        let content = '';
+        
+        // Use the category name from the object or the key
+        const categoryName = outcome.outcomeName || category;
+        
+        // Add success explanation if available
+        if (outcome.successExplanation) {
+          content += `Success Criteria: ${outcome.successExplanation}\n\n`;
+        }
+        
+        // Add tasks
+        content += 'Tasks:\n';
+        outcome.tasks.forEach((task: any, i: number) => {
+          // Handle both string and object formats
+          if (typeof task === 'string') {
+            content += `${i + 1}. ${task}\n`;
+          } else if (typeof task === 'object' && task !== null) {
+            // Extract task details from object
+            const taskTitle = task.title || task.text || task.name || 'Untitled Task';
+            content += `${i + 1}. ${taskTitle}\n`;
+            
+            // Add description if available
+            if (task.description && task.description !== taskTitle) {
+              content += `   ${task.description}\n`;
+            }
+            
+            // Add metrics if available
+            if (task.estimatedHours) {
+              content += `   Estimated Hours: ${task.estimatedHours} hrs\n`;
+            }
+            if (task.impactRating !== undefined && task.effortRating !== undefined) {
+              content += `   Impact: ${task.impactRating}/10, Effort: ${task.effortRating}/10\n`;
+            }
+            if (task.priority) {
+              content += `   Priority: ${task.priority}\n`;
+            }
+            content += '\n'; // Add extra line break between tasks for readability
+          }
+        });
+        
+        sections.push({
+          id: categoryName.toLowerCase().replace(/[^a-z0-9]/g, '-'),
+          title: categoryName.toUpperCase(),
+          content: content.trim(),
+          defaultOpen: sections.length === 0 // First section open by default
+        });
+      }
+    });
+  }
   
   return sections;
 }
