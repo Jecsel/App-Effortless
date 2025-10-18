@@ -1128,47 +1128,55 @@ ${objectives.join('\n')}
 TRANSCRIPT CONTEXT (for reference):
 ${transcriptText.substring(0, 3000)}...
 
-Generate comprehensive KEY TASKS based on the Core Role Objectives above. Create 4 Core Role Outcomes, one for each category:
-1. COMMUNICATION - Client correspondence, team updates, reporting
-2. BOOKKEEPING - Financial tracking, invoicing, record keeping  
-3. OPERATIONS/COMPLIANCE - Process management, regulatory requirements, quality control
-4. SYSTEMS/PROCESSES - Workflow automation, documentation, tool management
+Generate comprehensive KEY TASKS based on the Core Role Objectives above. You MUST create EXACTLY 4 Core Role Outcomes, one for each mandatory category:
 
-For each category, generate 3-5 specific, actionable tasks that:
-- Directly support achieving the Core Role Objectives
-- Can be delegated to a virtual assistant
-- Are clear and measurable
-- Include specific tools or systems when relevant
+1. COMMUNICATION (MANDATORY) - Client correspondence, team updates, reporting, follow-ups
+2. BOOKKEEPING (MANDATORY) - Financial tracking, invoicing, payments, record keeping  
+3. OPERATIONS/COMPLIANCE (MANDATORY) - Process management, regulatory requirements, quality control, operational tasks
+4. SYSTEMS/PROCESSES (MANDATORY) - Workflow automation, documentation, tool management, system optimization
 
-Each task should be formatted as a clear action statement following this pattern:
+IMPORTANT REQUIREMENTS:
+- Generate 3-5 specific tasks for EACH category (aim for 16 total tasks across all categories)
+- Each task MUST directly relate to achieving the Core Role Objectives
+- Tasks must be delegatable to a virtual assistant
+- Include specific tools, systems, or frequencies where applicable
+- Provide detailed descriptions (2-3 sentences) explaining the business impact
+
+Task Format Pattern:
 "[Action Verb] + [What] + [Tool/System] + [Frequency]"
 
-Example: "Update project status reports in Monday.com weekly"
+Examples:
+- "Update project status reports in Monday.com weekly"
+- "Process and categorize invoices in Xero bi-weekly"
+- "Monitor compliance deadlines using Asana monthly"
+- "Document standard operating procedures in Notion as needed"
 
-Focus on practical, implementable tasks that streamline operations and improve efficiency.
+Focus on practical, high-impact tasks that will measurably improve business operations.
 
 Respond with ONLY valid JSON in this format:
 {
   "keyTasks": [
     {
       "title": "Task title",
-      "description": "Detailed description",
+      "description": "Detailed description explaining business impact and implementation",
       "impactRating": 8,
       "effortRating": 5,
-      "estimatedHours": 3
+      "estimatedHours": 3,
+      "priority": "high"
     }
   ],
   "coreOutcomes": [
     {
       "outcomeName": "Communication",
-      "successExplanation": "What success looks like",
+      "successExplanation": "What success looks like for this category",
       "tasks": [
         {
-          "title": "Task title",
-          "description": "Detailed description",
+          "title": "Task title following pattern: Verb + What + Tool + Frequency",
+          "description": "2-3 sentences explaining what this task involves and its business impact",
           "estimatedHours": 2,
           "impactRating": 7,
-          "effortRating": 4
+          "effortRating": 4,
+          "priority": "high"
         }
       ]
     }
@@ -1204,45 +1212,181 @@ Respond with ONLY valid JSON in this format:
    * Generate fallback tasks when AI fails
    */
   private getFallbackTasks(objectivesData: { coreRoleObjectives: any[] }): Phase3Analysis {
-    const tasks = objectivesData.coreRoleObjectives.flatMap((obj, index) => {
-      // Handle both string and object formats
-      const objectiveText = typeof obj === 'string' ? obj : (obj.text || obj.keyPriority || 'Objective');
-      const baseTask = {
-        title: `Implement ${objectiveText}`,
-        description: `Execute tasks related to ${objectiveText}. Achieve defined success metrics.`,
+    // Create category-specific fallback tasks based on objectives
+    const communicationTasks = [
+      {
+        title: "Send weekly project status updates to clients",
+        description: "Compile and send comprehensive weekly updates on project progress, milestones achieved, and upcoming deliverables. This ensures transparent communication and builds client confidence.",
         impactRating: 8,
+        effortRating: 4,
+        estimatedHours: 2,
+        priority: 'high' as const
+      },
+      {
+        title: "Manage and respond to email inquiries daily",
+        description: "Monitor inbox, categorize emails by priority, and provide timely responses to client and team inquiries. Maintains professional communication standards.",
+        impactRating: 7,
+        effortRating: 3,
+        estimatedHours: 1.5,
+        priority: 'high' as const
+      },
+      {
+        title: "Schedule and coordinate team meetings weekly",
+        description: "Organize team meetings, send calendar invites, prepare agendas, and distribute meeting notes. Ensures team alignment and productivity.",
+        impactRating: 6,
+        effortRating: 3,
+        estimatedHours: 1,
+        priority: 'medium' as const
+      },
+      {
+        title: "Create and maintain client communication templates",
+        description: "Develop standardized templates for common client communications to ensure consistency and save time. Update templates based on feedback and needs.",
+        impactRating: 5,
+        effortRating: 5,
+        estimatedHours: 2,
+        priority: 'medium' as const
+      }
+    ];
+
+    const bookkeepingTasks = [
+      {
+        title: "Process and categorize invoices in accounting software weekly",
+        description: "Enter invoices into accounting system, categorize expenses correctly, and ensure accurate financial records. Critical for cash flow management and tax preparation.",
+        impactRating: 9,
+        effortRating: 4,
+        estimatedHours: 3,
+        priority: 'high' as const
+      },
+      {
+        title: "Generate monthly financial reports",
+        description: "Create comprehensive monthly reports including profit/loss statements, expense summaries, and budget variance analysis. Provides insights for business decisions.",
+        impactRating: 8,
+        effortRating: 5,
+        estimatedHours: 3,
+        priority: 'high' as const
+      },
+      {
+        title: "Track and follow up on outstanding payments bi-weekly",
+        description: "Monitor accounts receivable, send payment reminders, and update payment status. Improves cash flow and reduces aged receivables.",
+        impactRating: 8,
+        effortRating: 3,
+        estimatedHours: 2,
+        priority: 'high' as const
+      },
+      {
+        title: "Reconcile bank statements monthly",
+        description: "Match bank transactions with accounting records, identify discrepancies, and ensure accurate financial data. Essential for financial integrity.",
+        impactRating: 7,
+        effortRating: 4,
+        estimatedHours: 2.5,
+        priority: 'high' as const
+      }
+    ];
+
+    const operationsTasks = [
+      {
+        title: "Monitor and update project timelines weekly",
+        description: "Track project progress against timelines, identify potential delays, and update project management tools. Ensures projects stay on schedule.",
+        impactRating: 8,
+        effortRating: 4,
+        estimatedHours: 2,
+        priority: 'high' as const
+      },
+      {
+        title: "Maintain compliance documentation and deadlines",
+        description: "Track regulatory requirements, update compliance documents, and ensure all deadlines are met. Prevents penalties and maintains business legitimacy.",
+        impactRating: 9,
+        effortRating: 5,
+        estimatedHours: 3,
+        priority: 'high' as const
+      },
+      {
+        title: "Coordinate supplier and vendor communications",
+        description: "Manage vendor relationships, track orders, resolve issues, and maintain vendor database. Ensures smooth supply chain operations.",
+        impactRating: 7,
+        effortRating: 3,
+        estimatedHours: 2,
+        priority: 'medium' as const
+      },
+      {
+        title: "Create and update standard operating procedures",
+        description: "Document business processes, create step-by-step guides, and maintain procedure library. Ensures consistency and enables delegation.",
+        impactRating: 6,
         effortRating: 6,
-        estimatedHours: 3
-      };
-      return [baseTask];
-    });
+        estimatedHours: 4,
+        priority: 'medium' as const
+      }
+    ];
+
+    const systemsTasks = [
+      {
+        title: "Automate repetitive workflows using available tools",
+        description: "Identify automation opportunities, implement workflow automation, and test automated processes. Saves time and reduces errors.",
+        impactRating: 9,
+        effortRating: 7,
+        estimatedHours: 5,
+        priority: 'high' as const
+      },
+      {
+        title: "Maintain and organize digital file systems",
+        description: "Organize cloud storage, implement naming conventions, and ensure easy file retrieval. Improves team efficiency and reduces lost information.",
+        impactRating: 6,
+        effortRating: 4,
+        estimatedHours: 2,
+        priority: 'medium' as const
+      },
+      {
+        title: "Update and maintain CRM database weekly",
+        description: "Enter new contacts, update existing records, and ensure data accuracy in CRM system. Enables effective customer relationship management.",
+        impactRating: 7,
+        effortRating: 3,
+        estimatedHours: 2,
+        priority: 'high' as const
+      },
+      {
+        title: "Generate system performance reports monthly",
+        description: "Analyze tool usage, identify bottlenecks, and recommend system improvements. Optimizes technology investment and productivity.",
+        impactRating: 5,
+        effortRating: 5,
+        estimatedHours: 2,
+        priority: 'low' as const
+      }
+    ];
+
+    // Combine all tasks for keyTasks array
+    const allTasks = [
+      ...communicationTasks,
+      ...bookkeepingTasks,
+      ...operationsTasks,
+      ...systemsTasks
+    ];
 
     return {
-      keyTasks: tasks.slice(0, 16), // Limit to 16 tasks
+      keyTasks: allTasks,
       coreOutcomes: [
         {
           outcomeName: "Communication",
-          successExplanation: "Effective communication systems established",
-          tasks: tasks.slice(0, 4)
+          successExplanation: "Streamlined communication processes that enhance client satisfaction, improve team collaboration, and ensure timely information flow across all stakeholders",
+          tasks: communicationTasks
         },
         {
           outcomeName: "Bookkeeping",
-          successExplanation: "Financial processes streamlined",
-          tasks: tasks.slice(4, 8)
+          successExplanation: "Accurate and timely financial management that provides clear visibility into business performance, improves cash flow, and ensures compliance with financial regulations",
+          tasks: bookkeepingTasks
         },
         {
           outcomeName: "Operations/Compliance",
-          successExplanation: "Operational efficiency achieved",
-          tasks: tasks.slice(8, 12)
+          successExplanation: "Efficient operational processes that maintain regulatory compliance, optimize resource allocation, and support sustainable business growth",
+          tasks: operationsTasks
         },
         {
           outcomeName: "Systems/Processes",
-          successExplanation: "Systematic processes implemented",
-          tasks: tasks.slice(12, 16)
+          successExplanation: "Automated and documented systems that reduce manual work, minimize errors, and create scalable processes for business expansion",
+          tasks: systemsTasks
         }
       ],
-      talentWorkHours: "Flexible, based on task requirements",
-      talentWorkTimezone: "To be determined"
+      talentWorkHours: "20-30 hours per week initially, adjustable based on workload",
+      talentWorkTimezone: "Flexible, with core overlap hours for collaboration"
     };
   }
 }
