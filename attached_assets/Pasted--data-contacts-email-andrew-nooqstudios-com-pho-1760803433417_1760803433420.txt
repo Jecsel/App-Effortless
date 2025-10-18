@@ -1,0 +1,152 @@
+{
+  "data": {
+    "contacts": [
+      {
+        "email": "andrew@nooqstudios.com",
+        "phone": "+61422858357",
+        "company": "",
+        "lastName": "Mitchell",
+        "firstName": "Andrew",
+        "ghlContactId": "",
+        "meetingsWithTasks": [
+          {
+            "date": "2025-10-18T15:43:50.661Z",
+            "title": "Meeting Analysis",
+            "keyTasks": [
+              {
+                "title": "Send weekly project status updates to clients",
+                "priority": "high",
+                "description": "Compile and send comprehensive weekly updates on project progress, milestones achieved, and upcoming deliverables. This ensures transparent communication and builds client confidence.",
+                "effortRating": 4,
+                "impactRating": 8,
+                "estimatedHours": 2
+              },
+              {
+                "title": "Manage and respond to email inquiries daily",
+                "priority": "high",
+                "description": "Monitor inbox, categorize emails by priority, and provide timely responses to client and team inquiries. Maintains professional communication standards.",
+                "effortRating": 3,
+                "impactRating": 7,
+                "estimatedHours": 1.5
+              },
+              {
+                "title": "Schedule and coordinate team meetings weekly",
+                "priority": "medium",
+                "description": "Organize team meetings, send calendar invites, prepare agendas, and distribute meeting notes. Ensures team alignment and productivity.",
+                "effortRating": 3,
+                "impactRating": 6,
+                "estimatedHours": 1
+              },
+              {
+                "title": "Create and maintain client communication templates",
+                "priority": "medium",
+                "description": "Develop standardized templates for common client communications to ensure consistency and save time. Update templates based on feedback and needs.",
+                "effortRating": 5,
+                "impactRating": 5,
+                "estimatedHours": 2
+              },
+              {
+                "title": "Process and categorize invoices in accounting software weekly",
+                "priority": "high",
+                "description": "Enter invoices into accounting system, categorize expenses correctly, and ensure accurate financial records. Critical for cash flow management and tax preparation.",
+                "effortRating": 4,
+                "impactRating": 9,
+                "estimatedHours": 3
+              },
+              {
+                "title": "Generate monthly financial reports",
+                "priority": "high",
+                "description": "Create comprehensive monthly reports including profit/loss statements, expense summaries, and budget variance analysis. Provides insights for business decisions.",
+                "effortRating": 5,
+                "impactRating": 8,
+                "estimatedHours": 3
+              },
+              {
+                "title": "Track and follow up on outstanding payments bi-weekly",
+                "priority": "high",
+                "description": "Monitor accounts receivable, send payment reminders, and update payment status. Improves cash flow and reduces aged receivables.",
+                "effortRating": 3,
+                "impactRating": 8,
+                "estimatedHours": 2
+              },
+              {
+                "title": "Reconcile bank statements monthly",
+                "priority": "high",
+                "description": "Match bank transactions with accounting records, identify discrepancies, and ensure accurate financial data. Essential for financial integrity.",
+                "effortRating": 4,
+                "impactRating": 7,
+                "estimatedHours": 2.5
+              },
+              {
+                "title": "Monitor and update project timelines weekly",
+                "priority": "high",
+                "description": "Track project progress against timelines, identify potential delays, and update project management tools. Ensures projects stay on schedule.",
+                "effortRating": 4,
+                "impactRating": 8,
+                "estimatedHours": 2
+              },
+              {
+                "title": "Maintain compliance documentation and deadlines",
+                "priority": "high",
+                "description": "Track regulatory requirements, update compliance documents, and ensure all deadlines are met. Prevents penalties and maintains business legitimacy.",
+                "effortRating": 5,
+                "impactRating": 9,
+                "estimatedHours": 3
+              },
+              {
+                "title": "Coordinate supplier and vendor communications",
+                "priority": "medium",
+                "description": "Manage vendor relationships, track orders, resolve issues, and maintain vendor database. Ensures smooth supply chain operations.",
+                "effortRating": 3,
+                "impactRating": 7,
+                "estimatedHours": 2
+              },
+              {
+                "title": "Create and update standard operating procedures",
+                "priority": "medium",
+                "description": "Document business processes, create step-by-step guides, and maintain procedure library. Ensures consistency and enables delegation.",
+                "effortRating": 6,
+                "impactRating": 6,
+                "estimatedHours": 4
+              },
+              {
+                "title": "Automate repetitive workflows using available tools",
+                "priority": "high",
+                "description": "Identify automation opportunities, implement workflow automation, and test automated processes. Saves time and reduces errors.",
+                "effortRating": 7,
+                "impactRating": 9,
+                "estimatedHours": 5
+              },
+              {
+                "title": "Maintain and organize digital file systems",
+                "priority": "medium",
+                "description": "Organize cloud storage, implement naming conventions, and ensure easy file retrieval. Improves team efficiency and reduces lost information.",
+                "effortRating": 4,
+                "impactRating": 6,
+                "estimatedHours": 2
+              },
+              {
+                "title": "Update and maintain CRM database weekly",
+                "priority": "high",
+                "description": "Enter new contacts, update existing records, and ensure data accuracy in CRM system. Enables effective customer relationship management.",
+                "effortRating": 3,
+                "impactRating": 7,
+                "estimatedHours": 2
+              },
+              {
+                "title": "Generate system performance reports monthly",
+                "priority": "low",
+                "description": "Analyze tool usage, identify bottlenecks, and recommend system improvements. Optimizes technology investment and productivity.",
+                "effortRating": 5,
+                "impactRating": 5,
+                "estimatedHours": 2
+              }
+            ],
+            "meetingId": 4111
+          }
+        ]
+      }
+    ]
+  },
+  "success": true
+}
