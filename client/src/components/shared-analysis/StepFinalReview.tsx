@@ -3,12 +3,6 @@ import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
 import { 
   CheckCircle,
   Loader2,
@@ -216,34 +210,31 @@ export function StepFinalReview({
                 Please complete the task sync in Step 5 before finishing.
               </p>
             )}
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button 
-                    onClick={handleCompleteAnalysis}
-                    disabled={!isTasksSynced || isCompleting || isRetrying}
-                    className="px-8 py-3 bg-green-600 hover:bg-green-700 text-lg disabled:opacity-50"
-                  >
-                    {(isCompleting || isRetrying) ? (
-                      <Loader2 className="w-5 h-5 animate-spin mr-2" />
-                    ) : (
-                      <CheckCircle className="w-5 h-5 mr-2" />
-                    )}
-                    {isCompleting ? 'Completing Workflow...' : 'Complete'}
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent className="max-w-md">
-                  <p>
-                    {!isTasksSynced ? 
-                      'Tasks must be synced in Step 5 first' : 
-                      `Will redirect to: ${window.location.hostname.includes('replit.dev') ? 
-                        `https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev/contact/${finalGhlContactId || ghlContactId || '[ID]'}` : 
-                        `https://task-flow-sync.replit.app/contact/${finalGhlContactId || ghlContactId || '[ID]'}`
-                      }`}
-                  </p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+            <Button 
+              onClick={handleCompleteAnalysis}
+              disabled={!isTasksSynced || isCompleting || isRetrying}
+              className="px-8 py-3 bg-green-600 hover:bg-green-700 text-lg disabled:opacity-50"
+            >
+              {(isCompleting || isRetrying) ? (
+                <Loader2 className="w-5 h-5 animate-spin mr-2" />
+              ) : (
+                <CheckCircle className="w-5 h-5 mr-2" />
+              )}
+              {isCompleting ? 'Completing Workflow...' : 'Complete'}
+            </Button>
+            
+            {/* Redirect URL Display */}
+            {isTasksSynced && (
+              <p className="mt-3 text-sm text-gray-500">
+                Will redirect to: {' '}
+                <span className="font-mono text-xs break-all">
+                  {window.location.hostname.includes('replit.dev') ? 
+                    `https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev/contact/${finalGhlContactId || ghlContactId || '[ID]'}` : 
+                    `https://task-flow-sync.replit.app/contact/${finalGhlContactId || ghlContactId || '[ID]'}`
+                  }
+                </span>
+              </p>
+            )}
             
             {!isTasksSynced && (
               <div className="mt-4">
