@@ -5479,17 +5479,24 @@ async function syncContactToTaskSync(
       tasks: [],
     };
 
-    // Prepare tasks from keyTasks array with proper format
-    if (submissionData.keyTasks && Array.isArray(submissionData.keyTasks)) {
+    // Import the transformation utility
+    const { convertCoreOutcomesToEVAFormat } = await import("../utils/taskFormatConverter");
+    
+    // Prepare tasks based on the data format
+    if (submissionData.coreOutcomes && Array.isArray(submissionData.coreOutcomes)) {
+      // New format: categorized Core Outcomes
+      syncData.tasks = convertCoreOutcomesToEVAFormat(submissionData.coreOutcomes);
+    } else if (submissionData.keyTasks && Array.isArray(submissionData.keyTasks)) {
+      // Fallback: flat keyTasks array (old format)
       syncData.tasks = submissionData.keyTasks.map(
         (task: any, index: number) => ({
           id: `task-${index + 1}`,
           title: task.task || task.title || "Untitled Task",
           description: task.explanation || task.description || "",
-          priority: "medium" as const,
-          impactRating: 8, // Default high impact for workflow tasks
-          effortRating: 3, // Default medium effort
-          estimatedHours: 2, // Default 2 hours
+          priority: task.priority || "medium" as const,
+          impactRating: task.impactRating || 8, // Default high impact for workflow tasks
+          effortRating: task.effortRating || 3, // Default medium effort
+          estimatedHours: task.estimatedHours || 2, // Default 2 hours
         }),
       );
     }
