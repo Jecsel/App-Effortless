@@ -1196,7 +1196,7 @@ REQUIRED JSON STRUCTURE - GENERATE ALL TASKS IN FULL:
 
 EACH TASK MUST HAVE THIS EXACT STRUCTURE:
 {
-  "title": "Task [NUMBER]: [Action Verb] [what] in [tool] [frequency]",
+  "title": "[Action Verb] [what] in [tool] [frequency]",
   "description": "[2-3 sentences explaining what this involves and business impact]",
   "estimatedHours": [number],
   "impactRating": [1-10],
@@ -1210,7 +1210,7 @@ EXAMPLE OF A COMPLETE CATEGORY (DO NOT COPY - CREATE YOUR OWN):
   "successExplanation": "Streamlined communication processes ensuring timely responses and strong relationships",
   "tasks": [
     {
-      "title": "Task 1: Send weekly project status reports in Monday.com",
+      "title": "Send weekly project status reports in Monday.com",
       "description": "Compile and distribute status updates with milestones and blockers. Keeps all stakeholders aligned on progress.",
       "estimatedHours": 2,
       "impactRating": 8,
@@ -1218,7 +1218,7 @@ EXAMPLE OF A COMPLETE CATEGORY (DO NOT COPY - CREATE YOUR OWN):
       "priority": "high"
     },
     {
-      "title": "Task 2: Manage client email inquiries in Gmail daily",
+      "title": "Manage client email inquiries in Gmail daily",
       "description": "Monitor and respond to emails within 4 hours. Maintains professional response times and satisfaction.",
       "estimatedHours": 1.5,
       "impactRating": 7,
@@ -1226,7 +1226,7 @@ EXAMPLE OF A COMPLETE CATEGORY (DO NOT COPY - CREATE YOUR OWN):
       "priority": "high"
     },
     {
-      "title": "Task 3: Schedule team meetings in Calendly weekly",
+      "title": "Schedule team meetings in Calendly weekly",
       "description": "Coordinate schedules and send invites with agendas. Ensures regular team alignment and productivity.",
       "estimatedHours": 1,
       "impactRating": 6,
@@ -1234,7 +1234,7 @@ EXAMPLE OF A COMPLETE CATEGORY (DO NOT COPY - CREATE YOUR OWN):
       "priority": "medium"
     },
     {
-      "title": "Task 4: Update CRM contact records in HubSpot bi-weekly",
+      "title": "Update CRM contact records in HubSpot bi-weekly",
       "description": "Review and update contact information and interaction notes. Maintains accurate data for relationship management.",
       "estimatedHours": 2,
       "impactRating": 7,
@@ -1249,7 +1249,7 @@ PRE-SUBMISSION CHECKLIST - VERIFY ALL:
 ✓ Bookkeeping has 4-7 COMPLETE tasks 
 ✓ Operations/Compliance has 4-7 COMPLETE tasks
 ✓ Systems/Processes has 4-7 COMPLETE tasks
-✓ ALL tasks are numbered sequentially (Task 1, Task 2, Task 3...)
+✓ NO task titles start with "Task 1:", "Task 2:", etc.
 ✓ NO comments or placeholders in the JSON
 ✓ Total of 16-28 tasks across all categories
 
@@ -1423,7 +1423,7 @@ Return ONLY valid JSON in this exact structure:
   "successExplanation": "[Brief explanation of what success looks like for this category]",
   "tasks": [
     {
-      "title": "Task 1: [Action] [what] in [tool] [frequency]",
+      "title": "[Action] [what] in [tool] [frequency]",
       "description": "[2-3 sentences about the task and its impact]",
       "estimatedHours": [number],
       "impactRating": [1-10],
@@ -1431,7 +1431,7 @@ Return ONLY valid JSON in this exact structure:
       "priority": "[high/medium/low]"
     },
     {
-      "title": "Task 2: [Action] [what] in [tool] [frequency]",
+      "title": "[Action] [what] in [tool] [frequency]",
       "description": "[2-3 sentences]",
       "estimatedHours": [number],
       "impactRating": [1-10],
@@ -1439,7 +1439,7 @@ Return ONLY valid JSON in this exact structure:
       "priority": "[high/medium/low]"
     },
     {
-      "title": "Task 3: [Action] [what] in [tool] [frequency]",
+      "title": "[Action] [what] in [tool] [frequency]",
       "description": "[2-3 sentences]",
       "estimatedHours": [number],
       "impactRating": [1-10],
@@ -1447,7 +1447,7 @@ Return ONLY valid JSON in this exact structure:
       "priority": "[high/medium/low]"
     },
     {
-      "title": "Task 4: [Action] [what] in [tool] [frequency]",
+      "title": "[Action] [what] in [tool] [frequency]",
       "description": "[2-3 sentences]",
       "estimatedHours": [number],
       "impactRating": [1-10],
