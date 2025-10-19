@@ -55,19 +55,125 @@ export class WebhookService {
         .join('\n\n');
     }
     
-    // Get GHL contact if available
+    // Initialize client data with defaults
+    let clientName = primaryParticipant.name;
+    let clientEmail = primaryParticipant.email || 'unknown@example.com';
+    let clientMobile = '+1-000-000-0000'; // Default phone
     let ghlContactId: string | undefined;
+    
+    // Try to get complete client data from multiple sources
+    console.log(`[WebhookService] Fetching client data for meeting ${meeting.id}`);
+    
+    // 1. First, try to get data from GHL contact if available
     if (meeting.ghlContactId) {
       const ghlContact = await storage.getGhlContactById(meeting.ghlContactId);
-      if (ghlContact?.ghlContactId) {
+      if (ghlContact) {
+        console.log(`[WebhookService] Found GHL contact: ${ghlContact.ghlContactId}`);
         ghlContactId = ghlContact.ghlContactId;
+        
+        // Override with GHL data if available
+        if (ghlContact.firstName || ghlContact.lastName) {
+          clientName = `${ghlContact.firstName || ''} ${ghlContact.lastName || ''}`.trim() || clientName;
+        }
+        if (ghlContact.email) {
+          clientEmail = ghlContact.email;
+        }
+        if (ghlContact.phone) {
+          clientMobile = ghlContact.phone;
+          console.log(`[WebhookService] Using phone from GHL contact: ${clientMobile}`);
+        }
       }
     }
     
+    // 2. Try to get data from workflow submission if mobile is still default
+    if (clientMobile === '+1-000-000-0000' || !ghlContactId) {
+      try {
+        // Import schema at runtime to avoid circular dependencies
+        const { sharedAnalysisWorkflowSubmissions, analysisShareLinks } = await import('../../shared/schema');
+        const { db } = await import('../db');
+        const { eq, and } = await import('drizzle-orm');
+        
+        // Find workflow submission for this meeting
+        const submission = await db
+          .select({
+            fullName: sharedAnalysisWorkflowSubmissions.fullName,
+            email: sharedAnalysisWorkflowSubmissions.email,
+            mobile: sharedAnalysisWorkflowSubmissions.mobile,
+          })
+          .from(sharedAnalysisWorkflowSubmissions)
+          .innerJoin(
+            analysisShareLinks,
+            eq(sharedAnalysisWorkflowSubmissions.shareToken, analysisShareLinks.shareToken)
+          )
+          .where(eq(analysisShareLinks.meetingId, meeting.id))
+          .limit(1);
+        
+        if (submission.length > 0) {
+          const workflowData = submission[0];
+          console.log(`[WebhookService] Found workflow submission for meeting ${meeting.id}`);
+          
+          // Use workflow data if available and not already set
+          if (workflowData.fullName && clientName === primaryParticipant.name) {
+            clientName = workflowData.fullName;
+          }
+          if (workflowData.email && clientEmail === (primaryParticipant.email || 'unknown@example.com')) {
+            clientEmail = workflowData.email;
+          }
+          if (workflowData.mobile && clientMobile === '+1-000-000-0000') {
+            clientMobile = workflowData.mobile;
+            console.log(`[WebhookService] Using mobile from workflow submission: ${clientMobile}`);
+          }
+        }
+      } catch (error) {
+        console.error(`[WebhookService] Error fetching workflow submission:`, error);
+      }
+    }
+    
+    // 3. Try to get GHL contact ID by email if not found yet
+    if (!ghlContactId && clientEmail !== 'unknown@example.com') {
+      try {
+        const { ghlContacts } = await import('../../shared/schema');
+        const { db } = await import('../db');
+        const { eq } = await import('drizzle-orm');
+        
+        const contactByEmail = await db
+          .select({
+            ghlContactId: ghlContacts.ghlContactId,
+            phone: ghlContacts.phone,
+          })
+          .from(ghlContacts)
+          .where(eq(ghlContacts.email, clientEmail))
+          .limit(1);
+        
+        if (contactByEmail.length > 0) {
+          ghlContactId = contactByEmail[0].ghlContactId;
+          console.log(`[WebhookService] Found GHL contact ID by email: ${ghlContactId}`);
+          
+          // Also get phone if still default
+          if (contactByEmail[0].phone && clientMobile === '+1-000-000-0000') {
+            clientMobile = contactByEmail[0].phone;
+            console.log(`[WebhookService] Using phone from GHL contact (by email): ${clientMobile}`);
+          }
+        }
+      } catch (error) {
+        console.error(`[WebhookService] Error looking up GHL contact by email:`, error);
+      }
+    }
+    
+    // Log final client data for debugging
+    console.log(`[WebhookService] Final client data for webhook:`, {
+      clientName,
+      clientEmail,
+      clientMobile,
+      clientGhlContactId: ghlContactId,
+      meetingId: meeting.id,
+      meetingTitle: meeting.title
+    });
+    
     const payload: WebhookPayload = {
-      clientName: primaryParticipant.name,
-      clientEmail: primaryParticipant.email || 'unknown@example.com',
-      clientMobile: '+1-000-000-0000', // Default phone since we don't track it
+      clientName,
+      clientEmail,
+      clientMobile,
       clientGhlContactId: ghlContactId,
       clientMeetingId: meeting.zoomMeetingId || `app-eva-${meeting.id}`,
       clientMeetingTitle: meeting.title,
