@@ -35,12 +35,6 @@ export function PlainTextKeyTasks({
   // Refinement state management
   const [refiningSection, setRefiningSection] = useState<string | null>(null);
 
-  // Handle section refinement
-  const handleRefinementAccept = (sectionId: string, refinedContent: string) => {
-    updateSection(sectionId, refinedContent);
-    setRefiningSection(null);
-  };
-
   // Determine which sections should be open by default
   const getDefaultValue = () => {
     const defaultOpen = sections
@@ -130,11 +124,9 @@ export function PlainTextKeyTasks({
         <SectionRefinementDialog
           open={!!refiningSection}
           onClose={() => setRefiningSection(null)}
-          onAccept={(refinedContent: string) => handleRefinementAccept(refiningSection, refinedContent)}
-          sectionId={refiningSection}
-          sectionTitle={sections.find(s => s.id === refiningSection)?.title || ''}
-          currentContent={sections.find(s => s.id === refiningSection)?.content || ''}
+          section={sections.find(s => s.id === refiningSection) || null}
           shareToken={shareToken}
+          onRefinementComplete={updateSection}
         />
       )}
     </div>
