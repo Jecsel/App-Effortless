@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/accordion';
 import { useKeyTasks } from '@/hooks/useKeyTasks';
 import { SectionRefinementDialog } from './SectionRefinementDialog';
+import { TasksComparisonDialog } from './TasksComparisonDialog';
 
 interface PlainTextKeyTasksProps {
   shareToken: string;
@@ -29,7 +30,10 @@ export function PlainTextKeyTasks({
     isGenerating, 
     hasData, 
     generateKeyTasks,
-    updateSection 
+    updateSection,
+    pendingTasks,
+    acceptPendingTasks,
+    rejectPendingTasks
   } = useKeyTasks(shareToken);
 
   // Refinement state management
@@ -127,6 +131,18 @@ export function PlainTextKeyTasks({
           section={sections.find(s => s.id === refiningSection) || null}
           shareToken={shareToken}
           onRefinementComplete={updateSection}
+        />
+      )}
+      
+      {/* Tasks Comparison Dialog */}
+      {pendingTasks && (
+        <TasksComparisonDialog
+          open={!!pendingTasks}
+          onClose={rejectPendingTasks}
+          currentTasks={sections}
+          newTasks={pendingTasks}
+          onKeepCurrent={rejectPendingTasks}
+          onUseNew={acceptPendingTasks}
         />
       )}
     </div>

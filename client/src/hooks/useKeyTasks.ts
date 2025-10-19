@@ -44,6 +44,9 @@ interface UseKeyTasksResult {
   generateKeyTasks: () => Promise<void>;
   refreshData: () => Promise<void>;
   updateSection: (sectionId: string, newContent: string) => void;
+  pendingTasks: TaskSection[] | null;
+  acceptPendingTasks: () => Promise<void>;
+  rejectPendingTasks: () => void;
 }
 
 // Utility function to parse core outcomes into sections
@@ -229,6 +232,7 @@ function buildSections(data: StepData): TaskSection[] {
 // Custom hook implementation
 export function useKeyTasks(shareToken: string): UseKeyTasksResult {
   const [sections, setSections] = useState<TaskSection[]>([]);
+  const [pendingTasks, setPendingTasks] = useState<TaskSection[] | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [hasData, setHasData] = useState(false);
   const { toast } = useToast();
@@ -303,12 +307,33 @@ export function useKeyTasks(shareToken: string): UseKeyTasksResult {
       });
       
       if (response.ok) {
-        // Reload the data after generation
-        await loadKeyTasksData();
-        toast({
-          title: 'Success',
-          description: 'Key tasks generated successfully!',
-        });
+        const result = await response.json();
+        
+        // If we already have tasks, show comparison dialog
+        if (hasData && sections.length > 0) {
+          // Build the new task sections from the result
+          const newTaskSections = buildSections({
+            stepData: {
+              coreOutcomes: result.coreOutcomes,
+              keyTasks: result.keyTasks
+            }
+          });
+          
+          if (newTaskSections.length > 0) {
+            setPendingTasks(newTaskSections);
+            toast({
+              title: 'Tasks Generated',
+              description: 'Review the new tasks and decide which version to use.',
+            });
+          }
+        } else {
+          // No existing tasks, just load the new ones
+          await loadKeyTasksData();
+          toast({
+            title: 'Success',
+            description: 'Key tasks generated successfully!',
+          });
+        }
       } else {
         const error = await response.json();
         console.error('Failed to generate key tasks:', error);
@@ -330,6 +355,27 @@ export function useKeyTasks(shareToken: string): UseKeyTasksResult {
     }
   };
   
+  // Accept the pending tasks and replace current ones
+  const acceptPendingTasks = async () => {
+    if (!pendingTasks) return;
+    
+    setSections(pendingTasks);
+    setPendingTasks(null);
+    toast({
+      title: 'Tasks Updated',
+      description: 'New key tasks have been applied successfully.',
+    });
+  };
+  
+  // Reject the pending tasks and keep current ones
+  const rejectPendingTasks = () => {
+    setPendingTasks(null);
+    toast({
+      title: 'Tasks Retained',
+      description: 'Current key tasks have been kept.',
+    });
+  };
+  
   // Update a specific section's content after refinement
   const updateSection = (sectionId: string, newContent: string) => {
     setSections(prevSections => 
@@ -348,5 +394,8 @@ export function useKeyTasks(shareToken: string): UseKeyTasksResult {
     generateKeyTasks,
     refreshData: loadKeyTasksData,
     updateSection,
+    pendingTasks,
+    acceptPendingTasks,
+    rejectPendingTasks,
   };
 }
