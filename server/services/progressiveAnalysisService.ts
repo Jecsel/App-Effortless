@@ -1132,9 +1132,10 @@ CRITICAL REQUIREMENTS:
     });
 
     // Default prompt (fallback)
-    let prompt = `⚠️ STRICT TASK GENERATION REQUIREMENTS - FAILURE TO COMPLY = INVALID RESPONSE ⚠️
+    let prompt = `⚠️ CRITICAL TASK GENERATION REQUIREMENTS ⚠️
 
-You are analyzing confirmed Core Role Objectives to generate EXACTLY 4-7 tasks per category.
+You are analyzing Core Role Objectives to generate EXACTLY 4-7 tasks per category.
+MINIMUM 4 TASKS PER CATEGORY IS MANDATORY - NO EXCEPTIONS!
 
 CORE ROLE OBJECTIVES:
 ${objectives.join('\n')}
@@ -1142,52 +1143,171 @@ ${objectives.join('\n')}
 TRANSCRIPT CONTEXT:
 ${transcriptText.substring(0, 3000)}...
 
-🚨 MANDATORY INSTRUCTIONS - READ CAREFULLY 🚨
-
-You MUST generate tasks for EXACTLY 4 categories. Each category MUST have MINIMUM 4 tasks and MAXIMUM 7 tasks.
-
 THE 4 MANDATORY CATEGORIES:
 1. COMMUNICATION - Client correspondence, team updates, reporting
 2. BOOKKEEPING - Financial tracking, invoicing, payments, records  
 3. OPERATIONS/COMPLIANCE - Process management, regulatory, quality control
 4. SYSTEMS/PROCESSES - Workflow automation, documentation, tool management
 
-⛔ CRITICAL: ANY CATEGORY WITH FEWER THAN 4 TASKS = AUTOMATIC REJECTION ⛔
-
-TASK FORMAT REQUIREMENT:
-"[Action Verb] + [What] + [Tool/System] + [Frequency]"
-
-REQUIRED JSON STRUCTURE - GENERATE ALL TASKS IN FULL:
+REQUIRED FORMAT - NO TASK NUMBERING:
+Each task must start with an action verb. DO NOT use "Task 1:", "Task 2:", etc.
 
 {
   "coreOutcomes": [
     {
       "outcomeName": "Communication",
-      "successExplanation": "Consistent, professional communication that maintains relationships and ensures transparency",
+      "successExplanation": "[Success criteria for communication tasks]",
       "tasks": [
-        // YOU MUST GENERATE MINIMUM 4 COMPLETE TASKS HERE - NO PLACEHOLDERS OR COMMENTS
-        // EACH TASK MUST BE NUMBERED SEQUENTIALLY: Task 1, Task 2, Task 3, Task 4, etc.
+        {
+          "title": "Send weekly status reports to stakeholders via email",
+          "description": "Compile project progress, milestones, and blockers into comprehensive updates. Ensures alignment and transparency across all stakeholders.",
+          "estimatedHours": 2,
+          "impactRating": 8,
+          "effortRating": 3,
+          "priority": "high"
+        },
+        {
+          "title": "Respond to client inquiries within 4 business hours",
+          "description": "Monitor and address incoming questions through email and messaging platforms. Maintains client satisfaction and trust.",
+          "estimatedHours": 2,
+          "impactRating": 9,
+          "effortRating": 3,
+          "priority": "high"
+        },
+        {
+          "title": "Schedule and facilitate team meetings weekly",
+          "description": "Coordinate calendars, prepare agendas, and document action items. Keeps team aligned and productive.",
+          "estimatedHours": 1.5,
+          "impactRating": 7,
+          "effortRating": 2,
+          "priority": "medium"
+        },
+        {
+          "title": "Update project documentation in shared drive bi-weekly",
+          "description": "Maintain current project status, deliverables, and timelines in central location. Ensures everyone has access to latest information.",
+          "estimatedHours": 1,
+          "impactRating": 6,
+          "effortRating": 2,
+          "priority": "medium"
+        }
+        // ADD 0-3 MORE TASKS SPECIFIC TO THE ROLE (MUST HAVE 4-7 TOTAL)
       ]
     },
     {
-      "outcomeName": "Bookkeeping", 
-      "successExplanation": "[Your success explanation]",
+      "outcomeName": "Bookkeeping",
+      "successExplanation": "[Success criteria for bookkeeping tasks]",
       "tasks": [
-        // YOU MUST GENERATE MINIMUM 4 COMPLETE TASKS HERE - NO PLACEHOLDERS OR COMMENTS
+        {
+          "title": "Process and categorize expenses in accounting software weekly",
+          "description": "Review receipts, code transactions, and maintain accurate records. Ensures financial data integrity for reporting.",
+          "estimatedHours": 3,
+          "impactRating": 9,
+          "effortRating": 4,
+          "priority": "high"
+        },
+        {
+          "title": "Generate and send invoices on scheduled billing dates",
+          "description": "Create detailed invoices with proper line items and payment terms. Maintains consistent cash flow.",
+          "estimatedHours": 2,
+          "impactRating": 10,
+          "effortRating": 3,
+          "priority": "high"
+        },
+        {
+          "title": "Reconcile bank statements monthly",
+          "description": "Match transactions between bank records and accounting system. Identifies discrepancies early for resolution.",
+          "estimatedHours": 2.5,
+          "impactRating": 8,
+          "effortRating": 4,
+          "priority": "high"
+        },
+        {
+          "title": "Track and follow up on outstanding payments bi-weekly",
+          "description": "Review aging reports and contact clients about overdue invoices. Improves collection rate and cash position.",
+          "estimatedHours": 1.5,
+          "impactRating": 8,
+          "effortRating": 3,
+          "priority": "medium"
+        }
+        // ADD 0-3 MORE TASKS SPECIFIC TO THE ROLE (MUST HAVE 4-7 TOTAL)
       ]
     },
     {
       "outcomeName": "Operations/Compliance",
-      "successExplanation": "[Your success explanation]",
+      "successExplanation": "[Success criteria for operations tasks]",
       "tasks": [
-        // YOU MUST GENERATE MINIMUM 4 COMPLETE TASKS HERE - NO PLACEHOLDERS OR COMMENTS  
+        {
+          "title": "Review and update operational procedures quarterly",
+          "description": "Document current processes and identify improvement opportunities. Maintains efficiency and consistency.",
+          "estimatedHours": 3,
+          "impactRating": 7,
+          "effortRating": 5,
+          "priority": "medium"
+        },
+        {
+          "title": "Monitor compliance requirements and deadlines monthly",
+          "description": "Track regulatory changes and ensure all filings are completed on time. Avoids penalties and maintains good standing.",
+          "estimatedHours": 2,
+          "impactRating": 9,
+          "effortRating": 3,
+          "priority": "high"
+        },
+        {
+          "title": "Conduct quality checks on deliverables before submission",
+          "description": "Review work products against standards and requirements. Ensures consistent quality and client satisfaction.",
+          "estimatedHours": 2,
+          "impactRating": 8,
+          "effortRating": 3,
+          "priority": "high"
+        },
+        {
+          "title": "Maintain vendor relationships and contracts annually",
+          "description": "Review service agreements, negotiate terms, and manage renewals. Optimizes costs and service quality.",
+          "estimatedHours": 2,
+          "impactRating": 6,
+          "effortRating": 4,
+          "priority": "low"
+        }
+        // ADD 0-3 MORE TASKS SPECIFIC TO THE ROLE (MUST HAVE 4-7 TOTAL)
       ]
     },
     {
       "outcomeName": "Systems/Processes",
-      "successExplanation": "[Your success explanation]",
+      "successExplanation": "[Success criteria for systems tasks]",
       "tasks": [
-        // YOU MUST GENERATE MINIMUM 4 COMPLETE TASKS HERE - NO PLACEHOLDERS OR COMMENTS
+        {
+          "title": "Automate repetitive workflows using available tools monthly",
+          "description": "Identify manual tasks and implement automation solutions. Reduces time spent on routine activities.",
+          "estimatedHours": 3,
+          "impactRating": 8,
+          "effortRating": 6,
+          "priority": "medium"
+        },
+        {
+          "title": "Backup critical data and systems weekly",
+          "description": "Execute and verify backup procedures for business continuity. Protects against data loss.",
+          "estimatedHours": 1,
+          "impactRating": 9,
+          "effortRating": 2,
+          "priority": "high"
+        },
+        {
+          "title": "Update and maintain system documentation as changes occur",
+          "description": "Document configurations, processes, and troubleshooting guides. Enables efficient problem resolution.",
+          "estimatedHours": 1.5,
+          "impactRating": 6,
+          "effortRating": 3,
+          "priority": "medium"
+        },
+        {
+          "title": "Review and optimize tool usage quarterly",
+          "description": "Evaluate current tools for effectiveness and identify gaps or redundancies. Maximizes ROI on technology investments.",
+          "estimatedHours": 2,
+          "impactRating": 7,
+          "effortRating": 4,
+          "priority": "low"
+        }
+        // ADD 0-3 MORE TASKS SPECIFIC TO THE ROLE (MUST HAVE 4-7 TOTAL)
       ]
     }
   ],
