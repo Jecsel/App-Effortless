@@ -128,9 +128,9 @@ export function PlainTextKeyTasks({
       {/* Section Refinement Dialog */}
       {refiningSection && (
         <SectionRefinementDialog
-          isOpen={!!refiningSection}
+          open={!!refiningSection}
           onClose={() => setRefiningSection(null)}
-          onAccept={(refinedContent) => handleRefinementAccept(refiningSection, refinedContent)}
+          onAccept={(refinedContent: string) => handleRefinementAccept(refiningSection, refinedContent)}
           sectionId={refiningSection}
           sectionTitle={sections.find(s => s.id === refiningSection)?.title || ''}
           currentContent={sections.find(s => s.id === refiningSection)?.content || ''}

@@ -43,6 +43,7 @@ interface UseKeyTasksResult {
   hasData: boolean;
   generateKeyTasks: () => Promise<void>;
   refreshData: () => Promise<void>;
+  updateSection: (sectionId: string, newContent: string) => void;
 }
 
 // Utility function to parse core outcomes into sections
@@ -329,11 +330,23 @@ export function useKeyTasks(shareToken: string): UseKeyTasksResult {
     }
   };
   
+  // Update a specific section's content after refinement
+  const updateSection = (sectionId: string, newContent: string) => {
+    setSections(prevSections => 
+      prevSections.map(section => 
+        section.id === sectionId 
+          ? { ...section, content: newContent }
+          : section
+      )
+    );
+  };
+
   return {
     sections,
     isGenerating,
     hasData,
     generateKeyTasks,
     refreshData: loadKeyTasksData,
+    updateSection,
   };
 }
