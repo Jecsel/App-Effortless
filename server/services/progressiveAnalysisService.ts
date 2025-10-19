@@ -1371,9 +1371,132 @@ INCOMPLETE CATEGORIES WILL BE REJECTED AGAIN!`;
       }
     }
     
-    // All attempts failed, use fallback
-    console.error('All attempts to generate tasks failed, using fallback. Last error:', lastError);
-    return this.getFallbackTasks(objectivesData);
+    // All attempts failed, try generating each category individually
+    console.error('Bulk generation failed, attempting individual category generation. Last error:', lastError);
+    
+    try {
+      return await this.generateTasksByCategory(objectives, transcriptText);
+    } catch (fallbackError) {
+      console.error('Individual category generation also failed:', fallbackError);
+      console.log('Using hardcoded fallback tasks');
+      return this.getFallbackTasks(objectivesData);
+    }
+  }
+
+  /**
+   * Generate tasks for each category individually when bulk generation fails
+   */
+  private async generateTasksByCategory(
+    objectives: string[],
+    transcriptText: string
+  ): Promise<Phase3Analysis> {
+    console.log('Generating tasks by individual category...');
+    
+    const categories = [
+      { name: 'Communication', description: 'Client correspondence, team updates, reporting' },
+      { name: 'Bookkeeping', description: 'Financial tracking, invoicing, payments, records' },
+      { name: 'Operations/Compliance', description: 'Process management, regulatory, quality control' },
+      { name: 'Systems/Processes', description: 'Workflow automation, documentation, tool management' }
+    ];
+    
+    const coreOutcomes: any[] = [];
+    const allTasks: any[] = [];
+    
+    for (const category of categories) {
+      console.log(`Generating tasks for category: ${category.name}`);
+      
+      const categoryPrompt = `Generate EXACTLY 4-7 tasks for the ${category.name} category.
+
+CONTEXT:
+Core Objectives: ${objectives.join('\n')}
+Category Focus: ${category.description}
+Transcript: ${transcriptText.substring(0, 1500)}...
+
+CRITICAL REQUIREMENTS:
+- Generate MINIMUM 4 tasks, MAXIMUM 7 tasks
+- Each task MUST follow format: "[Action Verb] + [What] + [Tool/System] + [Frequency]"
+- Tasks must be specific and actionable
+
+Return ONLY valid JSON in this exact structure:
+{
+  "outcomeName": "${category.name}",
+  "successExplanation": "[Brief explanation of what success looks like for this category]",
+  "tasks": [
+    {
+      "title": "Task 1: [Action] [what] in [tool] [frequency]",
+      "description": "[2-3 sentences about the task and its impact]",
+      "estimatedHours": [number],
+      "impactRating": [1-10],
+      "effortRating": [1-10],
+      "priority": "[high/medium/low]"
+    },
+    {
+      "title": "Task 2: [Action] [what] in [tool] [frequency]",
+      "description": "[2-3 sentences]",
+      "estimatedHours": [number],
+      "impactRating": [1-10],
+      "effortRating": [1-10],
+      "priority": "[high/medium/low]"
+    },
+    {
+      "title": "Task 3: [Action] [what] in [tool] [frequency]",
+      "description": "[2-3 sentences]",
+      "estimatedHours": [number],
+      "impactRating": [1-10],
+      "effortRating": [1-10],
+      "priority": "[high/medium/low]"
+    },
+    {
+      "title": "Task 4: [Action] [what] in [tool] [frequency]",
+      "description": "[2-3 sentences]",
+      "estimatedHours": [number],
+      "impactRating": [1-10],
+      "effortRating": [1-10],
+      "priority": "[high/medium/low]"
+    }
+  ]
+}
+
+YOU MUST GENERATE AT LEAST 4 COMPLETE TASKS!`;
+      
+      try {
+        const aiResponse = await aiProvider.getCompletion({
+          prompt: categoryPrompt,
+          maxTokens: 2000,
+          temperature: 0.1  // Very low for consistency
+        });
+        
+        const jsonText = this.cleanJsonResponse(aiResponse.content);
+        const categoryResult = JSON.parse(jsonText);
+        
+        // Validate minimum tasks
+        if (!categoryResult.tasks || categoryResult.tasks.length < 4) {
+          throw new Error(`Category ${category.name} has only ${categoryResult.tasks?.length || 0} tasks`);
+        }
+        
+        console.log(`Successfully generated ${categoryResult.tasks.length} tasks for ${category.name}`);
+        
+        coreOutcomes.push(categoryResult);
+        allTasks.push(...categoryResult.tasks);
+        
+      } catch (error) {
+        console.error(`Failed to generate tasks for ${category.name}:`, error);
+        // Use fallback for this category
+        const fallback = this.getFallbackTasks({ coreRoleObjectives: objectives });
+        const fallbackCategory = fallback.coreOutcomes.find(c => c.outcomeName === category.name);
+        if (fallbackCategory) {
+          coreOutcomes.push(fallbackCategory);
+          allTasks.push(...fallbackCategory.tasks);
+        }
+      }
+    }
+    
+    return {
+      keyTasks: allTasks,
+      coreOutcomes,
+      talentWorkHours: "20-30 hours per week initially, adjustable based on workload",
+      talentWorkTimezone: "Flexible, with core overlap hours for collaboration"
+    };
   }
 
   /**
