@@ -9,6 +9,7 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion';
 import { ChevronDown, RefreshCw, Loader2, Sparkles } from 'lucide-react';
+import { SectionRefinementDialog } from './SectionRefinementDialog';
 
 interface ObjectiveSection {
   id: string;
@@ -313,6 +314,17 @@ export function PlainTextObjectives({
     }
   };
 
+  // Handle refinement acceptance
+  const handleRefinementComplete = (sectionId: string, refinedContent: string) => {
+    setSections(prevSections => 
+      prevSections.map(section => 
+        section.id === sectionId 
+          ? { ...section, content: refinedContent }
+          : section
+      )
+    );
+  };
+
   // Determine which sections should be open by default
   const getDefaultValue = () => {
     const defaultOpen = sections
@@ -322,7 +334,8 @@ export function PlainTextObjectives({
   };
 
   return (
-    <div className="w-full max-w-4xl mx-auto px-6 py-8">
+    <>
+      <div className="w-full max-w-4xl mx-auto px-6 py-8">
       {/* Loading overlay when regenerating */}
       {isGenerating && hasData && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
@@ -424,6 +437,19 @@ export function PlainTextObjectives({
           </div>
         </div>
       )}
-    </div>
+      </div>
+
+      {/* Section Refinement Dialog */}
+      <SectionRefinementDialog
+        open={showRefinementDialog}
+        onClose={() => {
+          setShowRefinementDialog(false);
+          setRefinementSection(null);
+        }}
+        section={refinementSection}
+        shareToken={shareToken}
+        onRefinementComplete={handleRefinementComplete}
+      />
+    </>
   );
 }
