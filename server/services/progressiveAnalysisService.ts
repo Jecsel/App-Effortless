@@ -1131,8 +1131,8 @@ CRITICAL REQUIREMENTS:
       return `${i + 1}. ${obj.text || obj.keyPriority || JSON.stringify(obj)}`;
     });
 
-    // Build a prompt focused only on the objectives
-    const prompt = `You are analyzing confirmed Core Role Objectives to generate specific, actionable key tasks that can be delegated to a virtual assistant.
+    // Default prompt (fallback)
+    let prompt = `You are analyzing confirmed Core Role Objectives to generate specific, actionable key tasks that can be delegated to a virtual assistant.
 
 CORE ROLE OBJECTIVES:
 ${objectives.join('\n')}
@@ -1200,6 +1200,32 @@ Respond with ONLY valid JSON containing EXACTLY 4 coreOutcomes:
   ],
   "keyTasks": []
 }`;
+
+    // Check if we should use database prompts
+    const { configService } = await import('./configService');
+    const { promptService } = await import('./promptService');
+    const useHardcoded = await configService.useHardcodedPrompts();
+    
+    if (!useHardcoded) {
+      // Try to get prompt from database
+      console.log('Attempting to use database prompt for key tasks generation');
+      
+      const variables = {
+        objectives: objectives.join('\n'),
+        transcriptContext: transcriptText.substring(0, 3000) + '...'
+      };
+      
+      const dbPrompt = await promptService.getPromptWithVariables('key_tasks_generation', variables);
+      
+      if (dbPrompt) {
+        console.log('Using database prompt for key tasks generation');
+        prompt = dbPrompt;
+      } else {
+        console.log('Database prompt not found for key_tasks_generation, using fallback prompt');
+      }
+    } else {
+      console.log('Using hardcoded prompt for key tasks generation (useHardcoded=true)');
+    }
 
     try {
       const aiResponse = await aiProvider.getCompletion({
