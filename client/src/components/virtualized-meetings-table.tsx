@@ -176,7 +176,7 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
                 onClick={(e) => {
                   e.stopPropagation();
                   const ghlContactId = links[0].contact.ghlContactId;
-                  const externalUrl = `${window.location.origin}/contact/${ghlContactId}`;
+                  const externalUrl = `https://task-flow-sync.replit.app/contact/${ghlContactId}`;
                   window.open(externalUrl, '_blank');
                 }}
                 className="h-7 px-2 bg-orange-50 hover:bg-orange-100 border-orange-200 text-orange-700"

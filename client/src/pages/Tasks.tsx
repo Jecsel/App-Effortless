@@ -14,7 +14,7 @@ const Tasks: React.FC = () => {
   const [isRefreshing, setIsRefreshing] = useState(false);
   
   // TaskSync configuration
-  const TASKSYNC_BASE_URL = import.meta.env.VITE_TASKSYNC_URL || window.location.origin;
+  const TASKSYNC_BASE_URL = import.meta.env.VITE_TASKSYNC_URL || 'https://task-flow-sync.replit.app';
   const TASKSYNC_URL = `${TASKSYNC_BASE_URL}?hideHeader=true`;
   
   // Get sync status

@@ -106,11 +106,17 @@ export function StepFinalReview({
     // Use passed contactId or fall back to state
     const idToUse = contactId || finalGhlContactId;
     
-    // Build redirect URL using current origin
+    // Build dynamic redirect URL based on environment
+    const isDevelopment = window.location.hostname.includes('replit.dev');
     const contactPath = idToUse ? `/contact/${idToUse}` : '/';
-    const redirectUrl = `${window.location.origin}${contactPath}`;
     
-    console.log('[StepFinalReview] Redirecting to:', redirectUrl);
+    let redirectUrl: string;
+    if (isDevelopment) {
+      redirectUrl = `https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev${contactPath}`;
+    } else {
+      redirectUrl = `https://task-flow-sync.replit.app${contactPath}`;
+    }
+    
     window.location.href = redirectUrl;
   };
 
@@ -221,7 +227,10 @@ export function StepFinalReview({
             <p className="mt-3 text-sm text-gray-500">
               {isTasksSynced ? 'Will redirect to:' : 'After task sync, will redirect to:'} {' '}
               <span className="font-mono text-xs break-all">
-                {`${window.location.origin}/contact/${finalGhlContactId || ghlContactId || '[Pending]'}`}
+                {window.location.hostname.includes('replit.dev') ? 
+                  `https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev/contact/${finalGhlContactId || ghlContactId || '[Pending]'}` : 
+                  `https://task-flow-sync.replit.app/contact/${finalGhlContactId || ghlContactId || '[Pending]'}`
+                }
               </span>
             </p>
             

@@ -3536,11 +3536,17 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             <div className="pt-6">
               <Button 
                 onClick={() => {
-                  // Build redirect URL using current origin
+                  // Build dynamic redirect URL based on environment
+                  const isDevelopment = window.location.hostname.includes('replit.dev');
                   const contactPath = ghlContactId ? `/contact/${ghlContactId}` : '/';
-                  const redirectUrl = `${window.location.origin}${contactPath}`;
                   
-                  console.log('[TypeformAnalysisWorkflow] Redirecting to:', redirectUrl);
+                  let redirectUrl: string;
+                  if (isDevelopment) {
+                    redirectUrl = `https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev${contactPath}`;
+                  } else {
+                    redirectUrl = `https://task-flow-sync.replit.app${contactPath}`;
+                  }
+                  
                   window.location.href = redirectUrl;
                 }}
                 className="px-8 py-3 bg-green-600 hover:bg-green-700 text-lg"
