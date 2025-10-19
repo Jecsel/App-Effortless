@@ -72,11 +72,15 @@ function parseCoreOutcomes(coreOutcomes: any): TaskSection[] {
         outcome.tasks.forEach((task: any, i: number) => {
           // Handle both string and object formats
           if (typeof task === 'string') {
-            content += `${i + 1}. ${task}\n`;
+            // Remove "Task X:" prefix if present
+            const cleanedTask = task.replace(/^Task \d+:\s*/i, '');
+            content += `• ${cleanedTask}\n`;
           } else if (typeof task === 'object' && task !== null) {
             // Extract task details from object
-            const taskTitle = task.title || task.text || task.name || 'Untitled Task';
-            content += `${i + 1}. ${taskTitle}\n`;
+            let taskTitle = task.title || task.text || task.name || 'Untitled Task';
+            // Remove "Task X:" prefix if present
+            taskTitle = taskTitle.replace(/^Task \d+:\s*/i, '');
+            content += `• ${taskTitle}\n`;
             
             // Add description if available
             if (task.description && task.description !== taskTitle) {
@@ -125,11 +129,15 @@ function parseCoreOutcomes(coreOutcomes: any): TaskSection[] {
         outcome.tasks.forEach((task: any, i: number) => {
           // Handle both string and object formats
           if (typeof task === 'string') {
-            content += `${i + 1}. ${task}\n`;
+            // Remove "Task X:" prefix if present
+            const cleanedTask = task.replace(/^Task \d+:\s*/i, '');
+            content += `• ${cleanedTask}\n`;
           } else if (typeof task === 'object' && task !== null) {
             // Extract task details from object
-            const taskTitle = task.title || task.text || task.name || 'Untitled Task';
-            content += `${i + 1}. ${taskTitle}\n`;
+            let taskTitle = task.title || task.text || task.name || 'Untitled Task';
+            // Remove "Task X:" prefix if present
+            taskTitle = taskTitle.replace(/^Task \d+:\s*/i, '');
+            content += `• ${taskTitle}\n`;
             
             // Add description if available
             if (task.description && task.description !== taskTitle) {
@@ -172,12 +180,16 @@ function parseSimpleTaskList(tasksData: any[]): TaskSection[] {
   let content = '';
   tasksData.forEach((task: any, i: number) => {
     if (typeof task === 'string') {
-      content += `${i + 1}. ${task}\n`;
+      // Remove "Task X:" prefix if present
+      const cleanedTask = task.replace(/^Task \d+:\s*/i, '');
+      content += `• ${cleanedTask}\n`;
     } else if (typeof task === 'object' && task !== null) {
       // Handle object format - check for various property names
-      const taskText = task.title || task.description || task.text || task.name;
+      let taskText = task.title || task.description || task.text || task.name;
       if (taskText) {
-        content += `${i + 1}. ${taskText}\n`;
+        // Remove "Task X:" prefix if present
+        taskText = taskText.replace(/^Task \d+:\s*/i, '');
+        content += `• ${taskText}\n`;
         // Add additional details if available
         if (task.details) {
           content += `   Details: ${task.details}\n`;
