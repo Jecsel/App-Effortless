@@ -10702,4 +10702,162 @@ router.post("/test/production-task-sync", async (req, res) => {
   }
 });
 
+// Generic section refinement endpoint
+router.post("/:shareToken/refine-section", async (req, res) => {
+  try {
+    const { shareToken } = req.params;
+    const { sectionId, sectionTitle, currentContent, refinementPrompt } = req.body;
+    
+    // Validate inputs
+    if (!sectionId || !sectionTitle || !currentContent || !refinementPrompt) {
+      return res.status(400).json({
+        success: false,
+        message: "Missing required fields: sectionId, sectionTitle, currentContent, and refinementPrompt are all required"
+      });
+    }
+
+    SharedAnalysisLogger.info("Section refinement requested", {
+      shareToken,
+      sectionId,
+      sectionTitle,
+      refinementPromptLength: refinementPrompt.length
+    });
+
+    // Get the API key from environment
+    const apiKey = process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY;
+    if (!apiKey) {
+      throw new Error("No AI API key configured");
+    }
+
+    // Determine which AI service to use
+    const useOpenAI = !process.env.ANTHROPIC_API_KEY;
+    
+    // Prepare the AI prompt
+    const systemPrompt = `You are an expert business analyst and content refiner. Your task is to refine the given section content based on the user's specific refinement request. 
+
+IMPORTANT INSTRUCTIONS:
+1. Maintain the core information and intent of the original content
+2. Apply the user's refinement request precisely
+3. Keep the same format and structure (e.g., if it's a numbered list, keep it as a numbered list)
+4. Make meaningful improvements based on the refinement prompt, not just rewording
+5. Ensure the refined version is clear, concise, and professional
+6. Do not add information that wasn't in the original unless specifically requested
+7. Return ONLY the refined content, no explanations or metadata`;
+
+    const userPrompt = `Section Title: ${sectionTitle}
+
+Current Content:
+${currentContent}
+
+User's Refinement Request:
+"${refinementPrompt}"
+
+Refined Content:`;
+
+    let refinedContent = "";
+
+    try {
+      if (useOpenAI) {
+        // Use OpenAI
+        const openaiResponse = await fetch("https://api.openai.com/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({
+            model: "gpt-4o",
+            temperature: 0.3,
+            max_tokens: 2000,
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: userPrompt }
+            ]
+          })
+        });
+
+        if (!openaiResponse.ok) {
+          const errorData = await openaiResponse.json();
+          throw new Error(`OpenAI API error: ${errorData.error?.message || 'Unknown error'}`);
+        }
+
+        const openaiData = await openaiResponse.json();
+        refinedContent = openaiData.choices[0]?.message?.content || "";
+      } else {
+        // Use Anthropic
+        const anthropicResponse = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-api-key": apiKey,
+            "anthropic-version": "2023-06-01"
+          },
+          body: JSON.stringify({
+            model: "claude-3-5-sonnet-20241022",
+            max_tokens: 2000,
+            temperature: 0.3,
+            system: systemPrompt,
+            messages: [
+              { role: "user", content: userPrompt }
+            ]
+          })
+        });
+
+        if (!anthropicResponse.ok) {
+          const errorData = await anthropicResponse.json();
+          throw new Error(`Anthropic API error: ${errorData.error?.message || 'Unknown error'}`);
+        }
+
+        const anthropicData = await anthropicResponse.json();
+        refinedContent = anthropicData.content[0]?.text || "";
+      }
+
+      // Validate that we got a refined version
+      if (!refinedContent || refinedContent.trim().length === 0) {
+        throw new Error("AI returned empty refinement");
+      }
+
+      // Clean up the refined content (remove any potential markdown code blocks)
+      refinedContent = refinedContent.replace(/^```[\w]*\n?/gm, '').replace(/\n?```$/gm, '').trim();
+
+      SharedAnalysisLogger.info("Section refinement successful", {
+        shareToken,
+        sectionId,
+        originalLength: currentContent.length,
+        refinedLength: refinedContent.length
+      });
+
+      res.json({
+        success: true,
+        refinedContent,
+        sectionId,
+        aiProvider: useOpenAI ? 'openai' : 'anthropic'
+      });
+
+    } catch (aiError) {
+      SharedAnalysisLogger.error("AI refinement failed", aiError, {
+        shareToken,
+        sectionId,
+        provider: useOpenAI ? 'openai' : 'anthropic'
+      });
+
+      return res.status(500).json({
+        success: false,
+        message: `Failed to refine content: ${aiError instanceof Error ? aiError.message : 'Unknown error'}`,
+        sectionId
+      });
+    }
+
+  } catch (error) {
+    SharedAnalysisLogger.error("Section refinement endpoint error", error, {
+      shareToken: req.params.shareToken
+    });
+
+    res.status(500).json({
+      success: false,
+      message: error instanceof Error ? error.message : "Failed to refine section"
+    });
+  }
+});
+
 export default router;
