@@ -1147,12 +1147,21 @@ Generate comprehensive KEY TASKS based on the Core Role Objectives above. You MU
 3. OPERATIONS/COMPLIANCE (MANDATORY) - Process management, regulatory requirements, quality control, operational tasks
 4. SYSTEMS/PROCESSES (MANDATORY) - Workflow automation, documentation, tool management, system optimization
 
-IMPORTANT REQUIREMENTS:
-- Generate 3-5 specific tasks for EACH category (aim for 16 total tasks across all categories)
+CRITICAL REQUIREMENTS - MUST BE FOLLOWED:
+- You MUST generate MINIMUM 4 tasks and MAXIMUM 7 tasks for EACH category
+- This means you need 16-28 total tasks across all 4 categories
+- NEVER generate fewer than 4 tasks per category - responses with less will be INVALID
 - Each task MUST directly relate to achieving the Core Role Objectives
 - Tasks must be delegatable to a virtual assistant
 - Include specific tools, systems, or frequencies where applicable
 - Provide detailed descriptions (2-3 sentences) explaining the business impact
+
+VALIDATION CHECK:
+Before responding, count your tasks:
+- Communication: Must have 4-7 tasks ✓
+- Bookkeeping: Must have 4-7 tasks ✓
+- Operations/Compliance: Must have 4-7 tasks ✓
+- Systems/Processes: Must have 4-7 tasks ✓
 
 Task Format Pattern:
 "[Action Verb] + [What] + [Tool/System] + [Frequency]"
@@ -1165,7 +1174,7 @@ Examples:
 
 Focus on practical, high-impact tasks that will measurably improve business operations.
 
-Respond with ONLY valid JSON containing EXACTLY 4 coreOutcomes:
+Respond with ONLY valid JSON containing EXACTLY 4 coreOutcomes, each with 4-7 tasks:
 {
   "coreOutcomes": [
     {
@@ -1180,22 +1189,23 @@ Respond with ONLY valid JSON containing EXACTLY 4 coreOutcomes:
           "effortRating": 4,
           "priority": "high"
         }
+        // MUST include 3-6 more tasks here (total 4-7)
       ]
     },
     {
       "outcomeName": "Bookkeeping",
       "successExplanation": "Success criteria for bookkeeping tasks",
-      "tasks": [3-5 tasks with same structure as above]
+      "tasks": [4-7 tasks with same structure as above]
     },
     {
       "outcomeName": "Operations/Compliance",
       "successExplanation": "Success criteria for operations tasks", 
-      "tasks": [3-5 tasks with same structure as above]
+      "tasks": [4-7 tasks with same structure as above]
     },
     {
       "outcomeName": "Systems/Processes",
       "successExplanation": "Success criteria for systems tasks",
-      "tasks": [3-5 tasks with same structure as above]
+      "tasks": [4-7 tasks with same structure as above]
     }
   ],
   "keyTasks": []
