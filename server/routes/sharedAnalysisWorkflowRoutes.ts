@@ -8897,6 +8897,7 @@ router.post("/:token/generate-tasks", async (req, res) => {
 
       SharedAnalysisLogger.info("Phase3 analysis completed successfully", {
         tasksCount: phase3Analysis.keyTasks?.length || 0,
+        coreOutcomesCount: phase3Analysis.coreOutcomes?.length || 0,
         firstTask: phase3Analysis.keyTasks?.[0]?.title
       });
 
@@ -8904,7 +8905,7 @@ router.post("/:token/generate-tasks", async (req, res) => {
       coreOutcomesResult = {
         data: {
           keyTasks: phase3Analysis.keyTasks || [],
-          coreOutcomes: [] // Phase3Analysis doesn't have coreOutcomes
+          coreOutcomes: phase3Analysis.coreOutcomes || [] // Use the actual coreOutcomes from Phase3Analysis
         },
         overallConfidence: 0.75 // Default confidence as Phase3Analysis doesn't include it
       };
@@ -8953,13 +8954,15 @@ router.post("/:token/generate-tasks", async (req, res) => {
     let flattenedTasks = keyTasks;
     if (coreOutcomes.length > 0) {
       flattenedTasks = coreOutcomes.flatMap((outcome: any) =>
-        (outcome.tasks || []).map((task: string) => ({
-          title: task,
-          description: `Part of ${outcome.outcomeName}`,
+        (outcome.tasks || []).map((task: any) => ({
+          title: typeof task === 'string' ? task : task.title || "Untitled Task",
+          description: typeof task === 'string' ? `Part of ${outcome.outcomeName}` : task.description || `Part of ${outcome.outcomeName}`,
           outcome: outcome.outcomeName,
           outcomeExplanation: outcome.successExplanation,
-          impactRating: 7,
-          effortRating: 5,
+          impactRating: typeof task === 'object' ? task.impactRating || 7 : 7,
+          effortRating: typeof task === 'object' ? task.effortRating || 5 : 5,
+          estimatedHours: typeof task === 'object' ? task.estimatedHours || 2 : 2,
+          priority: typeof task === 'object' ? task.priority || 'medium' : 'medium',
         })),
       );
 

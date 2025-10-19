@@ -131,6 +131,18 @@ export interface Phase3Analysis {
     priority: 'high' | 'medium' | 'low';
     delegationScore?: number;
   }>;
+  coreOutcomes: Array<{
+    outcomeName: string;
+    successExplanation: string;
+    tasks: Array<{
+      title: string;
+      description: string;
+      estimatedHours: number;
+      impactRating: number;
+      effortRating: number;
+      priority: 'high' | 'medium' | 'low';
+    }>;
+  }>;
 }
 
 class ProgressiveAnalysisService {
@@ -1153,18 +1165,8 @@ Examples:
 
 Focus on practical, high-impact tasks that will measurably improve business operations.
 
-Respond with ONLY valid JSON in this format:
+Respond with ONLY valid JSON containing EXACTLY 4 coreOutcomes:
 {
-  "keyTasks": [
-    {
-      "title": "Task title",
-      "description": "Detailed description explaining business impact and implementation",
-      "impactRating": 8,
-      "effortRating": 5,
-      "estimatedHours": 3,
-      "priority": "high"
-    }
-  ],
   "coreOutcomes": [
     {
       "outcomeName": "Communication",
@@ -1179,8 +1181,24 @@ Respond with ONLY valid JSON in this format:
           "priority": "high"
         }
       ]
+    },
+    {
+      "outcomeName": "Bookkeeping",
+      "successExplanation": "Success criteria for bookkeeping tasks",
+      "tasks": [3-5 tasks with same structure as above]
+    },
+    {
+      "outcomeName": "Operations/Compliance",
+      "successExplanation": "Success criteria for operations tasks", 
+      "tasks": [3-5 tasks with same structure as above]
+    },
+    {
+      "outcomeName": "Systems/Processes",
+      "successExplanation": "Success criteria for systems tasks",
+      "tasks": [3-5 tasks with same structure as above]
     }
-  ]
+  ],
+  "keyTasks": []
 }`;
 
     try {
