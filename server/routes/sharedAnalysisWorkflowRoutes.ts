@@ -5730,7 +5730,7 @@ router.post("/:token/complete", async (req, res) => {
 
     // 3. Check step completion status
     const stepStatus = submissionData.stepCompletionStatus as any;
-    const requiredSteps = ["step2", "step3", "step4", "step5"];
+    const requiredSteps = ["step1", "step2", "step3", "step4", "step5"];
     const missingSteps = requiredSteps.filter((step) => !stepStatus?.[step]);
 
     if (missingSteps.length > 0) {
