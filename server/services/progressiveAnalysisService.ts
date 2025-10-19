@@ -1132,84 +1132,93 @@ CRITICAL REQUIREMENTS:
     });
 
     // Default prompt (fallback)
-    let prompt = `You are analyzing confirmed Core Role Objectives to generate specific, actionable key tasks that can be delegated to a virtual assistant.
+    let prompt = `⚠️ STRICT TASK GENERATION REQUIREMENTS - FAILURE TO COMPLY = INVALID RESPONSE ⚠️
+
+You are analyzing confirmed Core Role Objectives to generate EXACTLY 4-7 tasks per category.
 
 CORE ROLE OBJECTIVES:
 ${objectives.join('\n')}
 
-TRANSCRIPT CONTEXT (for reference):
+TRANSCRIPT CONTEXT:
 ${transcriptText.substring(0, 3000)}...
 
-Generate comprehensive KEY TASKS based on the Core Role Objectives above. You MUST create EXACTLY 4 Core Role Outcomes, one for each mandatory category:
+🚨 MANDATORY INSTRUCTIONS - READ CAREFULLY 🚨
 
-1. COMMUNICATION (MANDATORY) - Client correspondence, team updates, reporting, follow-ups
-2. BOOKKEEPING (MANDATORY) - Financial tracking, invoicing, payments, record keeping  
-3. OPERATIONS/COMPLIANCE (MANDATORY) - Process management, regulatory requirements, quality control, operational tasks
-4. SYSTEMS/PROCESSES (MANDATORY) - Workflow automation, documentation, tool management, system optimization
+You MUST generate tasks for EXACTLY 4 categories. Each category MUST have MINIMUM 4 tasks and MAXIMUM 7 tasks.
 
-CRITICAL REQUIREMENTS - MUST BE FOLLOWED:
-- You MUST generate MINIMUM 4 tasks and MAXIMUM 7 tasks for EACH category
-- This means you need 16-28 total tasks across all 4 categories
-- NEVER generate fewer than 4 tasks per category - responses with less will be INVALID
-- Each task MUST directly relate to achieving the Core Role Objectives
-- Tasks must be delegatable to a virtual assistant
-- Include specific tools, systems, or frequencies where applicable
-- Provide detailed descriptions (2-3 sentences) explaining the business impact
+THE 4 MANDATORY CATEGORIES:
+1. COMMUNICATION - Client correspondence, team updates, reporting
+2. BOOKKEEPING - Financial tracking, invoicing, payments, records  
+3. OPERATIONS/COMPLIANCE - Process management, regulatory, quality control
+4. SYSTEMS/PROCESSES - Workflow automation, documentation, tool management
 
-VALIDATION CHECK:
-Before responding, count your tasks:
-- Communication: Must have 4-7 tasks ✓
-- Bookkeeping: Must have 4-7 tasks ✓
-- Operations/Compliance: Must have 4-7 tasks ✓
-- Systems/Processes: Must have 4-7 tasks ✓
+⛔ CRITICAL: ANY CATEGORY WITH FEWER THAN 4 TASKS = AUTOMATIC REJECTION ⛔
 
-Task Format Pattern:
+TASK FORMAT REQUIREMENT:
 "[Action Verb] + [What] + [Tool/System] + [Frequency]"
 
-Examples:
-- "Update project status reports in Monday.com weekly"
-- "Process and categorize invoices in Xero bi-weekly"
-- "Monitor compliance deadlines using Asana monthly"
-- "Document standard operating procedures in Notion as needed"
+EXAMPLE OF VALID RESPONSE (showing minimum 4 tasks):
 
-Focus on practical, high-impact tasks that will measurably improve business operations.
-
-Respond with ONLY valid JSON containing EXACTLY 4 coreOutcomes, each with 4-7 tasks:
 {
   "coreOutcomes": [
     {
       "outcomeName": "Communication",
-      "successExplanation": "What success looks like for this category",
+      "successExplanation": "Consistent, professional communication that maintains relationships and ensures transparency",
       "tasks": [
         {
-          "title": "Task title following pattern: Verb + What + Tool + Frequency",
-          "description": "2-3 sentences explaining what this task involves and its business impact",
+          "title": "Task 1: Send weekly project status reports in Monday.com",
+          "description": "Compile and distribute comprehensive status updates including milestones, blockers, and next steps. Ensures all stakeholders remain aligned on project progress.",
+          "estimatedHours": 2,
+          "impactRating": 8,
+          "effortRating": 3,
+          "priority": "high"
+        },
+        {
+          "title": "Task 2: Manage client email inquiries in Gmail daily",
+          "description": "Monitor, categorize, and respond to client emails within 4 business hours. Maintains professional response times and client satisfaction.",
+          "estimatedHours": 1.5,
+          "impactRating": 7,
+          "effortRating": 3,
+          "priority": "high"
+        },
+        {
+          "title": "Task 3: Schedule team meetings in Calendly weekly",
+          "description": "Coordinate availability, send invites, and prepare agendas for recurring team syncs. Ensures regular team alignment and productivity.",
+          "estimatedHours": 1,
+          "impactRating": 6,
+          "effortRating": 2,
+          "priority": "medium"
+        },
+        {
+          "title": "Task 4: Update CRM contact records in HubSpot bi-weekly",
+          "description": "Review and update contact information, interaction notes, and relationship status. Maintains accurate customer data for better relationship management.",
           "estimatedHours": 2,
           "impactRating": 7,
           "effortRating": 4,
-          "priority": "high"
+          "priority": "medium"
         }
-        // MUST include 3-6 more tasks here (total 4-7)
+        // You may add up to 3 more tasks (total max 7)
       ]
     },
-    {
-      "outcomeName": "Bookkeeping",
-      "successExplanation": "Success criteria for bookkeeping tasks",
-      "tasks": [4-7 tasks with same structure as above]
-    },
-    {
-      "outcomeName": "Operations/Compliance",
-      "successExplanation": "Success criteria for operations tasks", 
-      "tasks": [4-7 tasks with same structure as above]
-    },
-    {
-      "outcomeName": "Systems/Processes",
-      "successExplanation": "Success criteria for systems tasks",
-      "tasks": [4-7 tasks with same structure as above]
-    }
+    // REPEAT FOR ALL 4 CATEGORIES - EACH MUST HAVE 4-7 TASKS
   ],
   "keyTasks": []
-}`;
+}
+
+PRE-SUBMISSION CHECKLIST (YOU MUST VERIFY):
+☐ Communication category has 4-7 tasks? 
+☐ Bookkeeping category has 4-7 tasks?
+☐ Operations/Compliance category has 4-7 tasks?
+☐ Systems/Processes category has 4-7 tasks?
+☐ Total task count is 16-28?
+☐ Each task follows the format pattern?
+☐ Each task has all required fields?
+
+IF ANY CHECKBOX IS NO → DO NOT SUBMIT → ADD MORE TASKS
+
+NUMBER YOUR TASKS: Start each task title with "Task 1:", "Task 2:", etc.
+
+⚠️ FINAL WARNING: Responses with ANY category having fewer than 4 tasks will be REJECTED and regenerated. Save time by getting it right the first time!`;
 
     // Check if we should use database prompts
     const { configService } = await import('./configService');
