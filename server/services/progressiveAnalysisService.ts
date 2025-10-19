@@ -1157,7 +1157,7 @@ THE 4 MANDATORY CATEGORIES:
 TASK FORMAT REQUIREMENT:
 "[Action Verb] + [What] + [Tool/System] + [Frequency]"
 
-EXAMPLE OF VALID RESPONSE (showing minimum 4 tasks):
+REQUIRED JSON STRUCTURE - GENERATE ALL TASKS IN FULL:
 
 {
   "coreOutcomes": [
@@ -1165,60 +1165,95 @@ EXAMPLE OF VALID RESPONSE (showing minimum 4 tasks):
       "outcomeName": "Communication",
       "successExplanation": "Consistent, professional communication that maintains relationships and ensures transparency",
       "tasks": [
-        {
-          "title": "Task 1: Send weekly project status reports in Monday.com",
-          "description": "Compile and distribute comprehensive status updates including milestones, blockers, and next steps. Ensures all stakeholders remain aligned on project progress.",
-          "estimatedHours": 2,
-          "impactRating": 8,
-          "effortRating": 3,
-          "priority": "high"
-        },
-        {
-          "title": "Task 2: Manage client email inquiries in Gmail daily",
-          "description": "Monitor, categorize, and respond to client emails within 4 business hours. Maintains professional response times and client satisfaction.",
-          "estimatedHours": 1.5,
-          "impactRating": 7,
-          "effortRating": 3,
-          "priority": "high"
-        },
-        {
-          "title": "Task 3: Schedule team meetings in Calendly weekly",
-          "description": "Coordinate availability, send invites, and prepare agendas for recurring team syncs. Ensures regular team alignment and productivity.",
-          "estimatedHours": 1,
-          "impactRating": 6,
-          "effortRating": 2,
-          "priority": "medium"
-        },
-        {
-          "title": "Task 4: Update CRM contact records in HubSpot bi-weekly",
-          "description": "Review and update contact information, interaction notes, and relationship status. Maintains accurate customer data for better relationship management.",
-          "estimatedHours": 2,
-          "impactRating": 7,
-          "effortRating": 4,
-          "priority": "medium"
-        }
-        // You may add up to 3 more tasks (total max 7)
+        // YOU MUST GENERATE MINIMUM 4 COMPLETE TASKS HERE - NO PLACEHOLDERS OR COMMENTS
+        // EACH TASK MUST BE NUMBERED SEQUENTIALLY: Task 1, Task 2, Task 3, Task 4, etc.
       ]
     },
-    // REPEAT FOR ALL 4 CATEGORIES - EACH MUST HAVE 4-7 TASKS
+    {
+      "outcomeName": "Bookkeeping", 
+      "successExplanation": "[Your success explanation]",
+      "tasks": [
+        // YOU MUST GENERATE MINIMUM 4 COMPLETE TASKS HERE - NO PLACEHOLDERS OR COMMENTS
+      ]
+    },
+    {
+      "outcomeName": "Operations/Compliance",
+      "successExplanation": "[Your success explanation]",
+      "tasks": [
+        // YOU MUST GENERATE MINIMUM 4 COMPLETE TASKS HERE - NO PLACEHOLDERS OR COMMENTS  
+      ]
+    },
+    {
+      "outcomeName": "Systems/Processes",
+      "successExplanation": "[Your success explanation]",
+      "tasks": [
+        // YOU MUST GENERATE MINIMUM 4 COMPLETE TASKS HERE - NO PLACEHOLDERS OR COMMENTS
+      ]
+    }
   ],
   "keyTasks": []
 }
 
-PRE-SUBMISSION CHECKLIST (YOU MUST VERIFY):
-☐ Communication category has 4-7 tasks? 
-☐ Bookkeeping category has 4-7 tasks?
-☐ Operations/Compliance category has 4-7 tasks?
-☐ Systems/Processes category has 4-7 tasks?
-☐ Total task count is 16-28?
-☐ Each task follows the format pattern?
-☐ Each task has all required fields?
+EACH TASK MUST HAVE THIS EXACT STRUCTURE:
+{
+  "title": "Task [NUMBER]: [Action Verb] [what] in [tool] [frequency]",
+  "description": "[2-3 sentences explaining what this involves and business impact]",
+  "estimatedHours": [number],
+  "impactRating": [1-10],
+  "effortRating": [1-10],
+  "priority": "[high/medium/low]"
+}
 
-IF ANY CHECKBOX IS NO → DO NOT SUBMIT → ADD MORE TASKS
+EXAMPLE OF A COMPLETE CATEGORY (DO NOT COPY - CREATE YOUR OWN):
+{
+  "outcomeName": "Communication",
+  "successExplanation": "Streamlined communication processes ensuring timely responses and strong relationships",
+  "tasks": [
+    {
+      "title": "Task 1: Send weekly project status reports in Monday.com",
+      "description": "Compile and distribute status updates with milestones and blockers. Keeps all stakeholders aligned on progress.",
+      "estimatedHours": 2,
+      "impactRating": 8,
+      "effortRating": 3,
+      "priority": "high"
+    },
+    {
+      "title": "Task 2: Manage client email inquiries in Gmail daily",
+      "description": "Monitor and respond to emails within 4 hours. Maintains professional response times and satisfaction.",
+      "estimatedHours": 1.5,
+      "impactRating": 7,
+      "effortRating": 3,
+      "priority": "high"
+    },
+    {
+      "title": "Task 3: Schedule team meetings in Calendly weekly",
+      "description": "Coordinate schedules and send invites with agendas. Ensures regular team alignment and productivity.",
+      "estimatedHours": 1,
+      "impactRating": 6,
+      "effortRating": 2,
+      "priority": "medium"
+    },
+    {
+      "title": "Task 4: Update CRM contact records in HubSpot bi-weekly",
+      "description": "Review and update contact information and interaction notes. Maintains accurate data for relationship management.",
+      "estimatedHours": 2,
+      "impactRating": 7,
+      "effortRating": 4,
+      "priority": "medium"
+    }
+  ]
+}
 
-NUMBER YOUR TASKS: Start each task title with "Task 1:", "Task 2:", etc.
+PRE-SUBMISSION CHECKLIST - VERIFY ALL:
+✓ Communication has 4-7 COMPLETE tasks (not examples or placeholders)
+✓ Bookkeeping has 4-7 COMPLETE tasks 
+✓ Operations/Compliance has 4-7 COMPLETE tasks
+✓ Systems/Processes has 4-7 COMPLETE tasks
+✓ ALL tasks are numbered sequentially (Task 1, Task 2, Task 3...)
+✓ NO comments or placeholders in the JSON
+✓ Total of 16-28 tasks across all categories
 
-⚠️ FINAL WARNING: Responses with ANY category having fewer than 4 tasks will be REJECTED and regenerated. Save time by getting it right the first time!`;
+⚠️ GENERATE ALL TASKS IN FULL - NO SHORTCUTS OR PLACEHOLDERS!`;
 
     // Check if we should use database prompts
     const { configService } = await import('./configService');
