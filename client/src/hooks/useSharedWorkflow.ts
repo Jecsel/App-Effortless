@@ -527,11 +527,25 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     transitionMutation.mutate(stepNumber);
   }, [transitionMutation, checkUpstreamChanges, apiPath, shareToken, meetingId, toast, queryClient]);
 
-  const nextStep = useCallback(() => {
+  const nextStep = useCallback(async () => {
     if (workflowState?.currentStep && workflowState.currentStep < 6) {
+      // Mark current step as complete before moving to next step
+      // (except for Step 6 which is just a thank you page)
+      if (workflowState.currentStep < 6) {
+        try {
+          console.log(`[useSharedWorkflow] Marking Step ${workflowState.currentStep} as complete before moving to next step`);
+          await markCompleteMutation.mutateAsync(workflowState.currentStep);
+          console.log(`[useSharedWorkflow] Step ${workflowState.currentStep} marked complete successfully`);
+        } catch (error) {
+          console.error(`[useSharedWorkflow] Failed to mark Step ${workflowState.currentStep} as complete:`, error);
+          // Continue with navigation even if marking complete fails
+        }
+      }
+      
+      // Now navigate to the next step
       goToStep(workflowState.currentStep + 1);
     }
-  }, [workflowState, goToStep]);
+  }, [workflowState, goToStep, markCompleteMutation]);
 
   const previousStep = useCallback(() => {
     if (workflowState?.currentStep && workflowState.currentStep > 1) {
