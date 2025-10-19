@@ -10704,6 +10704,10 @@ router.post("/test/production-task-sync", async (req, res) => {
 
 // Generic section refinement endpoint
 router.post("/:token/refine-section", async (req, res) => {
+  console.log("[REFINEMENT] Route hit:", req.path);
+  console.log("[REFINEMENT] Params:", req.params);
+  console.log("[REFINEMENT] Body keys:", Object.keys(req.body));
+  
   try {
     const { token: shareToken } = req.params;
     const { sectionId, sectionTitle, currentContent, refinementPrompt } = req.body;
