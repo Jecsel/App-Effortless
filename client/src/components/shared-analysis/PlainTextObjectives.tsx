@@ -8,7 +8,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
-import { ChevronDown, RefreshCw, Loader2 } from 'lucide-react';
+import { ChevronDown, RefreshCw, Loader2, Sparkles } from 'lucide-react';
 
 interface ObjectiveSection {
   id: string;
@@ -35,6 +35,8 @@ export function PlainTextObjectives({
   const [isGenerating, setIsGenerating] = useState(false);
   const [hasData, setHasData] = useState(false);
   const [keyTasksTriggered, setKeyTasksTriggered] = useState(false);
+  const [refinementSection, setRefinementSection] = useState<{id: string; title: string; content: string} | null>(null);
+  const [showRefinementDialog, setShowRefinementDialog] = useState(false);
 
   // Load data on mount
   useEffect(() => {
@@ -392,9 +394,24 @@ export function PlainTextObjectives({
                 className="border-b border-gray-200 last:border-0"
               >
                 <AccordionTrigger className="px-6 py-4 hover:bg-gray-100 transition-colors">
-                  <span className="text-left font-mono text-sm uppercase tracking-wider text-gray-700">
-                    {section.title}
-                  </span>
+                  <div className="flex items-center justify-between w-full pr-4">
+                    <span className="text-left font-mono text-sm uppercase tracking-wider text-gray-700">
+                      {section.title}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="ml-2"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setRefinementSection(section);
+                        setShowRefinementDialog(true);
+                      }}
+                    >
+                      <Sparkles className="w-4 h-4 mr-1" />
+                      Refine
+                    </Button>
+                  </div>
                 </AccordionTrigger>
                 <AccordionContent className="px-6 py-4 bg-white">
                   <pre className="font-mono text-xs leading-relaxed whitespace-pre-wrap break-words text-gray-800">
