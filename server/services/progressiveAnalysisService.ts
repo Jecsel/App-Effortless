@@ -1421,6 +1421,15 @@ PRE-SUBMISSION CHECKLIST - VERIFY ALL:
         
         console.log('AI Response length:', content.length);
         
+        // Immediate validation: Check if response has enough task objects
+        const taskMatches = content.match(/"title"\s*:\s*"[^"]+"/g) || [];
+        console.log(`Found ${taskMatches.length} task titles in raw response`);
+        
+        if (taskMatches.length < 16) {
+          console.log(`Rejecting response - only ${taskMatches.length} tasks found (need minimum 16)`);
+          throw new Error(`AI generated only ${taskMatches.length} tasks, minimum 16 required`);
+        }
+        
         // Clean and parse JSON
         const jsonText = this.cleanJsonResponse(content);
         const result = JSON.parse(jsonText) as Phase3Analysis;
