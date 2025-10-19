@@ -1241,7 +1241,7 @@ Respond with ONLY valid JSON containing EXACTLY 4 coreOutcomes, each with 4-7 ta
       const aiResponse = await aiProvider.getCompletion({
         prompt,
         maxTokens: 4000,
-        temperature: 0.7
+        temperature: 0.5  // Lowered from 0.7 for more consistent, rule-following behavior
       });
       const content = aiResponse.content;
       
