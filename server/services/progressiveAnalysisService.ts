@@ -1813,9 +1813,7 @@ YOU MUST GENERATE AT LEAST 4 COMPLETE TASKS!`;
     
     return {
       keyTasks: allTasks,
-      coreOutcomes,
-      talentWorkHours: "20-30 hours per week initially, adjustable based on workload",
-      talentWorkTimezone: "Flexible, with core overlap hours for collaboration"
+      coreOutcomes
     };
   }
 
@@ -1995,9 +1993,7 @@ YOU MUST GENERATE AT LEAST 4 COMPLETE TASKS!`;
           successExplanation: "Automated and documented systems that reduce manual work, minimize errors, and create scalable processes for business expansion",
           tasks: systemsTasks
         }
-      ],
-      talentWorkHours: "20-30 hours per week initially, adjustable based on workload",
-      talentWorkTimezone: "Flexible, with core overlap hours for collaboration"
+      ]
     };
   }
 }
