@@ -1,4 +1,5 @@
 // Plain Text Key Tasks Component - Accordion Implementation
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Accordion,
@@ -7,6 +8,7 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion';
 import { useKeyTasks } from '@/hooks/useKeyTasks';
+import { SectionRefinementDialog } from './SectionRefinementDialog';
 
 interface PlainTextKeyTasksProps {
   shareToken: string;
@@ -26,8 +28,18 @@ export function PlainTextKeyTasks({
     sections, 
     isGenerating, 
     hasData, 
-    generateKeyTasks 
+    generateKeyTasks,
+    updateSection 
   } = useKeyTasks(shareToken);
+
+  // Refinement state management
+  const [refiningSection, setRefiningSection] = useState<string | null>(null);
+
+  // Handle section refinement
+  const handleRefinementAccept = (sectionId: string, refinedContent: string) => {
+    updateSection(sectionId, refinedContent);
+    setRefiningSection(null);
+  };
 
   // Determine which sections should be open by default
   const getDefaultValue = () => {
@@ -70,10 +82,24 @@ export function PlainTextKeyTasks({
                 value={section.id}
                 className="border-b border-gray-200 last:border-0"
               >
-                <AccordionTrigger className="px-6 py-4 hover:bg-gray-100 transition-colors">
-                  <span className="text-left font-mono text-sm uppercase tracking-wider text-gray-700">
-                    {section.title}
-                  </span>
+                <AccordionTrigger className="px-6 py-4 hover:bg-gray-100 transition-colors group">
+                  <div className="flex items-center justify-between w-full mr-2">
+                    <span className="text-left font-mono text-sm uppercase tracking-wider text-gray-700">
+                      {section.title}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="opacity-0 group-hover:opacity-100 transition-opacity ml-4"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setRefiningSection(section.id);
+                      }}
+                      data-testid={`button-refine-${section.id}`}
+                    >
+                      Refine
+                    </Button>
+                  </div>
                 </AccordionTrigger>
                 <AccordionContent className="px-6 py-4 bg-white">
                   <pre className="font-mono text-xs leading-relaxed whitespace-pre-wrap break-words text-gray-800">
@@ -97,6 +123,19 @@ export function PlainTextKeyTasks({
             </Button>
           </div>
         </div>
+      )}
+
+      {/* Section Refinement Dialog */}
+      {refiningSection && (
+        <SectionRefinementDialog
+          isOpen={!!refiningSection}
+          onClose={() => setRefiningSection(null)}
+          onAccept={(refinedContent) => handleRefinementAccept(refiningSection, refinedContent)}
+          sectionId={refiningSection}
+          sectionTitle={sections.find(s => s.id === refiningSection)?.title || ''}
+          currentContent={sections.find(s => s.id === refiningSection)?.content || ''}
+          shareToken={shareToken}
+        />
       )}
     </div>
   );
