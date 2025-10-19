@@ -65,6 +65,19 @@ export function PlainTextKeyTasks({
         </div>
       ) : (
         <div className="bg-gray-50 border border-gray-200 rounded-lg">
+          {/* Regenerate Button */}
+          <div className="p-4 border-b border-gray-200 text-center">
+            <Button 
+              onClick={generateKeyTasks}
+              disabled={isGenerating}
+              variant="outline"
+              size="sm"
+              data-testid="button-regenerate-key-tasks"
+            >
+              {isGenerating ? 'Regenerating...' : 'Regenerate Key Tasks'}
+            </Button>
+          </div>
+          
           <Accordion 
             type="multiple" 
             defaultValue={getDefaultValue()}
@@ -103,19 +116,6 @@ export function PlainTextKeyTasks({
               </AccordionItem>
             ))}
           </Accordion>
-          
-          {/* Regenerate Button */}
-          <div className="p-4 border-t border-gray-200 text-center">
-            <Button 
-              onClick={generateKeyTasks}
-              disabled={isGenerating}
-              variant="outline"
-              size="sm"
-              data-testid="button-regenerate-key-tasks"
-            >
-              {isGenerating ? 'Regenerating...' : 'Regenerate Key Tasks'}
-            </Button>
-          </div>
         </div>
       )}
 
