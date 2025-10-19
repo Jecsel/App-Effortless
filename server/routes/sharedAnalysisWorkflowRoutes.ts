@@ -481,6 +481,30 @@ router.get("/:token/state", async (req, res) => {
         });
       }
     }
+    
+    // If no GHL contact ID found via meeting link, try to find by email from submission data
+    if (!ghlContactId && submissionData?.email) {
+      const email = submissionData.email.trim();
+      SharedAnalysisLogger.info("Looking up GHL contact by email from submission data", { email });
+      
+      const contactByEmail = await db
+        .select({
+          ghlContactId: ghlContacts.ghlContactId,
+        })
+        .from(ghlContacts)
+        .where(eq(ghlContacts.email, email))
+        .limit(1);
+      
+      if (contactByEmail.length > 0 && contactByEmail[0].ghlContactId) {
+        ghlContactId = contactByEmail[0].ghlContactId;
+        SharedAnalysisLogger.info("Found GHL contact ID via email match", {
+          email,
+          ghlContactId,
+        });
+      } else {
+        SharedAnalysisLogger.warn("No GHL contact found for email", { email });
+      }
+    }
 
     res.json({
       success: true,

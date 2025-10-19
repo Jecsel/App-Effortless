@@ -156,6 +156,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   
   console.log('TypeformAnalysisWorkflow initialized with shareToken:', shareToken);
   console.log('Workflow isInitialized:', isInitialized);
+  console.log('GHL Contact ID from workflow:', ghlContactId);
   
   // Initialize localStorage backup
   const { 
@@ -3536,9 +3537,18 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             <div className="pt-6">
               <Button 
                 onClick={() => {
+                  // Log the current ghlContactId for debugging
+                  console.log('Redirect button clicked');
+                  console.log('Current ghlContactId:', ghlContactId);
+                  console.log('Current workflow state:', workflowState);
+                  console.log('Current submission data:', submissionData);
+                  
                   // Build dynamic redirect URL based on environment
                   const isDevelopment = window.location.hostname.includes('replit.dev');
                   const contactPath = ghlContactId ? `/contact/${ghlContactId}` : '/';
+                  
+                  console.log('Contact path will be:', contactPath);
+                  console.log('Is development environment:', isDevelopment);
                   
                   let redirectUrl: string;
                   if (isDevelopment) {
@@ -3547,6 +3557,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                     redirectUrl = `https://task-flow-sync.replit.app${contactPath}`;
                   }
                   
+                  console.log('Redirecting to:', redirectUrl);
                   window.location.href = redirectUrl;
                 }}
                 className="px-8 py-3 bg-green-600 hover:bg-green-700 text-lg"
