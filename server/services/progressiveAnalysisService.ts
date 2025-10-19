@@ -1281,33 +1281,99 @@ PRE-SUBMISSION CHECKLIST - VERIFY ALL:
       console.log('Using hardcoded prompt for key tasks generation (useHardcoded=true)');
     }
 
-    try {
-      const aiResponse = await aiProvider.getCompletion({
-        prompt,
-        maxTokens: 4000,
-        temperature: 0.5  // Lowered from 0.7 for more consistent, rule-following behavior
-      });
-      const content = aiResponse.content;
-      
-      // Clean and parse JSON
-      const jsonText = this.cleanJsonResponse(content);
-      const result = JSON.parse(jsonText) as Phase3Analysis;
-      
-      // Ensure we have the expected structure
-      if (!result.keyTasks) {
-        result.keyTasks = [];
+    // Retry logic for ensuring minimum tasks
+    const maxRetries = 3;
+    let lastError: any = null;
+    
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        console.log(`Generating key tasks (attempt ${attempt}/${maxRetries})...`);
+        
+        // Lower temperature progressively for each retry
+        const temperature = attempt === 1 ? 0.3 : (attempt === 2 ? 0.1 : 0.0);
+        
+        const aiResponse = await aiProvider.getCompletion({
+          prompt,
+          maxTokens: 6000,  // Increased to handle 16-28 tasks with full descriptions
+          temperature  // Progressively lower for more deterministic behavior
+        });
+        const content = aiResponse.content;
+        
+        console.log('AI Response length:', content.length);
+        
+        // Clean and parse JSON
+        const jsonText = this.cleanJsonResponse(content);
+        const result = JSON.parse(jsonText) as Phase3Analysis;
+        
+        // Ensure we have the expected structure
+        if (!result.keyTasks) {
+          result.keyTasks = [];
+        }
+        if (!result.coreOutcomes) {
+          result.coreOutcomes = [];
+        }
+        
+        // Validate that each category has at least 4 tasks
+        const requiredCategories = ['Communication', 'Bookkeeping', 'Operations/Compliance', 'Systems/Processes'];
+        let isValid = true;
+        let validationMessage = '';
+        
+        for (const categoryName of requiredCategories) {
+          const category = result.coreOutcomes.find(c => 
+            c.outcomeName === categoryName || 
+            c.outcomeName.toLowerCase().includes(categoryName.toLowerCase().split('/')[0])
+          );
+          
+          if (!category) {
+            isValid = false;
+            validationMessage += `Missing category: ${categoryName}. `;
+            console.warn(`Missing category: ${categoryName}`);
+          } else if (!category.tasks || category.tasks.length < 4) {
+            isValid = false;
+            const taskCount = category.tasks ? category.tasks.length : 0;
+            validationMessage += `${categoryName} has only ${taskCount} tasks (minimum 4 required). `;
+            console.warn(`Category ${categoryName} has only ${taskCount} tasks, minimum 4 required`);
+          } else {
+            console.log(`Category ${categoryName} has ${category.tasks.length} tasks ✓`);
+          }
+        }
+        
+        if (!isValid) {
+          console.error(`Validation failed (attempt ${attempt}): ${validationMessage}`);
+          lastError = new Error(validationMessage);
+          
+          // If this was the last attempt, log the raw response for debugging
+          if (attempt === maxRetries) {
+            console.error('Final attempt failed. Raw AI response:', content.substring(0, 2000) + '...');
+          }
+          
+          // Retry with a stronger prompt on next iteration
+          if (attempt < maxRetries) {
+            prompt = `❌ PREVIOUS RESPONSE REJECTED: ${validationMessage}
+
+YOU MUST FIX THIS IMMEDIATELY!
+
+` + prompt + `
+
+⚠️ THIS IS ATTEMPT ${attempt + 1} - YOU MUST GENERATE EXACTLY 4-7 TASKS PER CATEGORY!
+INCOMPLETE CATEGORIES WILL BE REJECTED AGAIN!`;
+            continue;
+          }
+        }
+        
+        // Success - all categories have at least 4 tasks
+        console.log('Successfully generated key tasks with all categories having 4+ tasks');
+        return result;
+      } catch (error) {
+        console.error(`Error in attempt ${attempt}:`, error);
+        lastError = error;
+        // Continue to next retry
       }
-      if (!result.coreOutcomes) {
-        result.coreOutcomes = [];
-      }
-      
-      return result;
-    } catch (error) {
-      console.error('Failed to generate tasks from objectives:', error);
-      
-      // Return fallback tasks based on objectives
-      return this.getFallbackTasks(objectivesData);
     }
+    
+    // All attempts failed, use fallback
+    console.error('All attempts to generate tasks failed, using fallback. Last error:', lastError);
+    return this.getFallbackTasks(objectivesData);
   }
 
   /**
