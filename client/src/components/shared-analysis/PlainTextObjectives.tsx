@@ -23,6 +23,7 @@ interface PlainTextObjectivesProps {
   meetingId?: number;
   onNext: () => void;
   onBack: () => void;
+  markStepComplete?: (stepNumber: number) => void;
   [key: string]: any; // Accept any other props to avoid type errors
 }
 
@@ -31,6 +32,7 @@ export function PlainTextObjectives({
   meetingId,
   onNext: originalOnNext,
   onBack,
+  markStepComplete,
 }: PlainTextObjectivesProps) {
   const [sections, setSections] = useState<ObjectiveSection[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -268,7 +270,30 @@ export function PlainTextObjectives({
       console.log('[PlainTextObjectives] MeetingId not provided for Key Tasks, backend will extract from shareToken');
     }
 
-    // First, trigger Key Tasks generation
+    // First, mark Steps 1-3 as complete since they must be complete to reach Step 4
+    console.log('[PlainTextObjectives] Marking Steps 1-3 as complete since Core Role Objectives are being approved');
+    
+    if (markStepComplete) {
+      // Mark Steps 1, 2, and 3 as complete in sequence
+      try {
+        console.log('[PlainTextObjectives] Marking Step 1 (Personal Profile) as complete');
+        markStepComplete(1);
+        
+        console.log('[PlainTextObjectives] Marking Step 2 (Business Profile) as complete');
+        markStepComplete(2);
+        
+        console.log('[PlainTextObjectives] Marking Step 3 (Operational Insights) as complete');
+        markStepComplete(3);
+        
+        // Small delay to allow state updates to propagate
+        await new Promise(resolve => setTimeout(resolve, 500));
+      } catch (error) {
+        console.error('[PlainTextObjectives] Error marking steps as complete:', error);
+        // Continue with Key Tasks generation even if marking steps fails
+      }
+    }
+
+    // Now trigger Key Tasks generation
     console.log('[PlainTextObjectives] Approve clicked - triggering Key Tasks generation');
     setIsGenerating(true);
     setKeyTasksTriggered(true);

@@ -3472,6 +3472,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             meetingId={submissionData?.meetingId || meetingId}
             onNext={handleNext}
             onBack={handlePrevious}
+            markStepComplete={markStepComplete}
           />
         );
         
