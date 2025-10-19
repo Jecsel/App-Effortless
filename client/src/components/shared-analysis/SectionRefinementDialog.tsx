@@ -37,7 +37,7 @@ export function SectionRefinementDialog({
     setError(null);
 
     try {
-      const response = await fetch(`/api/shared-workflow/${shareToken}/refine-section`, {
+      const response = await fetch(`/api/shared-analysis-workflow/${shareToken}/refine-section`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
