@@ -23,7 +23,7 @@ interface PlainTextObjectivesProps {
   meetingId?: number;
   onNext: () => void;
   onBack: () => void;
-  markStepComplete?: (stepNumber: number) => void;
+  markStepComplete?: (stepNumber: number) => Promise<any>;
   [key: string]: any; // Accept any other props to avoid type errors
 }
 
@@ -274,19 +274,23 @@ export function PlainTextObjectives({
     console.log('[PlainTextObjectives] Marking Steps 1-3 as complete since Core Role Objectives are being approved');
     
     if (markStepComplete) {
-      // Mark Steps 1, 2, and 3 as complete in sequence
+      // Mark Steps 1, 2, and 3 as complete in sequence - await each one to ensure completion
       try {
         console.log('[PlainTextObjectives] Marking Step 1 (Personal Profile) as complete');
-        markStepComplete(1);
+        await markStepComplete(1);
+        console.log('[PlainTextObjectives] Step 1 marked complete successfully');
         
         console.log('[PlainTextObjectives] Marking Step 2 (Business Profile) as complete');
-        markStepComplete(2);
+        await markStepComplete(2);
+        console.log('[PlainTextObjectives] Step 2 marked complete successfully');
         
         console.log('[PlainTextObjectives] Marking Step 3 (Operational Insights) as complete');
-        markStepComplete(3);
+        await markStepComplete(3);
+        console.log('[PlainTextObjectives] Step 3 marked complete successfully');
         
-        // Small delay to allow state updates to propagate
-        await new Promise(resolve => setTimeout(resolve, 500));
+        // Small delay to allow state updates to fully propagate
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        console.log('[PlainTextObjectives] All steps 1-3 marked as complete');
       } catch (error) {
         console.error('[PlainTextObjectives] Error marking steps as complete:', error);
         // Continue with Key Tasks generation even if marking steps fails
