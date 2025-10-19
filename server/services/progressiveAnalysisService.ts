@@ -1110,6 +1110,151 @@ CRITICAL REQUIREMENTS:
   }
 
   /**
+   * Augment tasks to ensure minimum 4 per category
+   */
+  private augmentTasksForCategory(
+    category: any, 
+    objectives: string[],
+    minTasks: number = 4
+  ): any {
+    // If we already have enough tasks, return as is
+    if (category.tasks && category.tasks.length >= minTasks) {
+      return category;
+    }
+
+    const existingTasks = category.tasks || [];
+    const tasksNeeded = minTasks - existingTasks.length;
+    
+    console.log(`Augmenting ${category.outcomeName}: has ${existingTasks.length} tasks, need ${tasksNeeded} more`);
+
+    // Define generic task templates per category
+    const genericTemplates: Record<string, any[]> = {
+      'Communication': [
+        {
+          title: "Document key decisions and outcomes in shared knowledge base weekly",
+          description: "Capture important discussions and decisions for team reference. Creates institutional knowledge and reduces repeat questions.",
+          estimatedHours: 1.5,
+          impactRating: 7,
+          effortRating: 3,
+          priority: "medium"
+        },
+        {
+          title: "Maintain internal communication channels and response standards daily",
+          description: "Monitor team chat and ensure timely responses to inquiries. Keeps information flowing and prevents bottlenecks.",
+          estimatedHours: 1,
+          impactRating: 6,
+          effortRating: 2,
+          priority: "medium"
+        },
+        {
+          title: "Create monthly stakeholder newsletters with key updates",
+          description: "Summarize achievements, challenges, and upcoming initiatives. Maintains stakeholder engagement and transparency.",
+          estimatedHours: 2,
+          impactRating: 7,
+          effortRating: 4,
+          priority: "low"
+        }
+      ],
+      'Bookkeeping': [
+        {
+          title: "Review and approve expense reports weekly",
+          description: "Verify receipts and business purposes for all expenses. Ensures compliance with policies and accurate records.",
+          estimatedHours: 1.5,
+          impactRating: 7,
+          effortRating: 3,
+          priority: "medium"
+        },
+        {
+          title: "Maintain cash flow projections and update monthly",
+          description: "Track expected income and expenses for planning purposes. Prevents cash shortages and supports decision making.",
+          estimatedHours: 2,
+          impactRating: 8,
+          effortRating: 4,
+          priority: "medium"
+        },
+        {
+          title: "Prepare financial reports for management review quarterly",
+          description: "Compile P&L, balance sheet, and key metrics. Provides visibility into financial health and performance.",
+          estimatedHours: 3,
+          impactRating: 8,
+          effortRating: 5,
+          priority: "medium"
+        }
+      ],
+      'Operations/Compliance': [
+        {
+          title: "Track and document operational metrics weekly",
+          description: "Measure KPIs and identify trends or issues. Enables data-driven improvements and accountability.",
+          estimatedHours: 1.5,
+          impactRating: 7,
+          effortRating: 3,
+          priority: "medium"
+        },
+        {
+          title: "Maintain compliance documentation and audit trails ongoing",
+          description: "Keep records current and accessible for reviews. Reduces risk of non-compliance and penalties.",
+          estimatedHours: 1,
+          impactRating: 8,
+          effortRating: 3,
+          priority: "high"
+        },
+        {
+          title: "Coordinate with external auditors or regulators as needed",
+          description: "Prepare materials and respond to inquiries promptly. Maintains good standing and relationships.",
+          estimatedHours: 2,
+          impactRating: 7,
+          effortRating: 4,
+          priority: "medium"
+        }
+      ],
+      'Systems/Processes': [
+        {
+          title: "Monitor system performance and uptime daily",
+          description: "Check dashboards and alerts for issues. Ensures reliability and quick problem resolution.",
+          estimatedHours: 0.5,
+          impactRating: 8,
+          effortRating: 2,
+          priority: "high"
+        },
+        {
+          title: "Test and validate process improvements before implementation",
+          description: "Run pilots and gather feedback on changes. Reduces risk of disruption and ensures effectiveness.",
+          estimatedHours: 2,
+          impactRating: 7,
+          effortRating: 4,
+          priority: "medium"
+        },
+        {
+          title: "Train team members on new tools and processes as needed",
+          description: "Create materials and conduct sessions for adoption. Maximizes value from technology investments.",
+          estimatedHours: 2,
+          impactRating: 7,
+          effortRating: 4,
+          priority: "medium"
+        }
+      ]
+    };
+
+    // Get the appropriate templates for this category
+    const categoryKey = Object.keys(genericTemplates).find(key => 
+      category.outcomeName.toLowerCase().includes(key.toLowerCase().split('/')[0])
+    ) || 'Communication';
+
+    const templates = genericTemplates[categoryKey];
+    const augmentedTasks = [...existingTasks];
+
+    // Add generic tasks until we reach minimum
+    for (let i = 0; i < tasksNeeded && i < templates.length; i++) {
+      augmentedTasks.push(templates[i]);
+    }
+
+    return {
+      ...category,
+      tasks: augmentedTasks
+    };
+  }
+
+  /**
    * Generate Key Tasks based solely on Core Role Objectives
    * This is a simplified version that doesn't require Steps 1-3 data
    */
@@ -1442,32 +1587,78 @@ PRE-SUBMISSION CHECKLIST - VERIFY ALL:
           result.coreOutcomes = [];
         }
         
-        // Validate that each category has at least 4 tasks
+        // Validate and augment tasks to ensure minimum 4 per category
         const requiredCategories = ['Communication', 'Bookkeeping', 'Operations/Compliance', 'Systems/Processes'];
-        let isValid = true;
+        let needsAugmentation = false;
         let validationMessage = '';
         
+        // First, ensure all required categories exist and check if augmentation is needed
         for (const categoryName of requiredCategories) {
-          const category = result.coreOutcomes.find(c => 
+          let category = result.coreOutcomes.find(c => 
             c.outcomeName === categoryName || 
             c.outcomeName.toLowerCase().includes(categoryName.toLowerCase().split('/')[0])
           );
           
           if (!category) {
-            isValid = false;
-            validationMessage += `Missing category: ${categoryName}. `;
-            console.warn(`Missing category: ${categoryName}`);
-          } else if (!category.tasks || category.tasks.length < 4) {
-            isValid = false;
+            console.warn(`Missing category: ${categoryName}, will add with generic tasks`);
+            // Add missing category
+            category = {
+              outcomeName: categoryName,
+              successExplanation: `Excellence in ${categoryName} drives operational success and efficiency.`,
+              tasks: []
+            };
+            result.coreOutcomes.push(category);
+            needsAugmentation = true;
+          }
+          
+          if (!category.tasks || category.tasks.length < 4) {
             const taskCount = category.tasks ? category.tasks.length : 0;
-            validationMessage += `${categoryName} has only ${taskCount} tasks (minimum 4 required). `;
-            console.warn(`Category ${categoryName} has only ${taskCount} tasks, minimum 4 required`);
+            console.warn(`Category ${categoryName} has only ${taskCount} tasks, will augment to 4`);
+            needsAugmentation = true;
           } else {
             console.log(`Category ${categoryName} has ${category.tasks.length} tasks ✓`);
           }
         }
         
-        if (!isValid) {
+        // If any category needs augmentation, apply it
+        if (needsAugmentation) {
+          console.log('Augmenting categories to ensure minimum 4 tasks each...');
+          
+          // Augment each category that needs it
+          result.coreOutcomes = result.coreOutcomes.map(category => {
+            return this.augmentTasksForCategory(category, objectives, 4);
+          });
+          
+          // Verify augmentation worked
+          let allValid = true;
+          for (const categoryName of requiredCategories) {
+            const category = result.coreOutcomes.find(c => 
+              c.outcomeName === categoryName || 
+              c.outcomeName.toLowerCase().includes(categoryName.toLowerCase().split('/')[0])
+            );
+            
+            if (!category || !category.tasks || category.tasks.length < 4) {
+              allValid = false;
+              const taskCount = category?.tasks?.length || 0;
+              validationMessage += `${categoryName} still has only ${taskCount} tasks after augmentation. `;
+            }
+          }
+          
+          if (allValid) {
+            console.log('✓ Successfully augmented all categories to have minimum 4 tasks');
+            return result;
+          } else {
+            console.error(`Augmentation failed: ${validationMessage}`);
+            // Continue with retry logic
+          }
+        } else if (attempt === 1) {
+          // First attempt succeeded without augmentation
+          console.log('✓ All categories have minimum 4 tasks without augmentation');
+          return result;
+        }
+        
+        // If we're here, validation failed even after augmentation
+        if (validationMessage) {
           console.error(`Validation failed (attempt ${attempt}): ${validationMessage}`);
           lastError = new Error(validationMessage);
           
