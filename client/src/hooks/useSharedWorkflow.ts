@@ -628,7 +628,7 @@ export function useSharedWorkflow({ shareToken, meetingId }: UseSharedWorkflowPr
     aiAnalysisResult: aiAnalysisMutation.data,
     
     // Completion
-    markStepComplete: markCompleteMutation.mutate,
+    markStepComplete: markCompleteMutation.mutateAsync, // Use mutateAsync to return a promise for proper await handling
     completeWorkflow: completeWorkflowMutation.mutateAsync, // Use mutateAsync to return a promise
     isCompleting: completeWorkflowMutation.isPending,
     
