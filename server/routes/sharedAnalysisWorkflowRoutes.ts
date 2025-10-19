@@ -10703,9 +10703,9 @@ router.post("/test/production-task-sync", async (req, res) => {
 });
 
 // Generic section refinement endpoint
-router.post("/:shareToken/refine-section", async (req, res) => {
+router.post("/:token/refine-section", async (req, res) => {
   try {
-    const { shareToken } = req.params;
+    const { token: shareToken } = req.params;
     const { sectionId, sectionTitle, currentContent, refinementPrompt } = req.body;
     
     // Validate inputs
@@ -10850,7 +10850,7 @@ Refined Content:`;
 
   } catch (error) {
     SharedAnalysisLogger.error("Section refinement endpoint error", error, {
-      shareToken: req.params.shareToken
+      shareToken: req.params.token
     });
 
     res.status(500).json({
