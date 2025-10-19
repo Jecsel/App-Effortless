@@ -1184,7 +1184,11 @@ Respond with ONLY valid JSON in this format:
 }`;
 
     try {
-      const aiResponse = await aiProvider.createCompletion(prompt);
+      const aiResponse = await aiProvider.getCompletion({
+        prompt,
+        maxTokens: 4000,
+        temperature: 0.7
+      });
       const content = aiResponse.content;
       
       // Clean and parse JSON
