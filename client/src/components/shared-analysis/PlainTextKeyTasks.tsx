@@ -93,15 +93,15 @@ export function PlainTextKeyTasks({
                 value={section.id}
                 className="border-b border-gray-200 last:border-0"
               >
-                <AccordionTrigger className="px-6 py-4 hover:bg-gray-100 transition-colors group">
+                <AccordionTrigger className="px-6 py-4 hover:bg-gray-100 transition-colors">
                   <div className="flex items-center justify-between w-full mr-2">
                     <span className="text-left font-mono text-sm uppercase tracking-wider text-gray-700">
                       {section.title}
                     </span>
                     <Button
                       size="sm"
-                      variant="ghost"
-                      className="opacity-0 group-hover:opacity-100 transition-opacity ml-4"
+                      variant="outline"
+                      className="ml-4"
                       onClick={(e) => {
                         e.stopPropagation();
                         setRefiningSection(section.id);
