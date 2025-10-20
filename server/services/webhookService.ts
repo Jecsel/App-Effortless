@@ -54,67 +54,87 @@ export class WebhookService {
         .join('\n\n');
     }
     
-    // Initialize client data with defaults - DON'T use first participant
+    // Initialize client data with defaults
     let clientName = 'Unknown';
     let clientEmail = 'unknown@example.com';
     let clientMobile = '+1-000-000-0000'; // Default phone
     let ghlContactId: string | undefined;
     
-    // Try to extract client name from meeting title first
-    // Pattern: "TradieVA Process Discovery / Extraction Session - Andrew Mitchell"
-    const titleMatch = meeting.title.match(/[-–]\s*(.+?)(?:\s*[-–]|$)/);
-    if (titleMatch) {
-      const extractedName = titleMatch[1].trim();
-      console.log(`[WebhookService] Extracted client name from title: ${extractedName}`);
-      clientName = extractedName;
+    console.log(`[WebhookService] Starting client identification for meeting ${meeting.id}`);
+    
+    // PRIORITY 1: Use meetingClientLinks table to find the best matching contact
+    // This is the same approach used by the interactive workflow
+    try {
+      const { db } = await import('../db');
+      const { eq, desc, sql } = await import('drizzle-orm');
       
-      // Try to find matching participant by name
-      const matchingParticipant = participants.find(p => {
-        const pName = p.name.toLowerCase();
-        const extractedLower = extractedName.toLowerCase();
-        return pName.includes(extractedLower) || extractedLower.includes(pName);
-      });
+      // Use raw SQL for better compatibility with snake_case columns
+      const meetingLink = await db.execute(sql`
+        SELECT 
+          gc.ghl_contact_id as "ghlContactId",
+          gc.first_name as "firstName",
+          gc.last_name as "lastName",
+          gc.email,
+          gc.phone,
+          mcl.confidence_score as "confidenceScore"
+        FROM meeting_client_links mcl
+        INNER JOIN ghl_contacts gc ON mcl.ghl_contact_id = gc.id
+        WHERE mcl.meeting_id = ${meeting.id}
+        ORDER BY mcl.confidence_score DESC
+        LIMIT 1
+      `);
       
-      if (matchingParticipant) {
-        console.log(`[WebhookService] Found matching participant: ${matchingParticipant.name}`);
-        if (matchingParticipant.email) {
-          clientEmail = matchingParticipant.email;
+      if (meetingLink.rows && meetingLink.rows.length > 0) {
+        const contact = meetingLink.rows[0];
+        console.log(`[WebhookService] Found contact via meetingClientLinks (confidence: ${contact.confidenceScore}):`, {
+          ghlContactId: contact.ghlContactId,
+          name: `${contact.firstName} ${contact.lastName}`,
+          email: contact.email
+        });
+        
+        ghlContactId = contact.ghlContactId;
+        clientName = `${contact.firstName || ''} ${contact.lastName || ''}`.trim() || 'Unknown';
+        if (contact.email) {
+          clientEmail = contact.email;
         }
+        if (contact.phone) {
+          clientMobile = contact.phone;
+        }
+      } else {
+        console.log(`[WebhookService] No contact found in meetingClientLinks for meeting ${meeting.id}`);
       }
+    } catch (error) {
+      console.error(`[WebhookService] Error fetching from meetingClientLinks:`, error);
     }
     
-    // Try to get complete client data from multiple sources
-    console.log(`[WebhookService] Fetching client data for meeting ${meeting.id}`);
-    
-    // 1. Try to get data from GHL contact - but DON'T override the client name from title
-    if (meeting.ghlContactId) {
+    // PRIORITY 2: If no meetingClientLinks match, try the old GHL contact ID field
+    if (!ghlContactId && meeting.ghlContactId) {
       const ghlContact = await storage.getGhlContactById(meeting.ghlContactId);
       if (ghlContact) {
-        console.log(`[WebhookService] Found GHL contact: ${ghlContact.ghlContactId}`);
+        console.log(`[WebhookService] Found GHL contact via meeting.ghlContactId: ${ghlContact.ghlContactId}`);
         ghlContactId = ghlContact.ghlContactId;
         
-        // Only override name if we couldn't extract it from title
+        // Only override if we don't have data yet
         if (clientName === 'Unknown' && (ghlContact.firstName || ghlContact.lastName)) {
           clientName = `${ghlContact.firstName || ''} ${ghlContact.lastName || ''}`.trim();
         }
-        // Always use GHL email/phone if available
-        if (ghlContact.email) {
+        if (clientEmail === 'unknown@example.com' && ghlContact.email) {
           clientEmail = ghlContact.email;
         }
-        if (ghlContact.phone) {
+        if (clientMobile === '+1-000-000-0000' && ghlContact.phone) {
           clientMobile = ghlContact.phone;
           console.log(`[WebhookService] Using phone from GHL contact: ${clientMobile}`);
         }
       }
     }
     
-    // 2. Try to get data from workflow submission if mobile is still default
-    if (clientMobile === '+1-000-000-0000' || !ghlContactId) {
+    // PRIORITY 3: Try to get data from workflow submission
+    if (clientMobile === '+1-000-000-0000' || clientEmail === 'unknown@example.com') {
       try {
         // Import schema at runtime to avoid circular dependencies
         const { sharedAnalysisWorkflowSubmissions, analysisShareLinks } = await import('../../shared/schema');
         const { db } = await import('../db');
-        const { eq, and } = await import('drizzle-orm');
+        const { eq } = await import('drizzle-orm');
         
         // Find workflow submission for this meeting
         const submission = await db
@@ -152,85 +172,36 @@ export class WebhookService {
       }
     }
     
-    // 3. Try to get GHL contact ID by name or email if not found yet
-    if (!ghlContactId) {
+    // PRIORITY 4: If still no GHL contact ID, try to find by email
+    if (!ghlContactId && clientEmail !== 'unknown@example.com') {
       try {
         const { ghlContacts } = await import('../../shared/schema');
         const { db } = await import('../db');
-        const { eq, or, and, ilike, sql } = await import('drizzle-orm');
+        const { eq } = await import('drizzle-orm');
         
-        // First try by email if we have one
-        if (clientEmail !== 'unknown@example.com') {
-          const contactByEmail = await db
-            .select({
-              ghlContactId: ghlContacts.ghlContactId,
-              phone: ghlContacts.phone,
-              firstName: ghlContacts.firstName,
-              lastName: ghlContacts.lastName,
-              email: ghlContacts.email,
-            })
-            .from(ghlContacts)
-            .where(eq(ghlContacts.email, clientEmail))
-            .limit(1);
+        const contactByEmail = await db
+          .select({
+            ghlContactId: ghlContacts.ghlContactId,
+            phone: ghlContacts.phone,
+            firstName: ghlContacts.firstName,
+            lastName: ghlContacts.lastName,
+            email: ghlContacts.email,
+          })
+          .from(ghlContacts)
+          .where(eq(ghlContacts.email, clientEmail))
+          .limit(1);
+        
+        if (contactByEmail.length > 0) {
+          ghlContactId = contactByEmail[0].ghlContactId;
+          console.log(`[WebhookService] Found GHL contact ID by email: ${ghlContactId}`);
           
-          if (contactByEmail.length > 0) {
-            ghlContactId = contactByEmail[0].ghlContactId;
-            console.log(`[WebhookService] Found GHL contact ID by email: ${ghlContactId}`);
-            
-            // Also get phone if still default
-            if (contactByEmail[0].phone && clientMobile === '+1-000-000-0000') {
-              clientMobile = contactByEmail[0].phone;
-              console.log(`[WebhookService] Using phone from GHL contact (by email): ${clientMobile}`);
-            }
+          // Also update name and phone if still defaults
+          if (clientName === 'Unknown' && (contactByEmail[0].firstName || contactByEmail[0].lastName)) {
+            clientName = `${contactByEmail[0].firstName || ''} ${contactByEmail[0].lastName || ''}`.trim();
           }
-        }
-        
-        // If still no match and we have a name from title, try to find by name
-        if (!ghlContactId && clientName !== 'Unknown') {
-          // Parse the name to try different combinations
-          const nameParts = clientName.split(' ');
-          const firstName = nameParts[0];
-          const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : '';
-          
-          console.log(`[WebhookService] Searching for GHL contact by name: ${firstName} ${lastName}`);
-          
-          const contactByName = await db
-            .select({
-              ghlContactId: ghlContacts.ghlContactId,
-              phone: ghlContacts.phone,
-              email: ghlContacts.email,
-              firstName: ghlContacts.firstName,
-              lastName: ghlContacts.lastName,
-            })
-            .from(ghlContacts)
-            .where(
-              or(
-                and(
-                  firstName ? ilike(ghlContacts.firstName, firstName) : sql`false`,
-                  lastName ? ilike(ghlContacts.lastName, lastName) : sql`false`
-                ),
-                // Also try full name match in either field
-                ilike(ghlContacts.firstName, clientName),
-                ilike(ghlContacts.lastName, clientName),
-                // Try concatenated name
-                sql`LOWER(CONCAT(${ghlContacts.firstName}, ' ', ${ghlContacts.lastName})) = ${clientName.toLowerCase()}`
-              )
-            )
-            .limit(1);
-          
-          if (contactByName.length > 0) {
-            const contact = contactByName[0];
-            ghlContactId = contact.ghlContactId;
-            console.log(`[WebhookService] Found GHL contact by name: ${ghlContactId} (${contact.firstName} ${contact.lastName})`);
-            
-            // Update email/phone if not already set
-            if (contact.email && clientEmail === 'unknown@example.com') {
-              clientEmail = contact.email;
-            }
-            if (contact.phone && clientMobile === '+1-000-000-0000') {
-              clientMobile = contact.phone;
-              console.log(`[WebhookService] Using phone from GHL contact (by name): ${clientMobile}`);
-            }
+          if (contactByEmail[0].phone && clientMobile === '+1-000-000-0000') {
+            clientMobile = contactByEmail[0].phone;
+            console.log(`[WebhookService] Using phone from GHL contact (by email): ${clientMobile}`);
           }
         }
       } catch (error) {
