@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect, useCallback } from "react";
 import { FixedSizeList as List, ListChildComponentProps } from 'react-window';
-import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon, Tag, Building2, Phone, Video, Filter, Check, User, FileText, Download, List as ListIcon, MessageSquare, Send, Mail, Link2, CheckSquare, CheckCircle, RefreshCw, ExternalLink } from "lucide-react";
+import { Search, Eye, Brain, Users, Calendar, Clock, Badge as BadgeIcon, Tag, Building2, Phone, Video, Filter, Check, User, FileText, Download, List as ListIcon, MessageSquare, Send, Mail, Link2, CheckSquare, CheckCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -20,7 +20,6 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLocation } from "wouter";
-import { useCroChatUrl } from "@/hooks/useCroChatUrl";
 
 interface VirtualizedMeetingsTableProps {
   meetings: Meeting[];
@@ -67,9 +66,6 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
   const isAnalyzing = analyzingMeetingId === meeting.id;
   const hasAnalysis = meetingAnalysisStatus[meeting.id]?.exists || false;
   const isSendingToCroBot = sendingCroBotMeetingId === meeting.id;
-  
-  // Fetch CRO Bot chat URL for this meeting
-  const { data: croChatData } = useCroChatUrl(meeting.id);
   
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -341,23 +337,6 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
                 </>
               )}
             </Button>
-            
-            {croChatData?.hasChatUrl && croChatData.chatUrl && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  window.open(croChatData.chatUrl, '_blank', 'noopener,noreferrer');
-                }}
-                className="h-7 px-2 bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-emerald-700"
-                title="View CRO Bot chat conversation"
-                data-testid={`button-view-cro-chat-${meeting.id}`}
-              >
-                <ExternalLink className="w-3 h-3 mr-1" />
-                View Chat
-              </Button>
-            )}
           </div>
         </div>
       </div>

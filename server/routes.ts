@@ -42,9 +42,9 @@ import { generateJobInviteWithAI } from "./services/jobInviteAI";
 import { promptService } from "./services/promptService";
 import { transcriptAnalysisService } from "./services/transcriptAnalysisService";
 import { db } from './db';
-import { salesAnalyses, meetings, meetingClientLinks, ghlContacts, opportunityMappings, zoomAccountUsers, analysisShareLinks, webhookLogs } from '../shared/schema';
+import { salesAnalyses, meetings, meetingClientLinks, ghlContacts, opportunityMappings, zoomAccountUsers, analysisShareLinks } from '../shared/schema';
 import { ObjectStorageService } from './objectStorage';
-import { eq, inArray, isNotNull, isNull, not, and, sql, desc } from 'drizzle-orm';
+import { eq, inArray, isNotNull, isNull, not, and, sql } from 'drizzle-orm';
 import { dbHealthChecker } from './utils/dbHealthCheck';
 import { config } from './config/environment';
 import * as Sentry from '@sentry/node';
@@ -681,59 +681,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error('Error fetching meetings:', error);
       res.status(500).json({ 
         message: "Failed to get meetings",
-        error: error instanceof Error ? error.message : 'Unknown error'
-      });
-    }
-  });
-
-  // Get CRO Bot chat URL for a meeting
-  app.get("/api/meetings/:meetingId/cro-chat", requireAuth, async (req: any, res) => {
-    try {
-      const meetingId = parseInt(req.params.meetingId);
-      
-      if (isNaN(meetingId)) {
-        return res.status(400).json({ message: "Invalid meeting ID" });
-      }
-      
-      // Fetch the most recent successful webhook log for this meeting
-      const webhookLog = await db.select()
-        .from(webhookLogs)
-        .where(and(
-          eq(webhookLogs.meetingId, meetingId),
-          eq(webhookLogs.status, 'success')
-        ))
-        .orderBy(desc(webhookLogs.createdAt))
-        .limit(1);
-      
-      if (!webhookLog || webhookLog.length === 0) {
-        return res.status(404).json({ 
-          message: "No CRO Bot chat found for this meeting",
-          hasChatUrl: false
-        });
-      }
-      
-      const chatUrl = webhookLog[0].responseData?.chatUrl;
-      const conversationId = webhookLog[0].responseData?.conversationId;
-      
-      if (!chatUrl) {
-        return res.status(404).json({ 
-          message: "Chat URL not available",
-          hasChatUrl: false
-        });
-      }
-      
-      res.json({
-        hasChatUrl: true,
-        chatUrl,
-        conversationId,
-        sentAt: webhookLog[0].sentAt,
-        responseReceivedAt: webhookLog[0].responseReceivedAt
-      });
-      
-    } catch (error) {
-      console.error('Error fetching CRO chat URL:', error);
-      res.status(500).json({ 
-        message: "Failed to fetch CRO chat URL",
         error: error instanceof Error ? error.message : 'Unknown error'
       });
     }
