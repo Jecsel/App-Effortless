@@ -16,6 +16,7 @@ import {
   AlertCircle,
   MessageSquare
 } from "lucide-react";
+import { useCroChatUrl } from "@/hooks/useCroChatUrl";
 
 interface MeetingDetailsProps {
   meetingLink: {
@@ -52,6 +53,9 @@ export default function MeetingDetailsModal({ meetingLink, isOpen, onClose }: Me
   if (!meetingLink) return null;
 
   const { meeting, confidenceScore, matchMethod, relationshipType, verifiedByUser, transcript } = meetingLink;
+  
+  // Fetch CRO Bot chat URL for this meeting
+  const { data: croChatData, isLoading: isChatLoading } = useCroChatUrl(meeting.id);
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleString();
@@ -171,6 +175,48 @@ export default function MeetingDetailsModal({ meetingLink, isOpen, onClose }: Me
               </div>
             </CardContent>
           </Card>
+
+          {/* CRO Bot Chat Link */}
+          {croChatData?.hasChatUrl && croChatData.chatUrl && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg flex items-center space-x-2">
+                  <MessageSquare className="h-5 w-5" />
+                  <span>CRO Bot Conversation</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="p-4 bg-gradient-to-r from-emerald-50 to-green-50 rounded-lg border border-emerald-200">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="font-medium text-emerald-900">Customer Success Chat Available</div>
+                        <div className="text-sm text-emerald-700 mt-1">
+                          This meeting transcript has been processed by the CRO Bot
+                        </div>
+                      </div>
+                      <CheckCircle2 className="h-6 w-6 text-emerald-600" />
+                    </div>
+                    
+                    {croChatData.conversationId && (
+                      <div className="text-xs text-emerald-700">
+                        Conversation ID: <span className="font-mono">{croChatData.conversationId}</span>
+                      </div>
+                    )}
+                    
+                    <Button
+                      onClick={() => window.open(croChatData.chatUrl, '_blank', 'noopener,noreferrer')}
+                      className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
+                      data-testid="button-open-cro-chat"
+                    >
+                      <ExternalLink className="h-4 w-4 mr-2" />
+                      Open CRO Bot Conversation
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           {/* Participants */}
           {meeting.participants && meeting.participants.length > 0 && (
