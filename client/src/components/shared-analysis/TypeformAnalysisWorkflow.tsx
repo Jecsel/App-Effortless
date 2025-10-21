@@ -128,6 +128,9 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
   // Track which steps have been marked as complete
   const [completedSteps, setCompletedSteps] = useState<Set<number>>(new Set());
   
+  // State for CRO Bot redirect URL
+  const [croBotChatUrl, setCroBotChatUrl] = useState<string | null>(null);
+  
   // State for single field re-analysis
   const [isReAnalyzingField, setIsReAnalyzingField] = useState(false);
   const [showPromptDialog, setShowPromptDialog] = useState(false);
@@ -3025,7 +3028,14 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
       
       // Complete workflow
       console.log('All steps verified, completing workflow...');
-      await completeWorkflow();
+      const completionResult = await completeWorkflow();
+      console.log('Workflow completion result:', completionResult);
+      
+      // Store CRO Bot chatUrl if available
+      if (completionResult && completionResult.croBotChatUrl) {
+        console.log('Storing CRO Bot chatUrl:', completionResult.croBotChatUrl);
+        setCroBotChatUrl(completionResult.croBotChatUrl);
+      }
       
       // Clear localStorage backup on successful completion
       clearLocalStorage();
@@ -3538,13 +3548,21 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
             <div className="pt-6">
               <Button 
                 onClick={() => {
-                  // Log the current ghlContactId for debugging
+                  // Log the current state for debugging
                   console.log('Redirect button clicked');
                   console.log('Current ghlContactId:', ghlContactId);
+                  console.log('Current croBotChatUrl:', croBotChatUrl);
                   console.log('Current workflow state:', workflowState);
                   console.log('Current submission data:', submissionData);
                   
-                  // Build dynamic redirect URL based on environment
+                  // Priority 1: Use CRO Bot chatUrl if available
+                  if (croBotChatUrl) {
+                    console.log('Redirecting to CRO Bot chat:', croBotChatUrl);
+                    window.location.href = croBotChatUrl;
+                    return;
+                  }
+                  
+                  // Priority 2: Build dynamic TaskSync redirect URL
                   const isDevelopment = window.location.hostname.includes('replit.dev');
                   const contactPath = ghlContactId ? `/contact/${ghlContactId}` : '/';
                   
@@ -3558,7 +3576,7 @@ export function TypeformAnalysisWorkflow({ shareToken, meetingId }: TypeformAnal
                     redirectUrl = `https://task-flow-sync.replit.app${contactPath}`;
                   }
                   
-                  console.log('Redirecting to:', redirectUrl);
+                  console.log('Redirecting to TaskSync:', redirectUrl);
                   window.location.href = redirectUrl;
                 }}
                 className="px-8 py-3 bg-green-600 hover:bg-green-700 text-lg"
