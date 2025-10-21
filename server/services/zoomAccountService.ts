@@ -268,6 +268,19 @@ export class ZoomAccountService {
               if (insertResult.length > 0) {
                 const meetingId = insertResult[0].id;
 
+                // Automatically match meeting to GHL contact
+                try {
+                  const { autoMatcher } = await import('./autoMatcher');
+                  const matchResult = await autoMatcher.matchMeetingById(meetingId);
+                  if (matchResult.success) {
+                    console.log(`✅ [Zoom Sync] Auto-matched meeting ${meetingId} to contact ${matchResult.contactId} (${matchResult.confidenceScore}% confidence via ${matchResult.matchMethod})`);
+                  } else {
+                    console.log(`⚠️ [Zoom Sync] Could not auto-match meeting ${meetingId}: ${matchResult.error || 'No matching contact found'}`);
+                  }
+                } catch (matchError) {
+                  console.error(`❌ [Zoom Sync] Error auto-matching meeting ${meetingId}:`, matchError);
+                  // Continue even if matching fails - don't block sync
+                }
                 
                 try {
                   // Method 1: Check for transcript files in recording files array

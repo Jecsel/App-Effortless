@@ -23,6 +23,15 @@ export interface WebhookResponse {
   error?: string;
 }
 
+interface ContactLinkRow {
+  ghlContactId: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  confidenceScore: number;
+}
+
 export class WebhookService {
   constructor() {
     // Log initialization
@@ -85,23 +94,69 @@ export class WebhookService {
       `);
       
       if (meetingLink.rows && meetingLink.rows.length > 0) {
-        const contact = meetingLink.rows[0];
+        const contact = meetingLink.rows[0] as unknown as ContactLinkRow;
         console.log(`[WebhookService] Found contact via meetingClientLinks (confidence: ${contact.confidenceScore}):`, {
           ghlContactId: contact.ghlContactId,
           name: `${contact.firstName} ${contact.lastName}`,
           email: contact.email
         });
         
-        ghlContactId = contact.ghlContactId;
+        ghlContactId = contact.ghlContactId as string;
         clientName = `${contact.firstName || ''} ${contact.lastName || ''}`.trim() || 'Unknown';
         if (contact.email) {
-          clientEmail = contact.email;
+          clientEmail = contact.email as string;
         }
         if (contact.phone) {
-          clientMobile = contact.phone;
+          clientMobile = contact.phone as string;
         }
       } else {
         console.log(`[WebhookService] No contact found in meetingClientLinks for meeting ${meeting.id}`);
+        
+        // SAFETY CHECK: Auto-match meeting before sending to CRO Bot
+        // This ensures we always try to find the correct contact
+        console.log(`[WebhookService] Attempting automatic contact matching for meeting ${meeting.id}...`);
+        try {
+          const { autoMatcher } = await import('./autoMatcher');
+          const matchResult = await autoMatcher.matchMeetingById(meeting.id);
+          
+          if (matchResult.success && matchResult.contactId) {
+            console.log(`✅ [WebhookService] Auto-matched meeting ${meeting.id} to contact ${matchResult.contactId} (${matchResult.confidenceScore}% via ${matchResult.matchMethod})`);
+            
+            // Retry fetching the contact link after successful matching
+            const retryLink = await db.execute(sql`
+              SELECT 
+                gc.ghl_contact_id as "ghlContactId",
+                gc.first_name as "firstName",
+                gc.last_name as "lastName",
+                gc.email,
+                gc.phone,
+                mcl.confidence_score as "confidenceScore"
+              FROM meeting_client_links mcl
+              INNER JOIN ghl_contacts gc ON mcl.ghl_contact_id = gc.id
+              WHERE mcl.meeting_id = ${meeting.id}
+              ORDER BY mcl.confidence_score DESC
+              LIMIT 1
+            `);
+            
+            if (retryLink.rows && retryLink.rows.length > 0) {
+              const contact = retryLink.rows[0] as unknown as ContactLinkRow;
+              ghlContactId = contact.ghlContactId as string;
+              clientName = `${contact.firstName || ''} ${contact.lastName || ''}`.trim() || 'Unknown';
+              if (contact.email) {
+                clientEmail = contact.email as string;
+              }
+              if (contact.phone) {
+                clientMobile = contact.phone as string;
+              }
+              console.log(`✅ [WebhookService] Using auto-matched contact data:`, { ghlContactId, clientName, clientEmail });
+            }
+          } else {
+            console.log(`⚠️ [WebhookService] Auto-match failed for meeting ${meeting.id}: ${matchResult.error || 'No matching contact found'}`);
+          }
+        } catch (matchError) {
+          console.error(`❌ [WebhookService] Error during auto-match for meeting ${meeting.id}:`, matchError);
+          // Continue even if auto-match fails - will fall back to other methods
+        }
       }
     } catch (error) {
       console.error(`[WebhookService] Error fetching from meetingClientLinks:`, error);
