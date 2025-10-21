@@ -408,7 +408,7 @@ export class WebhookService {
           conversationId: conversationId
         };
       } else if (response.data && typeof response.data === 'object') {
-        // JSON response - extract conversationId if present
+        // JSON response - extract conversationId and chatUrl
         conversationId = response.data.conversationId || response.data.conversation_id;
         
         // If no conversation ID in response, generate one
@@ -424,9 +424,14 @@ export class WebhookService {
         console.log(`[WebhookService] Generated fallback conversation ID: ${conversationId}`);
       }
       
-      // Always construct the chat URL based on environment
+      // Check if CRO Bot provided a chatUrl directly
       let chatUrl: string | undefined;
-      if (conversationId) {
+      if (response.data && typeof response.data === 'object' && response.data.chatUrl) {
+        // Use the chat URL provided by CRO Bot
+        chatUrl = response.data.chatUrl;
+        console.log(`[WebhookService] Using chat URL from CRO Bot response: ${chatUrl}`);
+      } else if (conversationId) {
+        // Fallback: construct the chat URL based on environment
         const isDev = this.isDevelopmentHost(host);
         if (isDev) {
           // Development URL pattern
@@ -435,9 +440,11 @@ export class WebhookService {
           // Production URL
           chatUrl = `https://effortless-cro.replit.app/cro/${conversationId}`;
         }
-        console.log(`[WebhookService] Constructed chat URL: ${chatUrl}`);
-        
-        // Add chatUrl to responseData
+        console.log(`[WebhookService] Constructed fallback chat URL: ${chatUrl}`);
+      }
+      
+      // Add chatUrl to responseData
+      if (chatUrl) {
         if (typeof responseData === 'object') {
           responseData.chatUrl = chatUrl;
           responseData.conversationId = conversationId;
@@ -559,7 +566,7 @@ export class WebhookService {
           conversationId: conversationId
         };
       } else if (response.data && typeof response.data === 'object') {
-        // JSON response - extract conversationId if present
+        // JSON response - extract conversationId and chatUrl
         conversationId = response.data.conversationId || response.data.conversation_id;
         
         // If no conversation ID in response, generate one
@@ -575,9 +582,14 @@ export class WebhookService {
         console.log(`[WebhookService] Generated fallback conversation ID: ${conversationId}`);
       }
       
-      // Always construct the chat URL based on environment
+      // Check if CRO Bot provided a chatUrl directly
       let chatUrl: string | undefined;
-      if (conversationId) {
+      if (response.data && typeof response.data === 'object' && response.data.chatUrl) {
+        // Use the chat URL provided by CRO Bot
+        chatUrl = response.data.chatUrl;
+        console.log(`[WebhookService] Using chat URL from CRO Bot response: ${chatUrl}`);
+      } else if (conversationId) {
+        // Fallback: construct the chat URL based on environment
         const isDev = this.isDevelopmentHost(host);
         if (isDev) {
           // Development URL pattern
@@ -586,9 +598,11 @@ export class WebhookService {
           // Production URL
           chatUrl = `https://effortless-cro.replit.app/cro/${conversationId}`;
         }
-        console.log(`[WebhookService] Constructed chat URL: ${chatUrl}`);
-        
-        // Add chatUrl to responseData
+        console.log(`[WebhookService] Constructed fallback chat URL: ${chatUrl}`);
+      }
+      
+      // Add chatUrl to responseData
+      if (chatUrl) {
         if (typeof responseData === 'object') {
           responseData.chatUrl = chatUrl;
           responseData.conversationId = conversationId;
