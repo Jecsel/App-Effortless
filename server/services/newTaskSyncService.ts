@@ -50,18 +50,19 @@ class NewTaskSyncService {
   private mockMode: boolean = false;
 
   constructor() {
-    // Check if we're in Replit development environment
-    // REPLIT_DEV_DOMAIN only exists in development, not in production
-    const isReplitDev = process.env.REPLIT_DEV_DOMAIN !== undefined;
+    // CRITICAL: Properly detect production vs development
+    // Check if the app is published (REPLIT_DOMAINS contains .replit.app)
+    const replitDomains = process.env.REPLIT_DOMAINS || '';
+    const isPublishedApp = replitDomains.includes('.replit.app');
     
-    // Check if this is a published production app (has .replit.app domain)
-    const isPublishedApp = process.env.REPL_ID !== undefined && !isReplitDev;
+    // Check if we're in local development (REPLIT_DOMAINS contains .replit.dev)
+    const isReplitDev = replitDomains.includes('.replit.dev');
     
-    // Determine environment: production if NODE_ENV says so OR if it's a published app
-    const isProductionEnv = process.env.NODE_ENV === 'production' || isPublishedApp;
+    // Determine environment: production ONLY if it's a published app
+    const isProductionEnv = isPublishedApp;
     
-    // In development (including Replit dev), always use development settings
-    const useProductionSettings = isProductionEnv && !isReplitDev;
+    // Use production settings ONLY for published apps
+    const useProductionSettings = isProductionEnv;
     
     // Select API key based on environment
     if (useProductionSettings) {
@@ -82,36 +83,43 @@ class NewTaskSyncService {
       const isProductionKey = this.apiKey.startsWith('pk_live_');
       const isDevelopmentKey = this.apiKey.startsWith('pk_test_');
       
-      // In Replit dev, always use development URL regardless of key
-      if (isReplitDev) {
-        // Force development URL when in Replit dev environment
-        this.baseURL = 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
-        console.log(`✅ [TaskSync] FORCED DEVELOPMENT MODE (Replit Dev) - Syncing to development Task management`);
-        console.log(`📍 [TaskSync] Base URL: ${this.baseURL}`);
-      } else if (isProductionKey && useProductionSettings) {
-        // Production URL for production key in production environment
+      // CRITICAL SAFETY CHECK: NEVER allow production keys to use development URL
+      if (isProductionKey && !isPublishedApp) {
+        throw new Error(
+          '🚨 CRITICAL ERROR: Production API key (pk_live_) detected in non-production environment! ' +
+          'This would send production data to development systems. ' +
+          'Please use TASKSYNC_API_KEY (pk_test_) for development.'
+        );
+      }
+      
+      // CRITICAL SAFETY CHECK: NEVER allow development keys in published production
+      if (isDevelopmentKey && isPublishedApp) {
+        throw new Error(
+          '🚨 CRITICAL ERROR: Development API key (pk_test_) detected in production environment! ' +
+          'Please configure TASKSYNC_PRODUCTION_API_KEY (pk_live_) for production.'
+        );
+      }
+      
+      // Set URL based on environment
+      if (isPublishedApp) {
+        // PRODUCTION: Published .replit.app domain
         this.baseURL = 'https://task-flow-sync.replit.app';
-        console.log(`✅ [TaskSync] Using PRODUCTION API key (pk_live_) - Syncing to production Task management`);
-        console.log(`📍 [TaskSync] Base URL: ${this.baseURL}`);
-      } else if (isDevelopmentKey || !useProductionSettings) {
-        // Development URL for development key or non-production environment
-        this.baseURL = 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
-        console.log(`✅ [TaskSync] Using DEVELOPMENT settings - Syncing to development Task management`);
-        console.log(`📍 [TaskSync] Base URL: ${this.baseURL}`);
+        console.log(`🚀 [TaskSync] PRODUCTION MODE - Published app detected`);
+        console.log(`✅ [TaskSync] Using PRODUCTION TaskSync: ${this.baseURL}`);
       } else {
-        // Default to development if we can't determine
-        console.warn(`⚠️ [TaskSync] Unknown API key format - defaulting to development URL`);
+        // DEVELOPMENT: .replit.dev domain or local
         this.baseURL = 'https://6c4ba538-61ee-4f05-b8be-fde6a469dfcc-00-14y0txfdks7yg.spock.replit.dev';
+        console.log(`🔧 [TaskSync] DEVELOPMENT MODE - Dev environment detected`);
+        console.log(`✅ [TaskSync] Using DEVELOPMENT TaskSync: ${this.baseURL}`);
       }
 
-      console.log(`🔑 [TaskSync] API Key: ${this.apiKey.substring(0, 8)}...`);
+      console.log(`🔑 [TaskSync] API Key Type: ${isProductionKey ? 'PRODUCTION (pk_live_)' : 'DEVELOPMENT (pk_test_)'}`);
       console.log(`🌍 [TaskSync] Environment Details:`, {
-        isReplitDev,
+        replitDomains,
         isPublishedApp,
+        isReplitDev,
         isProductionEnv,
-        useProductionSettings,
-        hasReplitDevDomain: !!process.env.REPLIT_DEV_DOMAIN,
-        nodeEnv: process.env.NODE_ENV
+        apiKeyType: isProductionKey ? 'production' : 'development'
       });
     }
 
