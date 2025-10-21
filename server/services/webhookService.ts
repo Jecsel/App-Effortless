@@ -23,15 +23,6 @@ export interface WebhookResponse {
   error?: string;
 }
 
-interface ContactLinkRow {
-  ghlContactId: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  phone: string;
-  confidenceScore: number;
-}
-
 export class WebhookService {
   constructor() {
     // Log initialization
@@ -94,69 +85,23 @@ export class WebhookService {
       `);
       
       if (meetingLink.rows && meetingLink.rows.length > 0) {
-        const contact = meetingLink.rows[0] as unknown as ContactLinkRow;
+        const contact = meetingLink.rows[0];
         console.log(`[WebhookService] Found contact via meetingClientLinks (confidence: ${contact.confidenceScore}):`, {
           ghlContactId: contact.ghlContactId,
           name: `${contact.firstName} ${contact.lastName}`,
           email: contact.email
         });
         
-        ghlContactId = contact.ghlContactId as string;
+        ghlContactId = contact.ghlContactId;
         clientName = `${contact.firstName || ''} ${contact.lastName || ''}`.trim() || 'Unknown';
         if (contact.email) {
-          clientEmail = contact.email as string;
+          clientEmail = contact.email;
         }
         if (contact.phone) {
-          clientMobile = contact.phone as string;
+          clientMobile = contact.phone;
         }
       } else {
         console.log(`[WebhookService] No contact found in meetingClientLinks for meeting ${meeting.id}`);
-        
-        // SAFETY CHECK: Auto-match meeting before sending to CRO Bot
-        // This ensures we always try to find the correct contact
-        console.log(`[WebhookService] Attempting automatic contact matching for meeting ${meeting.id}...`);
-        try {
-          const { autoMatcher } = await import('./autoMatcher');
-          const matchResult = await autoMatcher.matchMeetingById(meeting.id);
-          
-          if (matchResult.success && matchResult.contactId) {
-            console.log(`✅ [WebhookService] Auto-matched meeting ${meeting.id} to contact ${matchResult.contactId} (${matchResult.confidenceScore}% via ${matchResult.matchMethod})`);
-            
-            // Retry fetching the contact link after successful matching
-            const retryLink = await db.execute(sql`
-              SELECT 
-                gc.ghl_contact_id as "ghlContactId",
-                gc.first_name as "firstName",
-                gc.last_name as "lastName",
-                gc.email,
-                gc.phone,
-                mcl.confidence_score as "confidenceScore"
-              FROM meeting_client_links mcl
-              INNER JOIN ghl_contacts gc ON mcl.ghl_contact_id = gc.id
-              WHERE mcl.meeting_id = ${meeting.id}
-              ORDER BY mcl.confidence_score DESC
-              LIMIT 1
-            `);
-            
-            if (retryLink.rows && retryLink.rows.length > 0) {
-              const contact = retryLink.rows[0] as unknown as ContactLinkRow;
-              ghlContactId = contact.ghlContactId as string;
-              clientName = `${contact.firstName || ''} ${contact.lastName || ''}`.trim() || 'Unknown';
-              if (contact.email) {
-                clientEmail = contact.email as string;
-              }
-              if (contact.phone) {
-                clientMobile = contact.phone as string;
-              }
-              console.log(`✅ [WebhookService] Using auto-matched contact data:`, { ghlContactId, clientName, clientEmail });
-            }
-          } else {
-            console.log(`⚠️ [WebhookService] Auto-match failed for meeting ${meeting.id}: ${matchResult.error || 'No matching contact found'}`);
-          }
-        } catch (matchError) {
-          console.error(`❌ [WebhookService] Error during auto-match for meeting ${meeting.id}:`, matchError);
-          // Continue even if auto-match fails - will fall back to other methods
-        }
       }
     } catch (error) {
       console.error(`[WebhookService] Error fetching from meetingClientLinks:`, error);
@@ -377,100 +322,21 @@ export class WebhookService {
       const response = await axios.post<WebhookResponse>(webhookUrl, payload, {
         timeout: timeout,
         headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
+          'Content-Type': 'application/json'
         }
       });
-      
-      // Parse the response - CRO Bot may return HTML or JSON
-      let responseData: any = response.data;
-      let conversationId: string | undefined;
-      
-      // Check if response is HTML (not JSON)
-      if (typeof response.data === 'string' && response.data.includes('<html')) {
-        console.log('[WebhookService] CRO Bot returned HTML response, generating conversation ID from meeting...');
-        
-        // Try to extract conversation ID from the HTML response URL pattern
-        // Looking for pattern like /cro/{conversationId}
-        const match = response.data.match(/\/cro\/([a-zA-Z0-9-]+)/);
-        if (match) {
-          conversationId = match[1];
-          console.log(`[WebhookService] Extracted conversation ID from HTML: ${conversationId}`);
-        } else {
-          // Generate a conversation ID based on meeting ID and timestamp
-          // This ensures the same meeting always gets the same conversation ID
-          conversationId = `meeting-${meetingId}-${Date.now()}`;
-          console.log(`[WebhookService] Generated conversation ID: ${conversationId}`);
-        }
-        
-        // Store the raw HTML in responseData but add conversationId
-        responseData = {
-          html: response.data.substring(0, 500) + '...', // Store first 500 chars of HTML
-          conversationId: conversationId
-        };
-      } else if (response.data && typeof response.data === 'object') {
-        // JSON response - store the full response data
-        responseData = response.data;
-        
-        // Extract conversationId and chatUrl
-        conversationId = response.data.conversationId || response.data.conversation_id;
-        
-        // If no conversation ID in response, generate one
-        if (!conversationId) {
-          conversationId = `meeting-${meetingId}-${Date.now()}`;
-          console.log(`[WebhookService] No conversation ID in response, generated: ${conversationId}`);
-        }
-      }
-      
-      // If still no conversation ID, generate one as fallback
-      if (!conversationId) {
-        conversationId = `meeting-${meetingId}-${Date.now()}`;
-        console.log(`[WebhookService] Generated fallback conversation ID: ${conversationId}`);
-      }
-      
-      // Check if CRO Bot provided a chatUrl directly in the responseData
-      let chatUrl: string | undefined;
-      if (responseData && typeof responseData === 'object' && responseData.chatUrl) {
-        // Use the chat URL provided by CRO Bot
-        chatUrl = responseData.chatUrl;
-        console.log(`[WebhookService] Using chat URL from CRO Bot response: ${chatUrl}`);
-      } else if (conversationId) {
-        // Fallback: construct the chat URL based on environment
-        const isDev = this.isDevelopmentHost(host);
-        if (isDev) {
-          // Development URL pattern
-          chatUrl = `https://b010f67a-b664-41dc-91f6-d86dada3264e-00-ts26z1sfrgm.worf.replit.dev/cro/${conversationId}`;
-        } else {
-          // Production URL
-          chatUrl = `https://effortless-cro.replit.app/cro/${conversationId}`;
-        }
-        console.log(`[WebhookService] Constructed fallback chat URL: ${chatUrl}`);
-        
-        // Add the constructed chatUrl to responseData
-        if (typeof responseData === 'object') {
-          responseData.chatUrl = chatUrl;
-          responseData.conversationId = conversationId;
-        } else {
-          responseData = { chatUrl, conversationId };
-        }
-      }
-      
-      // Ensure conversationId is in responseData
-      if (conversationId && typeof responseData === 'object') {
-        responseData.conversationId = conversationId;
-      }
       
       // Update log with successful response
       const updatedLog = await storage.updateWebhookLog(webhookLog.id, {
         status: 'success',
         statusCode: response.status,
-        responseData: responseData,
+        responseData: response.data,
         sentAt: startTime,
         responseReceivedAt: new Date(),
         updatedAt: new Date()
       });
       
-      console.log(`[WebhookService] Successfully sent meeting ${meetingId} to webhook. Conversation ID: ${conversationId}, Chat URL: ${chatUrl}`);
+      console.log(`[WebhookService] Successfully sent meeting ${meetingId} to webhook. Conversation ID: ${response.data.conversationId}`);
       return updatedLog || webhookLog;
       
     } catch (error: any) {
@@ -544,97 +410,17 @@ export class WebhookService {
         }
       );
       
-      // Parse the response - CRO Bot may return HTML or JSON
-      let responseData: any = response.data;
-      let conversationId: string | undefined;
-      
-      // Extract meeting ID from webhook log's request payload
-      const meetingId = webhookLog.requestPayload?.clientMeetingId || webhookLog.meetingId;
-      
-      // Check if response is HTML (not JSON)
-      if (typeof response.data === 'string' && response.data.includes('<html')) {
-        console.log('[WebhookService] CRO Bot returned HTML response on retry, generating conversation ID...');
-        
-        // Try to extract conversation ID from the HTML response URL pattern
-        // Looking for pattern like /cro/{conversationId}
-        const match = response.data.match(/\/cro\/([a-zA-Z0-9-]+)/);
-        if (match) {
-          conversationId = match[1];
-          console.log(`[WebhookService] Extracted conversation ID from HTML: ${conversationId}`);
-        } else {
-          // Generate a conversation ID based on meeting ID and timestamp
-          conversationId = `meeting-${meetingId}-${Date.now()}`;
-          console.log(`[WebhookService] Generated conversation ID: ${conversationId}`);
-        }
-        
-        // Store the raw HTML in responseData but add conversationId
-        responseData = {
-          html: response.data.substring(0, 500) + '...', // Store first 500 chars of HTML
-          conversationId: conversationId
-        };
-      } else if (response.data && typeof response.data === 'object') {
-        // JSON response - store the full response data
-        responseData = response.data;
-        
-        // Extract conversationId and chatUrl
-        conversationId = response.data.conversationId || response.data.conversation_id;
-        
-        // If no conversation ID in response, generate one
-        if (!conversationId) {
-          conversationId = `meeting-${meetingId}-${Date.now()}`;
-          console.log(`[WebhookService] No conversation ID in response, generated: ${conversationId}`);
-        }
-      }
-      
-      // If still no conversation ID, generate one as fallback
-      if (!conversationId) {
-        conversationId = `meeting-${meetingId}-${Date.now()}`;
-        console.log(`[WebhookService] Generated fallback conversation ID: ${conversationId}`);
-      }
-      
-      // Check if CRO Bot provided a chatUrl directly in the responseData
-      let chatUrl: string | undefined;
-      if (responseData && typeof responseData === 'object' && responseData.chatUrl) {
-        // Use the chat URL provided by CRO Bot
-        chatUrl = responseData.chatUrl;
-        console.log(`[WebhookService] Using chat URL from CRO Bot response: ${chatUrl}`);
-      } else if (conversationId) {
-        // Fallback: construct the chat URL based on environment
-        const isDev = this.isDevelopmentHost(host);
-        if (isDev) {
-          // Development URL pattern
-          chatUrl = `https://b010f67a-b664-41dc-91f6-d86dada3264e-00-ts26z1sfrgm.worf.replit.dev/cro/${conversationId}`;
-        } else {
-          // Production URL
-          chatUrl = `https://effortless-cro.replit.app/cro/${conversationId}`;
-        }
-        console.log(`[WebhookService] Constructed fallback chat URL: ${chatUrl}`);
-        
-        // Add the constructed chatUrl to responseData
-        if (typeof responseData === 'object') {
-          responseData.chatUrl = chatUrl;
-          responseData.conversationId = conversationId;
-        } else {
-          responseData = { chatUrl, conversationId };
-        }
-      }
-      
-      // Ensure conversationId is in responseData
-      if (conversationId && typeof responseData === 'object') {
-        responseData.conversationId = conversationId;
-      }
-      
       // Update log with successful response
       const updatedLog = await storage.updateWebhookLog(webhookLogId, {
         status: 'success',
         statusCode: response.status,
-        responseData: responseData,
+        responseData: response.data,
         sentAt: startTime,
         responseReceivedAt: new Date(),
         updatedAt: new Date()
       });
       
-      console.log(`[WebhookService] Successfully retried webhook ${webhookLogId}. Conversation ID: ${conversationId}, Chat URL: ${chatUrl}`);
+      console.log(`[WebhookService] Successfully retried webhook ${webhookLogId}. Conversation ID: ${response.data.conversationId}`);
       return updatedLog || webhookLog;
       
     } catch (error: any) {

@@ -79,35 +79,6 @@ export class AutoMatcher {
   }
 
   /**
-   * Match a meeting by ID to GHL contacts
-   * Public method for external callers
-   */
-  async matchMeetingById(meetingId: number): Promise<{
-    success: boolean;
-    contactId?: number;
-    confidenceScore?: number;
-    matchMethod?: string;
-    error?: string;
-  }> {
-    try {
-      const meeting = await db.select()
-        .from(meetings)
-        .where(eq(meetings.id, meetingId))
-        .limit(1);
-      
-      if (meeting.length === 0) {
-        return { success: false, error: 'Meeting not found' };
-      }
-      
-      return await this.matchSingleMeeting(meeting[0]);
-    } catch (error) {
-      SharedAnalysisLogger.error(`Error matching meeting ${meetingId}:`, error);
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      return { success: false, error: errorMessage };
-    }
-  }
-
-  /**
    * Match a single meeting to GHL contacts using multiple strategies
    */
   private async matchSingleMeeting(meeting: any): Promise<{
@@ -181,8 +152,7 @@ export class AutoMatcher {
           }
         }
       } catch (error) {
-        const errorMsg = error instanceof Error ? error.message : String(error);
-        SharedAnalysisLogger.error(`❌ Error in direct title matching for "${meeting.title}":`, errorMsg);
+        SharedAnalysisLogger.error(`❌ Error in direct title matching for "${meeting.title}":`, error?.message || error);
       }
     }
 
@@ -217,8 +187,7 @@ export class AutoMatcher {
           SharedAnalysisLogger.info(`📅 Title matching attempted for "${meeting.title}": ${titleMatch.message}`);
         }
       } catch (error) {
-        const errorMsg = error instanceof Error ? error.message : String(error);
-        SharedAnalysisLogger.error(`❌ Error in title+calendar matching for "${meeting.title}":`, errorMsg);
+        SharedAnalysisLogger.error(`❌ Error in title+calendar matching for "${meeting.title}":`, error?.message || error);
       }
     }
 

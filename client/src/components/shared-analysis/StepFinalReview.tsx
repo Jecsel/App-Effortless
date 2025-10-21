@@ -71,23 +71,21 @@ export function StepFinalReview({
         setFinalGhlContactId(result.ghlContactId);
       }
       
-      // Extract redirect data from result
-      const contactId = result?.ghlContactId || finalGhlContactId;
-      const croBotChatUrl = result?.croBotChatUrl;
-      
       // Check if there was a sync error in the result
       if (result && result.syncStatus && !result.syncStatus.success) {
         setSyncError('Tasks could not be synced automatically. You can continue or try again.');
         // Still allow redirect after a delay, but show warning
-        console.log('[StepFinalReview] Redirecting with warning:', { contactId, croBotChatUrl });
+        const contactId = result?.ghlContactId || finalGhlContactId;
+        console.log('[StepFinalReview] Redirecting with warning to contact:', contactId);
         setTimeout(() => {
-          redirectToContact(contactId, croBotChatUrl);
+          redirectToContact(contactId);
         }, 3000);
       } else {
         // Sync was successful, redirect normally
-        console.log('[StepFinalReview] Redirecting after success:', { contactId, croBotChatUrl });
+        const contactId = result?.ghlContactId || finalGhlContactId;
+        console.log('[StepFinalReview] Redirecting after success to contact:', contactId);
         setTimeout(() => {
-          redirectToContact(contactId, croBotChatUrl);
+          redirectToContact(contactId);
         }, 1500);
       }
     } catch (error) {
@@ -104,15 +102,8 @@ export function StepFinalReview({
     setIsRetrying(false);
   };
   
-  const redirectToContact = (contactId?: string | null, croBotChatUrl?: string | null) => {
-    // Priority 1: Use CRO Bot chatUrl if available
-    if (croBotChatUrl) {
-      console.log('[StepFinalReview] Redirecting to CRO Bot chat:', croBotChatUrl);
-      window.location.href = croBotChatUrl;
-      return;
-    }
-    
-    // Priority 2: Use passed contactId or fall back to state for TaskSync redirect
+  const redirectToContact = (contactId?: string | null) => {
+    // Use passed contactId or fall back to state
     const idToUse = contactId || finalGhlContactId;
     
     // Build dynamic redirect URL based on environment
@@ -126,7 +117,6 @@ export function StepFinalReview({
       redirectUrl = `https://task-flow-sync.replit.app${contactPath}`;
     }
     
-    console.log('[StepFinalReview] Redirecting to TaskSync:', redirectUrl);
     window.location.href = redirectUrl;
   };
 

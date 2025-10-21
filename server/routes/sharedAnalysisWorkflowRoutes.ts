@@ -13,7 +13,6 @@ import {
   meetingClientLinks,
   ghlContacts,
   analysisVersions,
-  webhookLogs,
 } from "../../shared/schema";
 import { WorkflowStepManager } from "../services/workflowStepManager";
 import { GHLContactPrefillingService } from "../services/ghlContactPrefillingService";
@@ -5765,9 +5764,8 @@ router.post("/:token/complete", async (req, res) => {
       error: null as string | null,
     };
     
-    // Get the GHL contact ID and CRO Bot chatUrl to include in response
+    // Get the GHL contact ID to include in response
     let ghlContactId = null;
-    let croBotChatUrl = null;
 
     try {
       if (
@@ -5784,26 +5782,6 @@ router.post("/:token/complete", async (req, res) => {
 
         if (shareLink.length > 0) {
           const meetingId = shareLink[0].meetingId;
-          
-          // Get CRO Bot chatUrl from webhook logs
-          const webhookLog = await db
-            .select({
-              chatUrl: webhookLogs.responseData,
-            })
-            .from(webhookLogs)
-            .where(eq(webhookLogs.meetingId, meetingId))
-            .orderBy(desc(webhookLogs.createdAt))
-            .limit(1);
-          
-          if (webhookLog.length > 0 && webhookLog[0].chatUrl) {
-            const responseData = webhookLog[0].chatUrl as any;
-            croBotChatUrl = responseData?.chatUrl;
-            SharedAnalysisLogger.info("Found CRO Bot chatUrl for completion", {
-              token,
-              meetingId,
-              croBotChatUrl,
-            });
-          }
           
           // Get GHL contact ID from meeting link
           const meetingLink = await db
@@ -5896,13 +5874,12 @@ router.post("/:token/complete", async (req, res) => {
       };
     }
 
-    // Return the response with sync status, GHL contact ID, and CRO Bot chatUrl
+    // Return the response with sync status and GHL contact ID included
     res.json({
       success: true,
       message: "Workflow completed successfully",
       syncStatus: syncResult,
       ghlContactId: ghlContactId, // Include GHL contact ID for redirect
-      croBotChatUrl: croBotChatUrl, // Include CRO Bot chatUrl for redirect
     });
   } catch (error) {
     SharedAnalysisLogger.error("Failed to complete workflow", error, {
