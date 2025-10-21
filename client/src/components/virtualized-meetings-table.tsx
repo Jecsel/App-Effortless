@@ -9,6 +9,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { useBatchMeetingLinks } from "@/hooks/useBatchMeetingLinks";
+import { useWebhookLogs } from "@/hooks/useWebhookLogs";
+import { CroBotButton } from "./cro-bot-button";
 import { SimpleAnalysisModal } from "./simple-analysis-modal";
 import { TestModal } from "./test-modal";
 import { AIAnalysisModal } from "./ai-analysis-modal";
@@ -49,23 +51,20 @@ interface MeetingRowData {
   onSendSms: (meeting: Meeting) => void;
   onSendEmail: (meeting: Meeting) => void;
   onUpdateGhl: (meeting: Meeting) => void;
-  onSendToCroBot: (meeting: Meeting) => void;
   analyzingMeetingId: number | null;
   meetingAnalysisStatus: Record<number, { exists: boolean; createdAt?: string }>;
   showInteractiveButton: boolean;
   showAnalysisButton: boolean;
-  sendingCroBotMeetingId: number | null;
 }
 
 interface MeetingRowProps extends ListChildComponentProps<MeetingRowData> {}
 
 function MeetingRow({ index, style, data }: MeetingRowProps) {
-  const { meetings, batchData, onViewAnalysis, onViewDetails, onViewInteractive, onSendSms, onSendEmail, onUpdateGhl, onSendToCroBot, analyzingMeetingId, meetingAnalysisStatus, showInteractiveButton, showAnalysisButton, sendingCroBotMeetingId } = data;
+  const { meetings, batchData, onViewAnalysis, onViewDetails, onViewInteractive, onSendSms, onSendEmail, onUpdateGhl, analyzingMeetingId, meetingAnalysisStatus, showInteractiveButton, showAnalysisButton } = data;
   const meeting = meetings[index];
   const links = batchData?.[meeting.id]?.links || [];
   const isAnalyzing = analyzingMeetingId === meeting.id;
   const hasAnalysis = meetingAnalysisStatus[meeting.id]?.exists || false;
-  const isSendingToCroBot = sendingCroBotMeetingId === meeting.id;
   
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -294,49 +293,8 @@ function MeetingRow({ index, style, data }: MeetingRowProps) {
               GHL
             </Button>
             
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={(e) => {
-                e.stopPropagation();
-                onSendToCroBot(meeting);
-              }}
-              disabled={isSendingToCroBot}
-              className="h-7 px-2 bg-indigo-50 hover:bg-indigo-100 border-indigo-200 text-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
-              title="Send transcript to CRO Bot"
-              data-testid={`button-cro-bot-${meeting.id}`}
-            >
-              {isSendingToCroBot ? (
-                <>
-                  <svg
-                    className="animate-spin h-3 w-3 mr-1"
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <circle
-                      className="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      strokeWidth="4"
-                    ></circle>
-                    <path
-                      className="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    ></path>
-                  </svg>
-                  Sending...
-                </>
-              ) : (
-                <>
-                  <Send className="w-3 h-3 mr-1" />
-                  CRO Bot
-                </>
-              )}
-            </Button>
+            {/* CRO Bot Button - handles send, status, and retry */}
+            <CroBotButton meeting={meeting} />
           </div>
         </div>
       </div>
@@ -437,9 +395,6 @@ export function VirtualizedMeetingsTable({
   const [showEmailDialog, setShowEmailDialog] = useState(false);
   const [emailAddress, setEmailAddress] = useState("");
   const [sendingEmail, setSendingEmail] = useState(false);
-  const [isSendingToCroBot, setIsSendingToCroBot] = useState(false);
-  const [sendingCroBotMeetingId, setSendingCroBotMeetingId] = useState<number | null>(null);
-  const [croBotChatUrls, setCroBotChatUrls] = useState<Record<number, string>>({});
   const [showVersionModal, setShowVersionModal] = useState(false);
   const [versionModalData, setVersionModalData] = useState<{
     meeting: Meeting;
@@ -1426,72 +1381,6 @@ export function VirtualizedMeetingsTable({
     setEmailAddress("");
   }, []);
 
-  const handleSendToCroBot = useMemo(() => async (meeting: Meeting) => {
-    try {
-      console.log('🤖 [CRO Bot] Sending transcript to webhook:', {
-        meetingId: meeting.id,
-        title: meeting.title,
-        timestamp: new Date().toISOString()
-      });
-      
-      setIsSendingToCroBot(true);
-      setSendingCroBotMeetingId(meeting.id);
-      
-      // Send to webhook
-      const response = await fetch(`/api/cro-webhook/send/${meeting.id}`, {
-        method: 'POST',
-        credentials: 'include',
-      });
-      
-      const result = await response.json();
-      
-      if (!response.ok) {
-        throw new Error(result.error || 'Failed to send to CRO Bot');
-      }
-      
-      // Show success with chat URL
-      if (result.chatUrl) {
-        toast({
-          title: "✅ Sent to CRO Bot",
-          description: (
-            <div className="space-y-2">
-              <p>Transcript sent successfully!</p>
-              <a 
-                href={result.chatUrl} 
-                target="_blank" 
-                rel="noopener noreferrer"
-                className="text-blue-600 hover:underline flex items-center"
-              >
-                Open Chat URL →
-              </a>
-            </div>
-          ),
-        });
-        
-        // Store the chat URL for display
-        setCroBotChatUrls(prev => ({
-          ...prev,
-          [meeting.id]: result.chatUrl
-        }));
-      } else {
-        toast({
-          title: "✅ Sent to CRO Bot",
-          description: "Transcript sent successfully!",
-        });
-      }
-      
-    } catch (error) {
-      console.error('[CRO Bot] Error:', error);
-      toast({
-        title: "❌ Failed to send to CRO Bot",
-        description: error instanceof Error ? error.message : 'Failed to send transcript',
-        variant: "destructive"
-      });
-    } finally {
-      setIsSendingToCroBot(false);
-      setSendingCroBotMeetingId(null);
-    }
-  }, [toast]);
 
   const handleUpdateGhl = useMemo(() => async (meeting: Meeting) => {
     try {
@@ -1753,13 +1642,11 @@ export function VirtualizedMeetingsTable({
     onSendSms: handleSendSms,
     onSendEmail: handleSendEmail,
     onUpdateGhl: handleUpdateGhl,
-    onSendToCroBot: handleSendToCroBot,
     analyzingMeetingId,
     meetingAnalysisStatus,
     showInteractiveButton: buttonConfig?.showButton ?? true, // Default to true if not configured
     showAnalysisButton: analysisButtonConfig?.showButton ?? true, // Default to true if not configured
-    sendingCroBotMeetingId,
-  }), [filteredMeetings, batchData, handleViewAnalysis, handleViewDetails, handleViewInteractive, handleSendSms, handleSendEmail, handleUpdateGhl, handleSendToCroBot, analyzingMeetingId, meetingAnalysisStatus, buttonConfig, analysisButtonConfig, sendingCroBotMeetingId]);
+  }), [filteredMeetings, batchData, handleViewAnalysis, handleViewDetails, handleViewInteractive, handleSendSms, handleSendEmail, handleUpdateGhl, analyzingMeetingId, meetingAnalysisStatus, buttonConfig, analysisButtonConfig]);
 
   return (
     <Card className="transition-opacity duration-200">

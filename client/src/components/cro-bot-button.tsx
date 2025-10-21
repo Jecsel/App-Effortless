@@ -1,0 +1,235 @@
+import { useState, useEffect } from 'react';
+import { useWebhookLogs } from '@/hooks/useWebhookLogs';
+import { Button } from '@/components/ui/button';
+import { ExternalLink, CheckCircle, AlertCircle, RefreshCw, Send } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { apiRequest } from '@/lib/queryClient';
+
+interface CroBotButtonProps {
+  meeting: {
+    id: number;
+    title: string;
+  };
+  onStatusChange?: (hasWebhook: boolean, chatUrl?: string) => void;
+}
+
+export function CroBotButton({ meeting, onStatusChange }: CroBotButtonProps) {
+  const { logs, loading, getLatestSuccessfulLog, retryWebhook } = useWebhookLogs(meeting.id);
+  const [isSending, setIsSending] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const { toast } = useToast();
+
+  const latestLog = logs[0];
+  const successfulLog = getLatestSuccessfulLog();
+
+  useEffect(() => {
+    if (onStatusChange) {
+      onStatusChange(!!latestLog, successfulLog?.responseData?.chatUrl);
+    }
+  }, [latestLog, successfulLog, onStatusChange]);
+
+  const handleSend = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    
+    try {
+      console.log('🤖 [CRO Bot] Sending transcript to webhook:', {
+        meetingId: meeting.id,
+        title: meeting.title,
+        timestamp: new Date().toISOString()
+      });
+      
+      setIsSending(true);
+      
+      // Send to webhook
+      const response = await fetch(`/api/cro-webhook/send/${meeting.id}`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      
+      const result = await response.json();
+      
+      if (!response.ok) {
+        throw new Error(result.error || 'Failed to send to CRO Bot');
+      }
+      
+      // Show success with chat URL
+      if (result.chatUrl) {
+        toast({
+          title: "✅ Sent to CRO Bot",
+          description: (
+            <div className="space-y-2">
+              <p>Transcript sent successfully!</p>
+              <a 
+                href={result.chatUrl} 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="text-blue-600 hover:underline flex items-center"
+                onClick={(e) => e.stopPropagation()}
+              >
+                Open Chat URL <ExternalLink className="w-3 h-3 ml-1" />
+              </a>
+            </div>
+          ),
+        });
+        
+        // Auto-open in new tab
+        window.open(result.chatUrl, '_blank');
+      } else {
+        toast({
+          title: "✅ Sent to CRO Bot",
+          description: "Transcript sent successfully!",
+        });
+      }
+      
+      // Refresh logs
+      window.location.reload();
+      
+    } catch (error) {
+      console.error('[CRO Bot] Error:', error);
+      toast({
+        title: "❌ Failed to send to CRO Bot",
+        description: error instanceof Error ? error.message : 'Failed to send transcript',
+        variant: "destructive"
+      });
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const handleRetry = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!latestLog || latestLog.status === 'success') return;
+    
+    setRetrying(true);
+    try {
+      const result = await retryWebhook(latestLog.id);
+      if (result.responseData?.chatUrl) {
+        toast({
+          title: "✅ Webhook Retry Successful",
+          description: (
+            <div className="space-y-2">
+              <p>Transcript resent successfully!</p>
+              <a 
+                href={result.responseData.chatUrl} 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="text-blue-600 hover:underline flex items-center"
+                onClick={(e) => e.stopPropagation()}
+              >
+                Open Chat URL <ExternalLink className="w-3 h-3 ml-1" />
+              </a>
+            </div>
+          ),
+        });
+        
+        // Auto-open in new tab
+        window.open(result.responseData.chatUrl, '_blank');
+      }
+    } catch (err) {
+      toast({
+        title: "❌ Retry Failed",
+        description: err instanceof Error ? err.message : 'Failed to retry webhook',
+        variant: "destructive"
+      });
+    } finally {
+      setRetrying(false);
+    }
+  };
+
+  // Loading state
+  if (loading && !latestLog) {
+    return null;
+  }
+
+  // If successfully sent, show chat button
+  if (successfulLog?.responseData?.chatUrl) {
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        className="h-7 px-2 bg-green-50 hover:bg-green-100 border-green-200 text-green-700"
+        onClick={(e) => {
+          e.stopPropagation();
+          window.open(successfulLog.responseData!.chatUrl!, '_blank');
+        }}
+        title="Open CRO Bot Chat"
+        data-testid={`button-cro-bot-chat-${meeting.id}`}
+      >
+        <CheckCircle className="w-3 h-3 mr-1" />
+        Chat
+        <ExternalLink className="w-3 h-3 ml-1" />
+      </Button>
+    );
+  }
+
+  // If failed, show retry button
+  if (latestLog?.status === 'failed') {
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        className="h-7 px-2 bg-red-50 hover:bg-red-100 border-red-200 text-red-700"
+        onClick={handleRetry}
+        disabled={retrying}
+        title={`Failed: ${latestLog.errorMessage || 'Unknown error'}. Click to retry.`}
+        data-testid={`button-cro-bot-retry-${meeting.id}`}
+      >
+        {retrying ? (
+          <>
+            <RefreshCw className="w-3 h-3 mr-1 animate-spin" />
+            Retrying...
+          </>
+        ) : (
+          <>
+            <AlertCircle className="w-3 h-3 mr-1" />
+            Retry
+          </>
+        )}
+      </Button>
+    );
+  }
+
+  // Default: Show send button
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={handleSend}
+      disabled={isSending}
+      className="h-7 px-2 bg-indigo-50 hover:bg-indigo-100 border-indigo-200 text-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
+      title="Send transcript to CRO Bot"
+      data-testid={`button-cro-bot-send-${meeting.id}`}
+    >
+      {isSending ? (
+        <>
+          <svg
+            className="animate-spin h-3 w-3 mr-1"
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 24 24"
+          >
+            <circle
+              className="opacity-25"
+              cx="12"
+              cy="12"
+              r="10"
+              stroke="currentColor"
+              strokeWidth="4"
+            ></circle>
+            <path
+              className="opacity-75"
+              fill="currentColor"
+              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+            ></path>
+          </svg>
+          Sending...
+        </>
+      ) : (
+        <>
+          <Send className="w-3 h-3 mr-1" />
+          CRO Bot
+        </>
+      )}
+    </Button>
+  );
+}
