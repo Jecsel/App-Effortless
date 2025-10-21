@@ -290,28 +290,35 @@ export class WebhookService {
    * Get the appropriate webhook URL based on the environment
    */
   private getWebhookUrl(host?: string): string {
-    // First check for environment variable override
-    if (process.env.CRO_BOT_ENV === 'development') {
-      return 'https://b010f67a-b664-41dc-91f6-d86dada3264e-00-ts26z1sfrgm.worf.replit.dev/api/webhook';
-    }
-    if (process.env.CRO_BOT_ENV === 'production') {
-      return 'https://b010f67a-b664-41dc-91f6-d86dada3264e-00-ts26z1sfrgm.worf.replit.dev/api/webhook';
+    // Check for separate dev/prod webhook URLs
+    const isDev = this.isDevelopmentHost(host);
+    
+    // First check for environment-specific webhook URLs
+    if (isDev && process.env.CRO_BOT_DEV_WEBHOOK_URL) {
+      console.log(`[WebhookService] Using DEV webhook URL from CRO_BOT_DEV_WEBHOOK_URL`);
+      return process.env.CRO_BOT_DEV_WEBHOOK_URL;
     }
     
-    // Check if CRO_BOT_WEBHOOK_URL is explicitly set
+    if (!isDev && process.env.CRO_BOT_PROD_WEBHOOK_URL) {
+      console.log(`[WebhookService] Using PROD webhook URL from CRO_BOT_PROD_WEBHOOK_URL`);
+      return process.env.CRO_BOT_PROD_WEBHOOK_URL;
+    }
+    
+    // Fallback to CRO_BOT_WEBHOOK_URL if set (works for both environments)
     if (process.env.CRO_BOT_WEBHOOK_URL) {
+      console.log(`[WebhookService] Using webhook URL from CRO_BOT_WEBHOOK_URL`);
       return process.env.CRO_BOT_WEBHOOK_URL;
     }
     
-    // Determine based on host
-    const isDev = this.isDevelopmentHost(host);
-    
+    // Default URLs based on environment detection
     if (isDev) {
       console.log(`[WebhookService] Detected DEVELOPMENT environment from host: ${host}`);
+      // Development CRO Bot URL
       return 'https://b010f67a-b664-41dc-91f6-d86dada3264e-00-ts26z1sfrgm.worf.replit.dev/api/webhook';
     } else {
       console.log(`[WebhookService] Detected PRODUCTION environment from host: ${host}`);
-      return 'https://b010f67a-b664-41dc-91f6-d86dada3264e-00-ts26z1sfrgm.worf.replit.dev/api/webhook';
+      // Production CRO Bot URL - update this when you have the production URL
+      return 'https://effortless-cro.replit.app/api/webhook';
     }
   }
   
