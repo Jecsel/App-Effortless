@@ -16,6 +16,51 @@ interface MatchingResult {
 export class AutoMatcher {
   
   /**
+   * Public method to match a single meeting by ID
+   */
+  async matchMeetingById(meetingId: number): Promise<{
+    success: boolean;
+    contactId?: number;
+    confidenceScore?: number;
+    matchMethod?: string;
+    error?: string;
+  }> {
+    try {
+      // Fetch the meeting from database
+      const [meeting] = await db.select()
+        .from(meetings)
+        .where(eq(meetings.id, meetingId))
+        .limit(1);
+      
+      if (!meeting) {
+        return { success: false, error: 'Meeting not found' };
+      }
+      
+      // Check if already linked
+      const existingLink = await db.select()
+        .from(meetingClientLinks)
+        .where(eq(meetingClientLinks.meetingId, meetingId))
+        .limit(1);
+      
+      if (existingLink.length > 0) {
+        SharedAnalysisLogger.info(`✅ Meeting ${meetingId} already linked to contact ${existingLink[0].ghlContactId}`);
+        return {
+          success: true,
+          contactId: existingLink[0].ghlContactId,
+          confidenceScore: existingLink[0].confidenceScore || 0,
+          matchMethod: existingLink[0].matchMethod || 'existing'
+        };
+      }
+      
+      // Perform matching
+      return await this.matchSingleMeeting(meeting);
+    } catch (error) {
+      SharedAnalysisLogger.error(`❌ Error matching meeting ${meetingId}:`, error);
+      return { success: false, error: error instanceof Error ? error.message : 'Unknown error' };
+    }
+  }
+  
+  /**
    * Auto-match all meetings to GHL contacts based on participant emails
    */
   async matchAllMeetings(): Promise<MatchingResult> {

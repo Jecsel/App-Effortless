@@ -794,6 +794,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
           
           savedMeetings.push(meeting);
           
+          // Auto-match meeting to GHL contact
+          try {
+            const { autoMatcher } = await import('./services/autoMatcher');
+            const matchResult = await autoMatcher.matchMeetingById(meeting.id);
+            if (matchResult.success) {
+              console.log(`✅ Meeting ${meeting.id} auto-matched to contact ${matchResult.contactId} (${matchResult.confidenceScore}% confidence)`);
+            } else {
+              console.log(`⚠️ Could not auto-match meeting ${meeting.id}: ${matchResult.error}`);
+            }
+          } catch (error) {
+            console.error(`❌ Error auto-matching meeting ${meeting.id}:`, error);
+          }
+          
           // Process transcript asynchronously
           processTranscriptAsync(meeting.id, zoomMeeting.id.toString(), accessToken);
         } else {

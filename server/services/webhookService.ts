@@ -62,6 +62,40 @@ export class WebhookService {
     
     console.log(`[WebhookService] Starting client identification for meeting ${meeting.id}`);
     
+    // AUTO-MATCH CHECK: If no meeting_client_links exist, try auto-matching first
+    try {
+      const { db } = await import('../db');
+      const { sql } = await import('drizzle-orm');
+      
+      // Check if meeting has any client links
+      const linkCheck = await db.execute(sql`
+        SELECT COUNT(*) as count 
+        FROM meeting_client_links 
+        WHERE meeting_id = ${meeting.id}
+      `);
+      
+      const linkCount = parseInt(linkCheck.rows[0]?.count || '0');
+      
+      if (linkCount === 0) {
+        console.log(`[WebhookService] No client links found for meeting ${meeting.id}, attempting auto-match...`);
+        
+        try {
+          const { autoMatcher } = await import('../services/autoMatcher');
+          const matchResult = await autoMatcher.matchMeetingById(meeting.id);
+          
+          if (matchResult.success) {
+            console.log(`✅ [WebhookService] Auto-matched meeting ${meeting.id} to contact ${matchResult.contactId} (${matchResult.confidenceScore}% confidence)`);
+          } else {
+            console.log(`⚠️ [WebhookService] Could not auto-match meeting ${meeting.id}: ${matchResult.error}`);
+          }
+        } catch (matchError) {
+          console.error(`❌ [WebhookService] Error auto-matching meeting ${meeting.id}:`, matchError);
+        }
+      }
+    } catch (error) {
+      console.error(`[WebhookService] Error checking for client links:`, error);
+    }
+    
     // PRIORITY 1: Use meetingClientLinks table to find the best matching contact
     // This is the same approach used by the interactive workflow
     try {
@@ -336,7 +370,7 @@ export class WebhookService {
         updatedAt: new Date()
       });
       
-      console.log(`[WebhookService] Successfully sent meeting ${meetingId} to webhook. Conversation ID: ${response.data.conversationId}`);
+      console.log(`[WebhookService] Successfully sent meeting ${meetingId} to webhook. Conversation ID: ${response.data.conversationId}, Chat URL: ${response.data.chatUrl}`);
       return updatedLog || webhookLog;
       
     } catch (error: any) {
@@ -420,7 +454,7 @@ export class WebhookService {
         updatedAt: new Date()
       });
       
-      console.log(`[WebhookService] Successfully retried webhook ${webhookLogId}. Conversation ID: ${response.data.conversationId}`);
+      console.log(`[WebhookService] Successfully retried webhook ${webhookLogId}. Conversation ID: ${response.data.conversationId}, Chat URL: ${response.data.chatUrl}`);
       return updatedLog || webhookLog;
       
     } catch (error: any) {
