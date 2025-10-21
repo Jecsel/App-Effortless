@@ -381,17 +381,63 @@ export class WebhookService {
         }
       });
       
+      // Parse the response - CRO Bot may return HTML or JSON
+      let responseData: any = response.data;
+      let conversationId: string | undefined;
+      
+      // Check if response is HTML (not JSON)
+      if (typeof response.data === 'string' && response.data.includes('<html')) {
+        console.log('[WebhookService] CRO Bot returned HTML response, extracting conversation ID...');
+        // Try to extract conversation ID from the HTML response URL pattern
+        // Looking for pattern like /cro/{conversationId}
+        const match = response.data.match(/\/cro\/([a-zA-Z0-9-]+)/);
+        if (match) {
+          conversationId = match[1];
+          console.log(`[WebhookService] Extracted conversation ID from HTML: ${conversationId}`);
+        }
+        
+        // Store the raw HTML in responseData but add conversationId
+        responseData = {
+          html: response.data.substring(0, 500) + '...', // Store first 500 chars of HTML
+          conversationId: conversationId
+        };
+      } else if (response.data && typeof response.data === 'object') {
+        // JSON response - extract conversationId if present
+        conversationId = response.data.conversationId;
+      }
+      
+      // Construct the chat URL based on environment
+      let chatUrl: string | undefined;
+      if (conversationId) {
+        const isDev = this.isDevelopmentHost(host);
+        if (isDev) {
+          // Development URL pattern
+          chatUrl = `https://b010f67a-b664-41dc-91f6-d86dada3264e-00-ts26z1sfrgm.worf.replit.dev/cro/${conversationId}`;
+        } else {
+          // Production URL
+          chatUrl = `https://effortless-cro.replit.app/cro/${conversationId}`;
+        }
+        console.log(`[WebhookService] Constructed chat URL: ${chatUrl}`);
+        
+        // Add chatUrl to responseData
+        if (typeof responseData === 'object') {
+          responseData.chatUrl = chatUrl;
+        } else {
+          responseData = { chatUrl, conversationId };
+        }
+      }
+      
       // Update log with successful response
       const updatedLog = await storage.updateWebhookLog(webhookLog.id, {
         status: 'success',
         statusCode: response.status,
-        responseData: response.data,
+        responseData: responseData,
         sentAt: startTime,
         responseReceivedAt: new Date(),
         updatedAt: new Date()
       });
       
-      console.log(`[WebhookService] Successfully sent meeting ${meetingId} to webhook. Conversation ID: ${response.data.conversationId}`);
+      console.log(`[WebhookService] Successfully sent meeting ${meetingId} to webhook. Conversation ID: ${conversationId}, Chat URL: ${chatUrl}`);
       return updatedLog || webhookLog;
       
     } catch (error: any) {
@@ -465,17 +511,63 @@ export class WebhookService {
         }
       );
       
+      // Parse the response - CRO Bot may return HTML or JSON
+      let responseData: any = response.data;
+      let conversationId: string | undefined;
+      
+      // Check if response is HTML (not JSON)
+      if (typeof response.data === 'string' && response.data.includes('<html')) {
+        console.log('[WebhookService] CRO Bot returned HTML response on retry, extracting conversation ID...');
+        // Try to extract conversation ID from the HTML response URL pattern
+        // Looking for pattern like /cro/{conversationId}
+        const match = response.data.match(/\/cro\/([a-zA-Z0-9-]+)/);
+        if (match) {
+          conversationId = match[1];
+          console.log(`[WebhookService] Extracted conversation ID from HTML: ${conversationId}`);
+        }
+        
+        // Store the raw HTML in responseData but add conversationId
+        responseData = {
+          html: response.data.substring(0, 500) + '...', // Store first 500 chars of HTML
+          conversationId: conversationId
+        };
+      } else if (response.data && typeof response.data === 'object') {
+        // JSON response - extract conversationId if present
+        conversationId = response.data.conversationId;
+      }
+      
+      // Construct the chat URL based on environment
+      let chatUrl: string | undefined;
+      if (conversationId) {
+        const isDev = this.isDevelopmentHost(host);
+        if (isDev) {
+          // Development URL pattern
+          chatUrl = `https://b010f67a-b664-41dc-91f6-d86dada3264e-00-ts26z1sfrgm.worf.replit.dev/cro/${conversationId}`;
+        } else {
+          // Production URL
+          chatUrl = `https://effortless-cro.replit.app/cro/${conversationId}`;
+        }
+        console.log(`[WebhookService] Constructed chat URL: ${chatUrl}`);
+        
+        // Add chatUrl to responseData
+        if (typeof responseData === 'object') {
+          responseData.chatUrl = chatUrl;
+        } else {
+          responseData = { chatUrl, conversationId };
+        }
+      }
+      
       // Update log with successful response
       const updatedLog = await storage.updateWebhookLog(webhookLogId, {
         status: 'success',
         statusCode: response.status,
-        responseData: response.data,
+        responseData: responseData,
         sentAt: startTime,
         responseReceivedAt: new Date(),
         updatedAt: new Date()
       });
       
-      console.log(`[WebhookService] Successfully retried webhook ${webhookLogId}. Conversation ID: ${response.data.conversationId}`);
+      console.log(`[WebhookService] Successfully retried webhook ${webhookLogId}. Conversation ID: ${conversationId}, Chat URL: ${chatUrl}`);
       return updatedLog || webhookLog;
       
     } catch (error: any) {
