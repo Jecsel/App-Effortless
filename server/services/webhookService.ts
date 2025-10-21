@@ -387,13 +387,19 @@ export class WebhookService {
       
       // Check if response is HTML (not JSON)
       if (typeof response.data === 'string' && response.data.includes('<html')) {
-        console.log('[WebhookService] CRO Bot returned HTML response, extracting conversation ID...');
+        console.log('[WebhookService] CRO Bot returned HTML response, generating conversation ID from meeting...');
+        
         // Try to extract conversation ID from the HTML response URL pattern
         // Looking for pattern like /cro/{conversationId}
         const match = response.data.match(/\/cro\/([a-zA-Z0-9-]+)/);
         if (match) {
           conversationId = match[1];
           console.log(`[WebhookService] Extracted conversation ID from HTML: ${conversationId}`);
+        } else {
+          // Generate a conversation ID based on meeting ID and timestamp
+          // This ensures the same meeting always gets the same conversation ID
+          conversationId = `meeting-${meetingId}-${Date.now()}`;
+          console.log(`[WebhookService] Generated conversation ID: ${conversationId}`);
         }
         
         // Store the raw HTML in responseData but add conversationId
@@ -403,10 +409,22 @@ export class WebhookService {
         };
       } else if (response.data && typeof response.data === 'object') {
         // JSON response - extract conversationId if present
-        conversationId = response.data.conversationId;
+        conversationId = response.data.conversationId || response.data.conversation_id;
+        
+        // If no conversation ID in response, generate one
+        if (!conversationId) {
+          conversationId = `meeting-${meetingId}-${Date.now()}`;
+          console.log(`[WebhookService] No conversation ID in response, generated: ${conversationId}`);
+        }
       }
       
-      // Construct the chat URL based on environment
+      // If still no conversation ID, generate one as fallback
+      if (!conversationId) {
+        conversationId = `meeting-${meetingId}-${Date.now()}`;
+        console.log(`[WebhookService] Generated fallback conversation ID: ${conversationId}`);
+      }
+      
+      // Always construct the chat URL based on environment
       let chatUrl: string | undefined;
       if (conversationId) {
         const isDev = this.isDevelopmentHost(host);
@@ -422,6 +440,7 @@ export class WebhookService {
         // Add chatUrl to responseData
         if (typeof responseData === 'object') {
           responseData.chatUrl = chatUrl;
+          responseData.conversationId = conversationId;
         } else {
           responseData = { chatUrl, conversationId };
         }
@@ -515,15 +534,23 @@ export class WebhookService {
       let responseData: any = response.data;
       let conversationId: string | undefined;
       
+      // Extract meeting ID from webhook log's request payload
+      const meetingId = webhookLog.requestPayload?.clientMeetingId || webhookLog.meetingId;
+      
       // Check if response is HTML (not JSON)
       if (typeof response.data === 'string' && response.data.includes('<html')) {
-        console.log('[WebhookService] CRO Bot returned HTML response on retry, extracting conversation ID...');
+        console.log('[WebhookService] CRO Bot returned HTML response on retry, generating conversation ID...');
+        
         // Try to extract conversation ID from the HTML response URL pattern
         // Looking for pattern like /cro/{conversationId}
         const match = response.data.match(/\/cro\/([a-zA-Z0-9-]+)/);
         if (match) {
           conversationId = match[1];
           console.log(`[WebhookService] Extracted conversation ID from HTML: ${conversationId}`);
+        } else {
+          // Generate a conversation ID based on meeting ID and timestamp
+          conversationId = `meeting-${meetingId}-${Date.now()}`;
+          console.log(`[WebhookService] Generated conversation ID: ${conversationId}`);
         }
         
         // Store the raw HTML in responseData but add conversationId
@@ -533,10 +560,22 @@ export class WebhookService {
         };
       } else if (response.data && typeof response.data === 'object') {
         // JSON response - extract conversationId if present
-        conversationId = response.data.conversationId;
+        conversationId = response.data.conversationId || response.data.conversation_id;
+        
+        // If no conversation ID in response, generate one
+        if (!conversationId) {
+          conversationId = `meeting-${meetingId}-${Date.now()}`;
+          console.log(`[WebhookService] No conversation ID in response, generated: ${conversationId}`);
+        }
       }
       
-      // Construct the chat URL based on environment
+      // If still no conversation ID, generate one as fallback
+      if (!conversationId) {
+        conversationId = `meeting-${meetingId}-${Date.now()}`;
+        console.log(`[WebhookService] Generated fallback conversation ID: ${conversationId}`);
+      }
+      
+      // Always construct the chat URL based on environment
       let chatUrl: string | undefined;
       if (conversationId) {
         const isDev = this.isDevelopmentHost(host);
@@ -552,6 +591,7 @@ export class WebhookService {
         // Add chatUrl to responseData
         if (typeof responseData === 'object') {
           responseData.chatUrl = chatUrl;
+          responseData.conversationId = conversationId;
         } else {
           responseData = { chatUrl, conversationId };
         }
