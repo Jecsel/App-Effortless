@@ -295,7 +295,7 @@ export class WebhookService {
       return 'https://b010f67a-b664-41dc-91f6-d86dada3264e-00-ts26z1sfrgm.worf.replit.dev/api/webhook';
     }
     if (process.env.CRO_BOT_ENV === 'production') {
-      return 'https://effortless-cro.replit.app/api/webhook';
+      return 'https://b010f67a-b664-41dc-91f6-d86dada3264e-00-ts26z1sfrgm.worf.replit.dev/api/webhook';
     }
     
     // Check if CRO_BOT_WEBHOOK_URL is explicitly set
@@ -311,7 +311,7 @@ export class WebhookService {
       return 'https://b010f67a-b664-41dc-91f6-d86dada3264e-00-ts26z1sfrgm.worf.replit.dev/api/webhook';
     } else {
       console.log(`[WebhookService] Detected PRODUCTION environment from host: ${host}`);
-      return 'https://effortless-cro.replit.app/api/webhook';
+      return 'https://b010f67a-b664-41dc-91f6-d86dada3264e-00-ts26z1sfrgm.worf.replit.dev/api/webhook';
     }
   }
   
