@@ -377,7 +377,8 @@ export class WebhookService {
       const response = await axios.post<WebhookResponse>(webhookUrl, payload, {
         timeout: timeout,
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
         }
       });
       
@@ -408,7 +409,10 @@ export class WebhookService {
           conversationId: conversationId
         };
       } else if (response.data && typeof response.data === 'object') {
-        // JSON response - extract conversationId and chatUrl
+        // JSON response - store the full response data
+        responseData = response.data;
+        
+        // Extract conversationId and chatUrl
         conversationId = response.data.conversationId || response.data.conversation_id;
         
         // If no conversation ID in response, generate one
@@ -424,11 +428,11 @@ export class WebhookService {
         console.log(`[WebhookService] Generated fallback conversation ID: ${conversationId}`);
       }
       
-      // Check if CRO Bot provided a chatUrl directly
+      // Check if CRO Bot provided a chatUrl directly in the responseData
       let chatUrl: string | undefined;
-      if (response.data && typeof response.data === 'object' && response.data.chatUrl) {
+      if (responseData && typeof responseData === 'object' && responseData.chatUrl) {
         // Use the chat URL provided by CRO Bot
-        chatUrl = response.data.chatUrl;
+        chatUrl = responseData.chatUrl;
         console.log(`[WebhookService] Using chat URL from CRO Bot response: ${chatUrl}`);
       } else if (conversationId) {
         // Fallback: construct the chat URL based on environment
@@ -441,16 +445,19 @@ export class WebhookService {
           chatUrl = `https://effortless-cro.replit.app/cro/${conversationId}`;
         }
         console.log(`[WebhookService] Constructed fallback chat URL: ${chatUrl}`);
-      }
-      
-      // Add chatUrl to responseData
-      if (chatUrl) {
+        
+        // Add the constructed chatUrl to responseData
         if (typeof responseData === 'object') {
           responseData.chatUrl = chatUrl;
           responseData.conversationId = conversationId;
         } else {
           responseData = { chatUrl, conversationId };
         }
+      }
+      
+      // Ensure conversationId is in responseData
+      if (conversationId && typeof responseData === 'object') {
+        responseData.conversationId = conversationId;
       }
       
       // Update log with successful response
@@ -566,7 +573,10 @@ export class WebhookService {
           conversationId: conversationId
         };
       } else if (response.data && typeof response.data === 'object') {
-        // JSON response - extract conversationId and chatUrl
+        // JSON response - store the full response data
+        responseData = response.data;
+        
+        // Extract conversationId and chatUrl
         conversationId = response.data.conversationId || response.data.conversation_id;
         
         // If no conversation ID in response, generate one
@@ -582,11 +592,11 @@ export class WebhookService {
         console.log(`[WebhookService] Generated fallback conversation ID: ${conversationId}`);
       }
       
-      // Check if CRO Bot provided a chatUrl directly
+      // Check if CRO Bot provided a chatUrl directly in the responseData
       let chatUrl: string | undefined;
-      if (response.data && typeof response.data === 'object' && response.data.chatUrl) {
+      if (responseData && typeof responseData === 'object' && responseData.chatUrl) {
         // Use the chat URL provided by CRO Bot
-        chatUrl = response.data.chatUrl;
+        chatUrl = responseData.chatUrl;
         console.log(`[WebhookService] Using chat URL from CRO Bot response: ${chatUrl}`);
       } else if (conversationId) {
         // Fallback: construct the chat URL based on environment
@@ -599,16 +609,19 @@ export class WebhookService {
           chatUrl = `https://effortless-cro.replit.app/cro/${conversationId}`;
         }
         console.log(`[WebhookService] Constructed fallback chat URL: ${chatUrl}`);
-      }
-      
-      // Add chatUrl to responseData
-      if (chatUrl) {
+        
+        // Add the constructed chatUrl to responseData
         if (typeof responseData === 'object') {
           responseData.chatUrl = chatUrl;
           responseData.conversationId = conversationId;
         } else {
           responseData = { chatUrl, conversationId };
         }
+      }
+      
+      // Ensure conversationId is in responseData
+      if (conversationId && typeof responseData === 'object') {
+        responseData.conversationId = conversationId;
       }
       
       // Update log with successful response
