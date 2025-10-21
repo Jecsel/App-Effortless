@@ -38,32 +38,32 @@ export function useWebhookLogs(meetingId: number | null) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const fetchLogs = async () => {
     if (!meetingId) {
       setLogs([]);
       return;
     }
-
-    const fetchLogs = async () => {
-      setLoading(true);
-      setError(null);
-      
-      try {
-        const response = await apiRequest(`/api/cro-webhook/logs/${meetingId}`);
-        if (response.success && response.logs) {
-          setLogs(response.logs);
-        } else {
-          setLogs([]);
-        }
-      } catch (err) {
-        console.error('Error fetching webhook logs:', err);
-        setError(err instanceof Error ? err.message : 'Failed to fetch webhook logs');
+    
+    setLoading(true);
+    setError(null);
+    
+    try {
+      const response = await apiRequest(`/api/cro-webhook/logs/${meetingId}`);
+      if (response.success && response.logs) {
+        setLogs(response.logs);
+      } else {
         setLogs([]);
-      } finally {
-        setLoading(false);
       }
-    };
+    } catch (err) {
+      console.error('Error fetching webhook logs:', err);
+      setError(err instanceof Error ? err.message : 'Failed to fetch webhook logs');
+      setLogs([]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
+  useEffect(() => {
     fetchLogs();
   }, [meetingId]);
 
@@ -98,6 +98,7 @@ export function useWebhookLogs(meetingId: number | null) {
     loading,
     error,
     getLatestSuccessfulLog,
-    retryWebhook
+    retryWebhook,
+    refreshLogs: fetchLogs
   };
 }

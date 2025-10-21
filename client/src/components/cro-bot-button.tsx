@@ -14,7 +14,7 @@ interface CroBotButtonProps {
 }
 
 export function CroBotButton({ meeting, onStatusChange }: CroBotButtonProps) {
-  const { logs, loading, getLatestSuccessfulLog, retryWebhook } = useWebhookLogs(meeting.id);
+  const { logs, loading, getLatestSuccessfulLog, retryWebhook, refreshLogs } = useWebhookLogs(meeting.id);
   const [isSending, setIsSending] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const { toast } = useToast();
@@ -81,8 +81,8 @@ export function CroBotButton({ meeting, onStatusChange }: CroBotButtonProps) {
         });
       }
       
-      // Refresh logs
-      window.location.reload();
+      // Refresh the webhook logs to show the new status
+      await refreshLogs();
       
     } catch (error) {
       console.error('[CRO Bot] Error:', error);
