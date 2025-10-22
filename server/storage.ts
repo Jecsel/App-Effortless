@@ -43,7 +43,7 @@ import {
   type InsertWebhookLog
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, sql, ilike, or } from "drizzle-orm";
+import { eq, desc, and, sql, ilike, or, lt } from "drizzle-orm";
 
 export interface IStorage {
   // User methods

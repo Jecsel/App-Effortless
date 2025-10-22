@@ -13,8 +13,8 @@ class WebhookRetryService {
   private retryQueue: Map<number, NodeJS.Timeout> = new Map();
   private retryConfig: RetryConfig = {
     maxRetries: 5,
-    baseDelayMs: 1000,      // Start with 1 second
-    maxDelayMs: 300000,     // Max 5 minutes
+    baseDelayMs: 60000,      // Start with 1 minute (60,000ms)
+    maxDelayMs: 960000,      // Max 16 minutes (960,000ms)
     backoffMultiplier: 2     // Double the delay each time
   };
 
@@ -64,7 +64,8 @@ class WebhookRetryService {
 
     // Calculate delay for next retry
     const delay = this.calculateRetryDelay(webhookLog.retryCount || 0);
-    console.log(`[WebhookRetryService] Scheduling retry for webhook ${webhookLogId} in ${Math.round(delay / 1000)}s (attempt ${(webhookLog.retryCount || 0) + 1}/${this.retryConfig.maxRetries})`);
+    const delayMinutes = Math.round(delay / 60000);
+    console.log(`[WebhookRetryService] Scheduling retry for webhook ${webhookLogId} in ${delayMinutes} minute(s) (attempt ${(webhookLog.retryCount || 0) + 1}/${this.retryConfig.maxRetries})`);
 
     // Schedule the retry
     const timeout = setTimeout(async () => {
@@ -133,8 +134,8 @@ class WebhookRetryService {
     // Process failed webhooks on startup
     setTimeout(() => this.processFailedWebhooks(), 10000); // Wait 10 seconds after startup
     
-    // Process failed webhooks every 5 minutes
-    setInterval(() => this.processFailedWebhooks(), 5 * 60 * 1000);
+    // Process failed webhooks every 60 seconds
+    setInterval(() => this.processFailedWebhooks(), 60 * 1000);
   }
 
   /**
