@@ -1800,10 +1800,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       meeting = await storage.createMeeting(meetingData);
 
+      // Look up the actual GHL Contact ID string
+      const [ghlContact] = await db.select()
+        .from(ghlContacts)
+        .where(eq(ghlContacts.id, contactId))
+        .limit(1);
+
+      if (!ghlContact) {
+        throw new Error(`GHL contact not found for ID: ${contactId}`);
+      }
+
       // Create meeting-client link so the meeting appears in the customer's meeting list
       await db.insert(meetingClientLinks).values({
         meetingId: meeting.id,
-        ghlContactId: contactId,
+        ghlContactId: contactId,  // Legacy database row ID for backward compatibility
+        ghlContactIdString: ghlContact.ghlContactId,  // Actual GHL Contact ID string
         relationshipType: 'transcript_upload',
         confidenceScore: 100, // 100% confidence since manually uploaded for this customer
         matchMethod: 'manual_upload',
@@ -1893,10 +1904,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       meeting = await storage.createMeeting(meetingData);
 
+      // Look up the actual GHL Contact ID string
+      const [ghlContact] = await db.select()
+        .from(ghlContacts)
+        .where(eq(ghlContacts.id, contactId))
+        .limit(1);
+
+      if (!ghlContact) {
+        throw new Error(`GHL contact not found for ID: ${contactId}`);
+      }
+
       // Create meeting-client link so the meeting appears in the customer's meeting list
       await db.insert(meetingClientLinks).values({
         meetingId: meeting.id,
-        ghlContactId: contactId,
+        ghlContactId: contactId,  // Legacy database row ID for backward compatibility
+        ghlContactIdString: ghlContact.ghlContactId,  // Actual GHL Contact ID string
         relationshipType: 'transcript_upload',
         confidenceScore: 100, // 100% confidence since manually uploaded for this customer
         matchMethod: 'manual_upload',
