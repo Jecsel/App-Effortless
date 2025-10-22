@@ -555,6 +555,71 @@ export class WebhookService {
       throw new Error(`Failed to retry webhook: ${errorMessage}`);
     }
   }
+
+  async checkWebhookHealth(host: string): Promise<{
+    status: 'healthy' | 'degraded' | 'down';
+    details: {
+      croBot: {
+        isReachable: boolean;
+        responseTime?: number;
+        lastError?: string;
+        recentFailures?: number;
+      };
+      taskSync?: {
+        isReachable: boolean;
+        responseTime?: number;
+        lastError?: string;
+      };
+    };
+  }> {
+    const webhookUrls = this.getWebhookUrls(host);
+    const result: any = {
+      status: 'healthy',
+      details: {
+        croBot: {
+          isReachable: false
+        }
+      }
+    };
+
+    // Check CRO Bot webhook health
+    try {
+      const startTime = Date.now();
+      const response = await fetch(webhookUrls.croBot, {
+        method: 'HEAD',
+        signal: AbortSignal.timeout(5000) // 5 second timeout
+      });
+      const responseTime = Date.now() - startTime;
+      
+      result.details.croBot.isReachable = response.ok || response.status === 405; // 405 Method Not Allowed is still reachable
+      result.details.croBot.responseTime = responseTime;
+    } catch (error: any) {
+      result.details.croBot.isReachable = false;
+      result.details.croBot.lastError = error.message || 'Connection failed';
+    }
+
+    // Check recent failures from database
+    try {
+      const recentLogs = await storage.getWebhookLogs(50);
+      const recentFailures = recentLogs.filter(log => 
+        log.webhookType === 'cro_bot' && 
+        log.status === 'failed' &&
+        new Date(log.createdAt).getTime() > Date.now() - 3600000 // Last hour
+      );
+      result.details.croBot.recentFailures = recentFailures.length;
+      
+      // Determine overall status based on health checks
+      if (!result.details.croBot.isReachable) {
+        result.status = 'down';
+      } else if (recentFailures.length > 5) {
+        result.status = 'degraded';
+      }
+    } catch (error) {
+      console.error('Error checking recent failures:', error);
+    }
+
+    return result;
+  }
 }
 
 // Export singleton instance
