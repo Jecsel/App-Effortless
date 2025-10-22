@@ -385,6 +385,30 @@ export class WebhookService {
       let errorMessage = error.response?.data?.error || error.message || 'Unknown error';
       const statusCode = error.response?.status;
       
+      // Check if response is HTML (error page) instead of JSON
+      if (error.response?.data && typeof error.response.data === 'string') {
+        const responseText = error.response.data as string;
+        
+        // Check if it's an HTML error page
+        if (responseText.toLowerCase().includes('<!doctype') || 
+            responseText.toLowerCase().includes('<html') ||
+            responseText.toLowerCase().includes('internal server error') ||
+            responseText.toLowerCase().includes('internal s')) {
+          
+          // Extract error from HTML if possible
+          if (responseText.toLowerCase().includes('internal server error')) {
+            errorMessage = 'CRO Bot returned Internal Server Error - the webhook service may be experiencing issues';
+          } else {
+            errorMessage = 'CRO Bot returned an HTML error page instead of JSON - the service may be down or misconfigured';
+          }
+          
+          console.error('[WebhookService] Received HTML error response from webhook:', responseText.substring(0, 200));
+        } else {
+          // It's a text error message
+          errorMessage = responseText.substring(0, 500); // Limit error message length
+        }
+      }
+      
       // Provide more specific error messages
       if (error.code === 'ECONNABORTED' || errorMessage.includes('timeout')) {
         const isDev = this.isDevelopmentHost(host);
@@ -393,6 +417,12 @@ export class WebhookService {
       } else if (error.code === 'ENOTFOUND' || error.code === 'ECONNREFUSED') {
         errorMessage = `Cannot connect to CRO Bot at ${webhookUrl}. Please check if the service is running.`;
         console.error('[WebhookService] Connection failed to webhook:', webhookUrl);
+      } else if (statusCode === 500 || statusCode === 502 || statusCode === 503) {
+        errorMessage = `CRO Bot service error (HTTP ${statusCode}). The webhook service appears to be having technical difficulties.`;
+        console.error(`[WebhookService] Service error ${statusCode} from webhook:`, webhookUrl);
+      } else if (statusCode === 404) {
+        errorMessage = `CRO Bot webhook endpoint not found (HTTP 404). The webhook URL may have changed.`;
+        console.error('[WebhookService] Webhook endpoint not found:', webhookUrl);
       } else {
         console.error(`[WebhookService] Failed to send meeting ${meetingId} to webhook:`, errorMessage);
       }
@@ -465,9 +495,45 @@ export class WebhookService {
       return updatedLog || webhookLog;
       
     } catch (error: any) {
-      // Update log with error
-      const errorMessage = error.response?.data?.error || error.message || 'Unknown error';
+      // Determine error type for better messaging
+      let errorMessage = error.response?.data?.error || error.message || 'Unknown error';
       const statusCode = error.response?.status;
+      
+      // Check if response is HTML (error page) instead of JSON
+      if (error.response?.data && typeof error.response.data === 'string') {
+        const responseText = error.response.data as string;
+        
+        // Check if it's an HTML error page
+        if (responseText.toLowerCase().includes('<!doctype') || 
+            responseText.toLowerCase().includes('<html') ||
+            responseText.toLowerCase().includes('internal server error') ||
+            responseText.toLowerCase().includes('internal s')) {
+          
+          // Extract error from HTML if possible
+          if (responseText.toLowerCase().includes('internal server error')) {
+            errorMessage = 'CRO Bot returned Internal Server Error - the webhook service may be experiencing issues';
+          } else {
+            errorMessage = 'CRO Bot returned an HTML error page instead of JSON - the service may be down or misconfigured';
+          }
+          
+          console.error('[WebhookService] Received HTML error response from webhook:', responseText.substring(0, 200));
+        } else {
+          // It's a text error message
+          errorMessage = responseText.substring(0, 500); // Limit error message length
+        }
+      }
+      
+      // Provide more specific error messages
+      if (error.code === 'ECONNABORTED' || errorMessage.includes('timeout')) {
+        const isDev = this.isDevelopmentHost(host);
+        errorMessage = `Request timeout after ${isDev ? 60 : 30} seconds. The CRO Bot may be processing the request slowly.`;
+      } else if (error.code === 'ENOTFOUND' || error.code === 'ECONNREFUSED') {
+        errorMessage = `Cannot connect to CRO Bot. Please check if the service is running.`;
+      } else if (statusCode === 500 || statusCode === 502 || statusCode === 503) {
+        errorMessage = `CRO Bot service error (HTTP ${statusCode}). The webhook service appears to be having technical difficulties.`;
+      } else if (statusCode === 404) {
+        errorMessage = `CRO Bot webhook endpoint not found (HTTP 404). The webhook URL may have changed.`;
+      }
       
       const updatedLog = await storage.updateWebhookLog(webhookLogId, {
         status: 'failed',
