@@ -152,6 +152,7 @@ export class AutoMatcher {
             const success = await this.createMeetingLink(
               meeting.id,
               emailMatch.id,
+              emailMatch.ghlContactId,  // Pass the actual GHL Contact ID
               'participant',
               95,
               'email'
@@ -181,6 +182,7 @@ export class AutoMatcher {
           const success = await this.createMeetingLink(
             meeting.id,
             directTitleMatch.id,
+            directTitleMatch.ghlContactId,  // Pass the actual GHL Contact ID
             'participant',
             85,
             'title_direct'
@@ -214,6 +216,7 @@ export class AutoMatcher {
           const success = await this.createMeetingLink(
             meeting.id,
             parseInt(titleMatch.contact.id),
+            titleMatch.contact.ghlContactId,  // Pass the actual GHL Contact ID
             'participant',
             titleMatch.confidence,
             'title_calendar'
@@ -245,6 +248,7 @@ export class AutoMatcher {
             const success = await this.createMeetingLink(
               meeting.id,
               phoneMatch.id,
+              phoneMatch.ghlContactId,  // Pass the actual GHL Contact ID
               'participant',
               85,
               'phone'
@@ -275,6 +279,7 @@ export class AutoMatcher {
             const success = await this.createMeetingLink(
               meeting.id,
               nameMatch.id,
+              nameMatch.ghlContactId,  // Pass the actual GHL Contact ID
               'participant',
               70,
               'name'
@@ -583,32 +588,34 @@ export class AutoMatcher {
    */
   private async createMeetingLink(
     meetingId: number,
-    contactId: number,
+    contactDbId: number,  // Database row ID
+    ghlContactIdString: string,  // Actual GHL Contact ID
     relationshipType: string,
     confidenceScore: number,
     matchMethod: string
   ): Promise<boolean> {
     try {
-      // Check if link already exists
+      // Check if link already exists using database row ID for backward compatibility
       const existingLink = await db.select()
         .from(meetingClientLinks)
         .where(
           and(
             eq(meetingClientLinks.meetingId, meetingId),
-            eq(meetingClientLinks.ghlContactId, contactId)
+            eq(meetingClientLinks.ghlContactId, contactDbId)
           )
         );
 
       if (existingLink.length > 0) {
-        SharedAnalysisLogger.info(`🔗 Meeting link already exists: Meeting ${meetingId} -> Contact ${contactId}`);
+        SharedAnalysisLogger.info(`🔗 Meeting link already exists: Meeting ${meetingId} -> Contact ${contactDbId} (GHL: ${ghlContactIdString})`);
         
-        // Update if new confidence is higher
+        // Update if new confidence is higher and also update the new string column
         if (confidenceScore > (existingLink[0].confidenceScore || 0)) {
           await db.update(meetingClientLinks)
             .set({
               confidenceScore,
               matchMethod,
-              relationshipType
+              relationshipType,
+              ghlContactIdString  // Update the new column
             })
             .where(eq(meetingClientLinks.id, existingLink[0].id));
           
@@ -618,10 +625,11 @@ export class AutoMatcher {
         return true;
       }
 
-      // Create new link
+      // Create new link with both the legacy ID and new GHL Contact ID string
       await db.insert(meetingClientLinks).values({
         meetingId,
-        ghlContactId: contactId,
+        ghlContactId: contactDbId,  // Legacy database row ID for backward compatibility
+        ghlContactIdString,  // New column with actual GHL Contact ID
         relationshipType,
         confidenceScore,
         matchMethod,
