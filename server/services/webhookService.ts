@@ -2,7 +2,6 @@ import axios from 'axios';
 import { storage } from '../storage';
 import { InsertWebhookLog, WebhookLog, Meeting, Transcript } from '@shared/schema';
 import { config } from '../config/environment';
-import { webhookRetryService } from './webhookRetryService';
 
 export interface WebhookPayload {
   clientName: string;
@@ -104,31 +103,23 @@ export class WebhookService {
       const { eq, desc, sql } = await import('drizzle-orm');
       
       // Use raw SQL for better compatibility with snake_case columns
-      // Handle both new column (ghl_contact_id_string) and legacy column (ghl_contact_id as integer)
       const meetingLink = await db.execute(sql`
         SELECT 
-          COALESCE(
-            mcl.ghl_contact_id_string, -- First try the new correct column
-            gc2.ghl_contact_id          -- Fallback to looking up via integer ID
-          ) as "ghlContactId",
-          COALESCE(gc1.first_name, gc2.first_name) as "firstName",
-          COALESCE(gc1.last_name, gc2.last_name) as "lastName",
-          COALESCE(gc1.email, gc2.email) as "email",
-          COALESCE(gc1.phone, gc2.phone) as "phone",
+          gc.ghl_contact_id as "ghlContactId",
+          gc.first_name as "firstName",
+          gc.last_name as "lastName",
+          gc.email,
+          gc.phone,
           mcl.confidence_score as "confidenceScore"
         FROM meeting_client_links mcl
-        -- Try joining with the new string column if it exists
-        LEFT JOIN ghl_contacts gc1 ON mcl.ghl_contact_id_string = gc1.ghl_contact_id
-        -- Also try joining with the legacy integer column (database row ID)
-        LEFT JOIN ghl_contacts gc2 ON mcl.ghl_contact_id = gc2.id
+        INNER JOIN ghl_contacts gc ON mcl.ghl_contact_id = gc.id
         WHERE mcl.meeting_id = ${meeting.id}
-          AND (gc1.id IS NOT NULL OR gc2.id IS NOT NULL)
         ORDER BY mcl.confidence_score DESC
         LIMIT 1
       `);
       
       if (meetingLink.rows && meetingLink.rows.length > 0) {
-        const contact = meetingLink.rows[0] as any;
+        const contact = meetingLink.rows[0];
         console.log(`[WebhookService] Found contact via meetingClientLinks (confidence: ${contact.confidenceScore}):`, {
           ghlContactId: contact.ghlContactId,
           name: `${contact.firstName} ${contact.lastName}`,
@@ -138,10 +129,10 @@ export class WebhookService {
         ghlContactId = contact.ghlContactId;
         clientName = `${contact.firstName || ''} ${contact.lastName || ''}`.trim() || 'Unknown';
         if (contact.email) {
-          clientEmail = String(contact.email);
+          clientEmail = contact.email;
         }
         if (contact.phone) {
-          clientMobile = String(contact.phone);
+          clientMobile = contact.phone;
         }
       } else {
         console.log(`[WebhookService] No contact found in meetingClientLinks for meeting ${meeting.id}`);
@@ -394,30 +385,6 @@ export class WebhookService {
       let errorMessage = error.response?.data?.error || error.message || 'Unknown error';
       const statusCode = error.response?.status;
       
-      // Check if response is HTML (error page) instead of JSON
-      if (error.response?.data && typeof error.response.data === 'string') {
-        const responseText = error.response.data as string;
-        
-        // Check if it's an HTML error page
-        if (responseText.toLowerCase().includes('<!doctype') || 
-            responseText.toLowerCase().includes('<html') ||
-            responseText.toLowerCase().includes('internal server error') ||
-            responseText.toLowerCase().includes('internal s')) {
-          
-          // Extract error from HTML if possible
-          if (responseText.toLowerCase().includes('internal server error')) {
-            errorMessage = 'CRO Bot returned Internal Server Error - the webhook service may be experiencing issues';
-          } else {
-            errorMessage = 'CRO Bot returned an HTML error page instead of JSON - the service may be down or misconfigured';
-          }
-          
-          console.error('[WebhookService] Received HTML error response from webhook:', responseText.substring(0, 200));
-        } else {
-          // It's a text error message
-          errorMessage = responseText.substring(0, 500); // Limit error message length
-        }
-      }
-      
       // Provide more specific error messages
       if (error.code === 'ECONNABORTED' || errorMessage.includes('timeout')) {
         const isDev = this.isDevelopmentHost(host);
@@ -426,12 +393,6 @@ export class WebhookService {
       } else if (error.code === 'ENOTFOUND' || error.code === 'ECONNREFUSED') {
         errorMessage = `Cannot connect to CRO Bot at ${webhookUrl}. Please check if the service is running.`;
         console.error('[WebhookService] Connection failed to webhook:', webhookUrl);
-      } else if (statusCode === 500 || statusCode === 502 || statusCode === 503) {
-        errorMessage = `CRO Bot service error (HTTP ${statusCode}). The webhook service appears to be having technical difficulties.`;
-        console.error(`[WebhookService] Service error ${statusCode} from webhook:`, webhookUrl);
-      } else if (statusCode === 404) {
-        errorMessage = `CRO Bot webhook endpoint not found (HTTP 404). The webhook URL may have changed.`;
-        console.error('[WebhookService] Webhook endpoint not found:', webhookUrl);
       } else {
         console.error(`[WebhookService] Failed to send meeting ${meetingId} to webhook:`, errorMessage);
       }
@@ -444,13 +405,6 @@ export class WebhookService {
         sentAt: new Date(),
         updatedAt: new Date()
       });
-      
-      // Schedule automatic retry with exponential backoff
-      // Don't retry for client errors (4xx) except 429 (rate limit)
-      if (!statusCode || statusCode >= 500 || statusCode === 429 || error.code === 'ECONNREFUSED' || error.code === 'ENOTFOUND') {
-        console.log(`[WebhookService] Scheduling automatic retry for webhook ${webhookLog.id}`);
-        await webhookRetryService.scheduleRetry(webhookLog.id, host);
-      }
       
       throw new Error(`Failed to send webhook: ${errorMessage}`);
     }
@@ -511,45 +465,9 @@ export class WebhookService {
       return updatedLog || webhookLog;
       
     } catch (error: any) {
-      // Determine error type for better messaging
-      let errorMessage = error.response?.data?.error || error.message || 'Unknown error';
+      // Update log with error
+      const errorMessage = error.response?.data?.error || error.message || 'Unknown error';
       const statusCode = error.response?.status;
-      
-      // Check if response is HTML (error page) instead of JSON
-      if (error.response?.data && typeof error.response.data === 'string') {
-        const responseText = error.response.data as string;
-        
-        // Check if it's an HTML error page
-        if (responseText.toLowerCase().includes('<!doctype') || 
-            responseText.toLowerCase().includes('<html') ||
-            responseText.toLowerCase().includes('internal server error') ||
-            responseText.toLowerCase().includes('internal s')) {
-          
-          // Extract error from HTML if possible
-          if (responseText.toLowerCase().includes('internal server error')) {
-            errorMessage = 'CRO Bot returned Internal Server Error - the webhook service may be experiencing issues';
-          } else {
-            errorMessage = 'CRO Bot returned an HTML error page instead of JSON - the service may be down or misconfigured';
-          }
-          
-          console.error('[WebhookService] Received HTML error response from webhook:', responseText.substring(0, 200));
-        } else {
-          // It's a text error message
-          errorMessage = responseText.substring(0, 500); // Limit error message length
-        }
-      }
-      
-      // Provide more specific error messages
-      if (error.code === 'ECONNABORTED' || errorMessage.includes('timeout')) {
-        const isDev = this.isDevelopmentHost(host);
-        errorMessage = `Request timeout after ${isDev ? 60 : 30} seconds. The CRO Bot may be processing the request slowly.`;
-      } else if (error.code === 'ENOTFOUND' || error.code === 'ECONNREFUSED') {
-        errorMessage = `Cannot connect to CRO Bot. Please check if the service is running.`;
-      } else if (statusCode === 500 || statusCode === 502 || statusCode === 503) {
-        errorMessage = `CRO Bot service error (HTTP ${statusCode}). The webhook service appears to be having technical difficulties.`;
-      } else if (statusCode === 404) {
-        errorMessage = `CRO Bot webhook endpoint not found (HTTP 404). The webhook URL may have changed.`;
-      }
       
       const updatedLog = await storage.updateWebhookLog(webhookLogId, {
         status: 'failed',
@@ -562,84 +480,6 @@ export class WebhookService {
       console.error(`[WebhookService] Failed to retry webhook ${webhookLogId}:`, errorMessage);
       throw new Error(`Failed to retry webhook: ${errorMessage}`);
     }
-  }
-
-  /**
-   * Get webhook URLs based on environment
-   */
-  private getWebhookUrls(host?: string): { croBot: string } {
-    return {
-      croBot: this.getWebhookUrl(host)
-    };
-  }
-
-  async checkWebhookHealth(host?: string): Promise<{
-    status: 'healthy' | 'degraded' | 'down';
-    details: {
-      croBot: {
-        isReachable: boolean;
-        responseTime?: number;
-        lastError?: string;
-        recentFailures?: number;
-        webhookUrl?: string;
-      };
-    };
-  }> {
-    const webhookUrls = this.getWebhookUrls(host);
-    const result: any = {
-      status: 'healthy',
-      details: {
-        croBot: {
-          isReachable: false,
-          webhookUrl: webhookUrls.croBot
-        }
-      }
-    };
-
-    // Check CRO Bot webhook health
-    try {
-      const startTime = Date.now();
-      // Try a GET request to the webhook URL (most webhooks accept GET for health checks)
-      const response = await axios.get(webhookUrls.croBot, {
-        timeout: 5000, // 5 second timeout
-        validateStatus: () => true // Don't throw on any status code
-      });
-      const responseTime = Date.now() - startTime;
-      
-      // Consider it reachable if we get any response (even errors like 404, 405)
-      result.details.croBot.isReachable = response.status < 500;
-      result.details.croBot.responseTime = responseTime;
-      
-      if (response.status >= 400) {
-        result.details.croBot.lastError = `HTTP ${response.status}`;
-      }
-    } catch (error: any) {
-      result.details.croBot.isReachable = false;
-      result.details.croBot.lastError = error.message || 'Connection failed';
-    }
-
-    // Check recent failures from database
-    try {
-      const recentLogs = await storage.getWebhookLogs(50);
-      const recentFailures = recentLogs.filter(log => {
-        const createdAt = log.createdAt;
-        if (!createdAt) return false;
-        const createdTime = typeof createdAt === 'string' ? new Date(createdAt).getTime() : createdAt.getTime();
-        return log.status === 'failed' && createdTime > Date.now() - 3600000; // Last hour
-      });
-      result.details.croBot.recentFailures = recentFailures.length;
-      
-      // Determine overall status based on health checks
-      if (!result.details.croBot.isReachable) {
-        result.status = 'down';
-      } else if (recentFailures.length > 5) {
-        result.status = 'degraded';
-      }
-    } catch (error) {
-      console.error('Error checking recent failures:', error);
-    }
-
-    return result;
   }
 }
 

@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, json, real, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, json, real } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -1380,7 +1380,6 @@ export const meetingClientLinks = pgTable('meeting_client_links', {
   id: serial('id').primaryKey(),
   meetingId: integer('meeting_id').references(() => meetings.id).notNull(),
   ghlContactId: integer('ghl_contact_id').references(() => ghlContacts.id).notNull(),
-  ghlContactIdString: varchar('ghl_contact_id_string', { length: 255 }), // Actual GHL Contact ID
   relationshipType: text('relationship_type').notNull(), // 'primary', 'participant', 'decision_maker'
   confidenceScore: integer('confidence_score').notNull(), // 0-100
   matchMethod: text('match_method').notNull(), // 'email', 'phone', 'name', 'title_calendar', 'manual'

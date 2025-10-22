@@ -7,57 +7,21 @@ export const config = {
     !!process.env.REPLIT_DEPLOYMENT ||
     !!process.env.REPLIT_ENVIRONMENT,
 
-  // Database environment configuration
-  // FORCE_DATABASE_ENV can be set to 'development' or 'production' to manually control which database is used
-  // If not set, defaults to auto-detection based on deployment environment
-  databaseEnv: (() => {
-    const forceEnv = process.env.FORCE_DATABASE_ENV;
-    
-    if (forceEnv === 'development' || forceEnv === 'production') {
-      console.log(`🔧 Database environment forced to: ${forceEnv}`);
-      return forceEnv;
-    }
-    
-    // Auto-detect based on deployment environment
-    const isProduction =
-      process.env.NODE_ENV === "production" ||
-      !!process.env.REPLIT_DEPLOYMENT ||
-      !!process.env.REPLIT_ENVIRONMENT;
-    
-    const detectedEnv = isProduction ? 'production' : 'development';
-    console.log(`🔍 Database environment auto-detected: ${detectedEnv}`);
-    return detectedEnv;
-  })(),
-
-  // Database configuration
+  // Database configuration - production now uses development database per user request
   database: {
     url: (() => {
-      const dbEnv = (() => {
-        const forceEnv = process.env.FORCE_DATABASE_ENV;
-        
-        if (forceEnv === 'development' || forceEnv === 'production') {
-          return forceEnv;
-        }
-        
-        const isProduction =
-          process.env.NODE_ENV === "production" ||
-          !!process.env.REPLIT_DEPLOYMENT ||
-          !!process.env.REPLIT_ENVIRONMENT;
-        
-        return isProduction ? 'production' : 'development';
-      })();
+      const isProduction =
+        process.env.NODE_ENV === "production" ||
+        !!process.env.REPLIT_DEPLOYMENT ||
+        !!process.env.REPLIT_ENVIRONMENT;
 
-      // Select database URL based on environment
-      if (dbEnv === 'production') {
-        // Production environment: use production database (DATABASE_URL)
-        const dbUrl = process.env.DATABASE_URL || process.env.DATABASE_URL_DEV;
-        console.log(`📊 Using production database${process.env.FORCE_DATABASE_ENV ? ' (forced)' : ''}`);
-        return dbUrl;
+      // User requested: Production should use development database
+      if (isProduction) {
+        // Production: use DATABASE_URL_DEV (development database)
+        return process.env.DATABASE_URL_DEV || process.env.DATABASE_URL;
       } else {
-        // Development environment: use development database (DATABASE_URL_DEV)
-        const dbUrl = process.env.DATABASE_URL_DEV || process.env.DATABASE_URL;
-        console.log(`🔧 Using development database${process.env.FORCE_DATABASE_ENV ? ' (forced)' : ''}`);
-        return dbUrl;
+        // Development: use DATABASE_URL_DEV
+        return process.env.DATABASE_URL_DEV || process.env.DATABASE_URL;
       }
     })(),
     ssl: process.env.NODE_ENV === "production",

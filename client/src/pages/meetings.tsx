@@ -6,7 +6,6 @@ import { useAuth } from "@/hooks/use-auth";
 import { CheckSquare, ListTodo, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
-import { WebhookHealthIndicator } from "@/components/webhook-health-indicator";
 import type { Meeting } from "@shared/schema";
 
 interface MeetingsResponse {
@@ -109,19 +108,16 @@ export default function Meetings() {
           </h1>
           <p className="text-gray-600">View and analyze your Zoom meetings and uploaded transcript files</p>
         </div>
-        <div className="flex items-center gap-2">
-          <WebhookHealthIndicator />
-          <Link href="/analytics">
-            <Button 
-              className="flex items-center gap-2 bg-primary hover:bg-primary/90"
-              data-testid="button-redirect-tasks"
-            >
-              <ListTodo className="h-4 w-4" />
-              View Tasks
-              <ArrowRight className="h-4 w-4" />
-            </Button>
-          </Link>
-        </div>
+        <Link href="/analytics">
+          <Button 
+            className="flex items-center gap-2 bg-primary hover:bg-primary/90"
+            data-testid="button-redirect-tasks"
+          >
+            <ListTodo className="h-4 w-4" />
+            View Tasks
+            <ArrowRight className="h-4 w-4" />
+          </Button>
+        </Link>
       </div>
       <VirtualizedMeetingsTable 
         meetings={meetings} 

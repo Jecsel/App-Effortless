@@ -43,7 +43,7 @@ import {
   type InsertWebhookLog
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, sql, ilike, or, lt } from "drizzle-orm";
+import { eq, desc, and, sql, ilike, or } from "drizzle-orm";
 
 export interface IStorage {
   // User methods
@@ -152,7 +152,6 @@ export interface IStorage {
   getWebhookLogsByMeetingId(meetingId: number): Promise<WebhookLog[]>;
   getWebhookLogById(id: number): Promise<WebhookLog | undefined>;
   getWebhookLogs(limit?: number): Promise<WebhookLog[]>;
-  getFailedWebhookLogs(): Promise<WebhookLog[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1139,22 +1138,6 @@ export class DatabaseStorage implements IStorage {
       .from(webhookLogs)
       .orderBy(desc(webhookLogs.createdAt))
       .limit(limit);
-  }
-  
-  async getFailedWebhookLogs(): Promise<WebhookLog[]> {
-    return await db
-      .select()
-      .from(webhookLogs)
-      .where(
-        and(
-          or(
-            eq(webhookLogs.status, 'failed'),
-            eq(webhookLogs.status, 'retrying')
-          ),
-          lt(webhookLogs.retryCount, 5) // Only get logs that haven't exceeded max retries
-        )
-      )
-      .orderBy(desc(webhookLogs.createdAt));
   }
 
   // Trigger TaskSync after analysis creation

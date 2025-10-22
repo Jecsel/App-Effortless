@@ -138,26 +138,4 @@ croWebhookRoutes.get('/api/cro-webhook/logs', requireAuth, async (req, res) => {
   }
 });
 
-// Health check endpoint for CRO Bot webhook
-croWebhookRoutes.get('/api/cro-webhook/health', async (req, res) => {
-  try {
-    const host = req.get('host') || '';
-    const webhookHealth = await webhookService.checkWebhookHealth(host);
-    
-    res.json({
-      success: true,
-      status: webhookHealth.status,
-      details: webhookHealth.details,
-      lastCheck: new Date().toISOString()
-    });
-  } catch (error: any) {
-    console.error('[CROWebhookRoutes] Error checking webhook health:', error);
-    res.status(500).json({ 
-      success: false,
-      status: 'error',
-      error: error.message || 'Failed to check webhook health' 
-    });
-  }
-});
-
 export default croWebhookRoutes;

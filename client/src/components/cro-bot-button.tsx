@@ -86,45 +86,9 @@ export function CroBotButton({ meeting, onStatusChange }: CroBotButtonProps) {
       
     } catch (error) {
       console.error('[CRO Bot] Error:', error);
-      
-      let errorTitle = "❌ Failed to send to CRO Bot";
-      let errorMessage = error instanceof Error ? error.message : 'Failed to send transcript';
-      let showRetryHint = false;
-      
-      // Parse error message to provide better guidance
-      if (errorMessage.toLowerCase().includes('internal server error')) {
-        errorTitle = "⚠️ CRO Bot Service Issue";
-        errorMessage = "The CRO Bot service is experiencing technical difficulties. Your request will be automatically retried.";
-        showRetryHint = true;
-      } else if (errorMessage.toLowerCase().includes('timeout')) {
-        errorTitle = "⏱️ Request Timeout";
-        errorMessage = "The request took too long to complete. This might be due to high load. It will be retried automatically.";
-        showRetryHint = true;
-      } else if (errorMessage.toLowerCase().includes('cannot connect') || errorMessage.toLowerCase().includes('econnrefused')) {
-        errorTitle = "🔌 Connection Failed";
-        errorMessage = "Unable to reach the CRO Bot service. It may be temporarily offline.";
-        showRetryHint = true;
-      } else if (errorMessage.toLowerCase().includes('404') || errorMessage.toLowerCase().includes('not found')) {
-        errorTitle = "🔍 Service Not Found";
-        errorMessage = "The CRO Bot webhook endpoint could not be found. Please contact support if this persists.";
-      } else if (errorMessage.toLowerCase().includes('html error page')) {
-        errorTitle = "⚠️ Service Error";
-        errorMessage = "The CRO Bot service returned an unexpected response. Your request will be automatically retried.";
-        showRetryHint = true;
-      }
-      
       toast({
-        title: errorTitle,
-        description: (
-          <div className="space-y-2">
-            <p>{errorMessage}</p>
-            {showRetryHint && (
-              <p className="text-sm opacity-75">
-                🔄 This webhook will automatically retry up to 5 times with increasing delays.
-              </p>
-            )}
-          </div>
-        ),
+        title: "❌ Failed to send to CRO Bot",
+        description: error instanceof Error ? error.message : 'Failed to send transcript',
         variant: "destructive"
       });
     } finally {
@@ -162,24 +126,9 @@ export function CroBotButton({ meeting, onStatusChange }: CroBotButtonProps) {
         window.open(result.responseData.chatUrl, '_blank');
       }
     } catch (err) {
-      let errorTitle = "❌ Retry Failed";
-      let errorMessage = err instanceof Error ? err.message : 'Failed to retry webhook';
-      
-      // Parse error message to provide better guidance
-      if (errorMessage.toLowerCase().includes('internal server error')) {
-        errorTitle = "⚠️ CRO Bot Still Unavailable";
-        errorMessage = "The service is still experiencing issues. It will continue retrying automatically.";
-      } else if (errorMessage.toLowerCase().includes('timeout')) {
-        errorTitle = "⏱️ Retry Timeout";
-        errorMessage = "The retry attempt also timed out. The system will keep trying with longer delays.";
-      } else if (errorMessage.toLowerCase().includes('max retries')) {
-        errorTitle = "🔄 Maximum Retries Reached";
-        errorMessage = "This webhook has been retried 5 times. Please contact support if you need assistance.";
-      }
-      
       toast({
-        title: errorTitle,
-        description: errorMessage,
+        title: "❌ Retry Failed",
+        description: err instanceof Error ? err.message : 'Failed to retry webhook',
         variant: "destructive"
       });
     } finally {

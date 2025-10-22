@@ -79,21 +79,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Database environment endpoint
-  app.get("/api/environment", requireAuth, async (req, res) => {
-    const forceEnv = process.env.FORCE_DATABASE_ENV;
-    const isForced = forceEnv === 'development' || forceEnv === 'production';
-    
-    res.json({
-      databaseEnv: config.databaseEnv,
-      isForced,
-      forceValue: forceEnv || null,
-      message: isForced 
-        ? `Database environment forced to ${forceEnv}` 
-        : `Database environment auto-detected as ${config.databaseEnv}`
-    });
-  });
-
   // Sentry test endpoint (development only)
   app.get("/api/test-sentry-error", async (req, res) => {
     if (process.env.NODE_ENV === 'production') {
@@ -1800,21 +1785,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       meeting = await storage.createMeeting(meetingData);
 
-      // Look up the actual GHL Contact ID string
-      const [ghlContact] = await db.select()
-        .from(ghlContacts)
-        .where(eq(ghlContacts.id, contactId))
-        .limit(1);
-
-      if (!ghlContact) {
-        throw new Error(`GHL contact not found for ID: ${contactId}`);
-      }
-
       // Create meeting-client link so the meeting appears in the customer's meeting list
       await db.insert(meetingClientLinks).values({
         meetingId: meeting.id,
-        ghlContactId: contactId,  // Legacy database row ID for backward compatibility
-        ghlContactIdString: ghlContact.ghlContactId,  // Actual GHL Contact ID string
+        ghlContactId: contactId,
         relationshipType: 'transcript_upload',
         confidenceScore: 100, // 100% confidence since manually uploaded for this customer
         matchMethod: 'manual_upload',
@@ -1904,21 +1878,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       meeting = await storage.createMeeting(meetingData);
 
-      // Look up the actual GHL Contact ID string
-      const [ghlContact] = await db.select()
-        .from(ghlContacts)
-        .where(eq(ghlContacts.id, contactId))
-        .limit(1);
-
-      if (!ghlContact) {
-        throw new Error(`GHL contact not found for ID: ${contactId}`);
-      }
-
       // Create meeting-client link so the meeting appears in the customer's meeting list
       await db.insert(meetingClientLinks).values({
         meetingId: meeting.id,
-        ghlContactId: contactId,  // Legacy database row ID for backward compatibility
-        ghlContactIdString: ghlContact.ghlContactId,  // Actual GHL Contact ID string
+        ghlContactId: contactId,
         relationshipType: 'transcript_upload',
         confidenceScore: 100, // 100% confidence since manually uploaded for this customer
         matchMethod: 'manual_upload',
