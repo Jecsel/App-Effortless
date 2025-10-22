@@ -152,6 +152,7 @@ export interface IStorage {
   getWebhookLogsByMeetingId(meetingId: number): Promise<WebhookLog[]>;
   getWebhookLogById(id: number): Promise<WebhookLog | undefined>;
   getWebhookLogs(limit?: number): Promise<WebhookLog[]>;
+  getFailedWebhookLogs(): Promise<WebhookLog[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1138,6 +1139,22 @@ export class DatabaseStorage implements IStorage {
       .from(webhookLogs)
       .orderBy(desc(webhookLogs.createdAt))
       .limit(limit);
+  }
+  
+  async getFailedWebhookLogs(): Promise<WebhookLog[]> {
+    return await db
+      .select()
+      .from(webhookLogs)
+      .where(
+        and(
+          or(
+            eq(webhookLogs.status, 'failed'),
+            eq(webhookLogs.status, 'retrying')
+          ),
+          lt(webhookLogs.retryCount, 5) // Only get logs that haven't exceeded max retries
+        )
+      )
+      .orderBy(desc(webhookLogs.createdAt));
   }
 
   // Trigger TaskSync after analysis creation

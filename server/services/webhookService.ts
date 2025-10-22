@@ -2,6 +2,7 @@ import axios from 'axios';
 import { storage } from '../storage';
 import { InsertWebhookLog, WebhookLog, Meeting, Transcript } from '@shared/schema';
 import { config } from '../config/environment';
+import { webhookRetryService } from './webhookRetryService';
 
 export interface WebhookPayload {
   clientName: string;
@@ -435,6 +436,13 @@ export class WebhookService {
         sentAt: new Date(),
         updatedAt: new Date()
       });
+      
+      // Schedule automatic retry with exponential backoff
+      // Don't retry for client errors (4xx) except 429 (rate limit)
+      if (!statusCode || statusCode >= 500 || statusCode === 429 || error.code === 'ECONNREFUSED' || error.code === 'ENOTFOUND') {
+        console.log(`[WebhookService] Scheduling automatic retry for webhook ${webhookLog.id}`);
+        await webhookRetryService.scheduleRetry(webhookLog.id, host);
+      }
       
       throw new Error(`Failed to send webhook: ${errorMessage}`);
     }
