@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/use-auth";
 import { getNavigationItems, NavItem } from "@/config/navigation";
+import DatabaseEnvBadge from "@/components/database-env-badge";
 
 export default function Header() {
   const [location] = useLocation();
@@ -83,6 +84,7 @@ export default function Header() {
             </nav>
           </div>
           <div className="flex items-center space-x-4">
+            <DatabaseEnvBadge />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="flex items-center space-x-2">

@@ -79,6 +79,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Database environment endpoint
+  app.get("/api/environment", requireAuth, async (req, res) => {
+    const forceEnv = process.env.FORCE_DATABASE_ENV;
+    const isForced = forceEnv === 'development' || forceEnv === 'production';
+    
+    res.json({
+      databaseEnv: config.databaseEnv,
+      isForced,
+      forceValue: forceEnv || null,
+      message: isForced 
+        ? `Database environment forced to ${forceEnv}` 
+        : `Database environment auto-detected as ${config.databaseEnv}`
+    });
+  });
+
   // Sentry test endpoint (development only)
   app.get("/api/test-sentry-error", async (req, res) => {
     if (process.env.NODE_ENV === 'production') {
