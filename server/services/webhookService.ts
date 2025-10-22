@@ -104,23 +104,31 @@ export class WebhookService {
       const { eq, desc, sql } = await import('drizzle-orm');
       
       // Use raw SQL for better compatibility with snake_case columns
+      // Handle both new column (ghl_contact_id_string) and legacy column (ghl_contact_id as integer)
       const meetingLink = await db.execute(sql`
         SELECT 
-          gc.ghl_contact_id as "ghlContactId",
-          gc.first_name as "firstName",
-          gc.last_name as "lastName",
-          gc.email,
-          gc.phone,
+          COALESCE(
+            mcl.ghl_contact_id_string, -- First try the new correct column
+            gc2.ghl_contact_id          -- Fallback to looking up via integer ID
+          ) as "ghlContactId",
+          COALESCE(gc1.first_name, gc2.first_name) as "firstName",
+          COALESCE(gc1.last_name, gc2.last_name) as "lastName",
+          COALESCE(gc1.email, gc2.email) as "email",
+          COALESCE(gc1.phone, gc2.phone) as "phone",
           mcl.confidence_score as "confidenceScore"
         FROM meeting_client_links mcl
-        INNER JOIN ghl_contacts gc ON mcl.ghl_contact_id = gc.id
+        -- Try joining with the new string column if it exists
+        LEFT JOIN ghl_contacts gc1 ON mcl.ghl_contact_id_string = gc1.ghl_contact_id
+        -- Also try joining with the legacy integer column (database row ID)
+        LEFT JOIN ghl_contacts gc2 ON mcl.ghl_contact_id = gc2.id
         WHERE mcl.meeting_id = ${meeting.id}
+          AND (gc1.id IS NOT NULL OR gc2.id IS NOT NULL)
         ORDER BY mcl.confidence_score DESC
         LIMIT 1
       `);
       
       if (meetingLink.rows && meetingLink.rows.length > 0) {
-        const contact = meetingLink.rows[0];
+        const contact = meetingLink.rows[0] as any;
         console.log(`[WebhookService] Found contact via meetingClientLinks (confidence: ${contact.confidenceScore}):`, {
           ghlContactId: contact.ghlContactId,
           name: `${contact.firstName} ${contact.lastName}`,
@@ -130,10 +138,10 @@ export class WebhookService {
         ghlContactId = contact.ghlContactId;
         clientName = `${contact.firstName || ''} ${contact.lastName || ''}`.trim() || 'Unknown';
         if (contact.email) {
-          clientEmail = contact.email;
+          clientEmail = String(contact.email);
         }
         if (contact.phone) {
-          clientMobile = contact.phone;
+          clientMobile = String(contact.phone);
         }
       } else {
         console.log(`[WebhookService] No contact found in meetingClientLinks for meeting ${meeting.id}`);
@@ -556,7 +564,16 @@ export class WebhookService {
     }
   }
 
-  async checkWebhookHealth(host: string): Promise<{
+  /**
+   * Get webhook URLs based on environment
+   */
+  private getWebhookUrls(host?: string): { croBot: string } {
+    return {
+      croBot: this.getWebhookUrl(host)
+    };
+  }
+
+  async checkWebhookHealth(host?: string): Promise<{
     status: 'healthy' | 'degraded' | 'down';
     details: {
       croBot: {
@@ -564,11 +581,7 @@ export class WebhookService {
         responseTime?: number;
         lastError?: string;
         recentFailures?: number;
-      };
-      taskSync?: {
-        isReachable: boolean;
-        responseTime?: number;
-        lastError?: string;
+        webhookUrl?: string;
       };
     };
   }> {
@@ -577,7 +590,8 @@ export class WebhookService {
       status: 'healthy',
       details: {
         croBot: {
-          isReachable: false
+          isReachable: false,
+          webhookUrl: webhookUrls.croBot
         }
       }
     };
@@ -585,14 +599,20 @@ export class WebhookService {
     // Check CRO Bot webhook health
     try {
       const startTime = Date.now();
-      const response = await fetch(webhookUrls.croBot, {
-        method: 'HEAD',
-        signal: AbortSignal.timeout(5000) // 5 second timeout
+      // Try a GET request to the webhook URL (most webhooks accept GET for health checks)
+      const response = await axios.get(webhookUrls.croBot, {
+        timeout: 5000, // 5 second timeout
+        validateStatus: () => true // Don't throw on any status code
       });
       const responseTime = Date.now() - startTime;
       
-      result.details.croBot.isReachable = response.ok || response.status === 405; // 405 Method Not Allowed is still reachable
+      // Consider it reachable if we get any response (even errors like 404, 405)
+      result.details.croBot.isReachable = response.status < 500;
       result.details.croBot.responseTime = responseTime;
+      
+      if (response.status >= 400) {
+        result.details.croBot.lastError = `HTTP ${response.status}`;
+      }
     } catch (error: any) {
       result.details.croBot.isReachable = false;
       result.details.croBot.lastError = error.message || 'Connection failed';
@@ -601,11 +621,12 @@ export class WebhookService {
     // Check recent failures from database
     try {
       const recentLogs = await storage.getWebhookLogs(50);
-      const recentFailures = recentLogs.filter(log => 
-        log.webhookType === 'cro_bot' && 
-        log.status === 'failed' &&
-        new Date(log.createdAt).getTime() > Date.now() - 3600000 // Last hour
-      );
+      const recentFailures = recentLogs.filter(log => {
+        const createdAt = log.createdAt;
+        if (!createdAt) return false;
+        const createdTime = typeof createdAt === 'string' ? new Date(createdAt).getTime() : createdAt.getTime();
+        return log.status === 'failed' && createdTime > Date.now() - 3600000; // Last hour
+      });
       result.details.croBot.recentFailures = recentFailures.length;
       
       // Determine overall status based on health checks
