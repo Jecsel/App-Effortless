@@ -50,7 +50,10 @@ export class AutoAnalysisService {
     try {
       // Check if auto-analysis is enabled
       if (!this.autoAnalysisEnabled) {
-        console.log(`⏭️ Auto-analysis disabled, skipping meeting ${meetingId}`);
+        console.log(`⏭️ Auto-analysis disabled, routing to CRO Bot for meeting ${meetingId}`);
+        
+        // When auto-analysis is disabled, send transcript to CRO Bot instead
+        await this.sendToCROBot(meetingId, transcriptContent, meetingTitle);
         return;
       }
 
@@ -347,6 +350,172 @@ export class AutoAnalysisService {
   isAnalyzing(meetingId: number): boolean {
     const job = this.jobs.get(meetingId);
     return job?.status === 'processing' || false;
+  }
+
+  /**
+   * Send transcript to CRO Bot when auto-analysis is disabled
+   */
+  private async sendToCROBot(
+    meetingId: number,
+    transcriptContent: string,
+    meetingTitle: string
+  ): Promise<void> {
+    try {
+      // Check if this meeting has already been sent to CRO Bot
+      const [meeting] = await db
+        .select()
+        .from(meetings)
+        .where(eq(meetings.id, meetingId))
+        .limit(1);
+
+      if (!meeting) {
+        console.error(`[AutoAnalysis] Meeting ${meetingId} not found`);
+        return;
+      }
+
+      // Check if CRO Bot webhook was already sent for this meeting
+      const webhookLogs = meeting.webhookLogs as any;
+      if (webhookLogs?.croBot?.status === 'sent') {
+        console.log(`[AutoAnalysis] CRO Bot webhook already sent for meeting ${meetingId}`);
+        return;
+      }
+
+      console.log(`🤖 [AutoAnalysis] Sending transcript to CRO Bot for meeting: ${meetingTitle} (ID: ${meetingId})`);
+
+      // Import webhook service
+      const { WebhookService } = await import('./webhookService');
+      const webhookService = WebhookService.getInstance();
+
+      // Send to CRO Bot
+      const result = await webhookService.sendToCROBot(meeting, transcriptContent);
+
+      if (result.success) {
+        console.log(`✅ [AutoAnalysis] Successfully sent to CRO Bot for meeting ${meetingId}`);
+        console.log(`📊 [AutoAnalysis] Chat URL: ${result.chatUrl}`);
+        
+        // Send chat URL to GoHighLevel webhook if available
+        if (result.chatUrl && process.env.GHL_CRO_WEBHOOK_URL) {
+          await this.sendCROBotUrlToGHL(meeting, result.chatUrl);
+        }
+      } else {
+        console.error(`❌ [AutoAnalysis] Failed to send to CRO Bot for meeting ${meetingId}:`, result.error);
+      }
+    } catch (error) {
+      console.error(`[AutoAnalysis] Error sending to CRO Bot:`, error);
+    }
+  }
+
+  /**
+   * Send CRO Bot chat URL to GoHighLevel webhook
+   */
+  private async sendCROBotUrlToGHL(meeting: any, chatUrl: string): Promise<void> {
+    try {
+      const ghlWebhookUrl = process.env.GHL_CRO_WEBHOOK_URL;
+      if (!ghlWebhookUrl) {
+        console.log(`[AutoAnalysis] GHL_CRO_WEBHOOK_URL not configured, skipping GHL notification`);
+        return;
+      }
+
+      console.log(`📤 [AutoAnalysis] Sending CRO Bot URL to GoHighLevel for meeting ${meeting.id}`);
+
+      // Get client information from meeting participants or GHL contacts
+      let clientName = 'Unknown';
+      let clientEmail = 'unknown@example.com';
+      let clientPhone = '+1-000-000-0000';
+      let ghlContactId = '';
+
+      // Try to get participant info
+      if (meeting.participants && meeting.participants.length > 0) {
+        const participant = meeting.participants[0];
+        if (participant.name) clientName = participant.name;
+        if (participant.email) clientEmail = participant.email;
+      }
+
+      // Try to get GHL contact info from meeting linkages
+      if (meeting.ghlContactIds && meeting.ghlContactIds.length > 0) {
+        ghlContactId = meeting.ghlContactIds[0];
+        
+        // Fetch GHL contact details
+        try {
+          const { ghlContacts } = await import('../../shared/schema');
+          const contact = await db
+            .select()
+            .from(ghlContacts)
+            .where(eq(ghlContacts.ghlContactId, ghlContactId))
+            .limit(1);
+          
+          if (contact.length > 0) {
+            if (contact[0].firstName || contact[0].lastName) {
+              clientName = `${contact[0].firstName || ''} ${contact[0].lastName || ''}`.trim();
+            }
+            if (contact[0].email) clientEmail = contact[0].email;
+            if (contact[0].phone) clientPhone = contact[0].phone;
+          }
+        } catch (err) {
+          console.error(`[AutoAnalysis] Error fetching GHL contact:`, err);
+        }
+      }
+
+      // Prepare webhook payload (similar to EVA analysis URL structure)
+      const payload = {
+        url: chatUrl,
+        token: `cro_${meeting.id}`,
+        mode: 'cro_bot',
+        expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(), // 30 days
+        updated_date: new Date().toISOString(),
+        full_name: clientName,
+        first_name: clientName.split(' ')[0] || '',
+        last_name: clientName.split(' ').slice(1).join(' ') || '',
+        client_name: clientName,
+        email: clientEmail,
+        phone: clientPhone,
+        ghl_contact_id: ghlContactId,
+        id: ghlContactId || `meeting_${meeting.id}`,
+        meeting_id: meeting.id,
+        meeting_title: meeting.title,
+        meeting_start_time: meeting.startTime?.toISOString(),
+        meeting_duration: meeting.duration || 0,
+        meeting_participants: meeting.participants || [],
+        platform: 'CRO_BOT',
+        webhook_triggered_at: new Date().toISOString(),
+        source: 'cro_bot_chat_created'
+      };
+
+      // Send to GoHighLevel webhook
+      const response = await fetch(ghlWebhookUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': 'EVA-Platform/1.0'
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (response.ok) {
+        console.log(`✅ [AutoAnalysis] Successfully sent CRO Bot URL to GoHighLevel for meeting ${meeting.id}`);
+        
+        // Update meeting webhook logs
+        const currentLogs = (meeting.webhookLogs as any) || {};
+        currentLogs.ghlCroBot = {
+          status: 'sent',
+          sentAt: new Date().toISOString(),
+          chatUrl,
+          response: {
+            status: response.status,
+            statusText: response.statusText
+          }
+        };
+
+        await db
+          .update(meetings)
+          .set({ webhookLogs: currentLogs })
+          .where(eq(meetings.id, meeting.id));
+      } else {
+        console.error(`❌ [AutoAnalysis] Failed to send to GoHighLevel: ${response.status} ${response.statusText}`);
+      }
+    } catch (error) {
+      console.error(`[AutoAnalysis] Error sending CRO Bot URL to GoHighLevel:`, error);
+    }
   }
 }
 
