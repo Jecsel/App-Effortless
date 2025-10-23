@@ -68,7 +68,7 @@ export function useWebhookLogs(meetingId: number | null) {
   }, [meetingId]);
 
   const getLatestSuccessfulLog = () => {
-    return logs.find(log => log.status === 'success' && log.responseData?.chatUrl);
+    return logs.find(log => (log.status === 'success' || log.status === 'sent') && log.responseData?.chatUrl);
   };
 
   const retryWebhook = async (logId: number) => {
