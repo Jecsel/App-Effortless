@@ -391,8 +391,12 @@ export class AutoAnalysisService {
       // Import webhook service
       const { webhookService } = await import('./webhookService');
 
+      // Determine host based on environment (for auto-triggered calls)
+      // When auto-triggered, we need to infer the environment
+      const host = config.isProduction ? 'production.replit.app' : 'development.replit.dev';
+
       // Send to CRO Bot (note: webhookService.sendToCROBot now handles GHL forwarding internally)
-      const result = await webhookService.sendToCROBot(meeting);
+      const result = await webhookService.sendToCROBot(meeting, host);
 
       if (result.success) {
         console.log(`✅ [AutoAnalysis] Successfully sent to CRO Bot for meeting ${meetingId}`);
