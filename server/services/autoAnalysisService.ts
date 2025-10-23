@@ -374,8 +374,14 @@ export class AutoAnalysisService {
       }
 
       // Check if CRO Bot webhook was already sent for this meeting
-      const webhookLogs = meeting.webhookLogs as any;
-      if (webhookLogs?.croBot?.status === 'sent') {
+      const { webhookLogs } = await import('../../shared/schema');
+      const existingLogs = await db
+        .select()
+        .from(webhookLogs)
+        .where(eq(webhookLogs.meetingId, meetingId))
+        .limit(1);
+      
+      if (existingLogs.length > 0 && existingLogs[0].status === 'sent') {
         console.log(`[AutoAnalysis] CRO Bot webhook already sent for meeting ${meetingId}`);
         return;
       }
@@ -383,8 +389,7 @@ export class AutoAnalysisService {
       console.log(`🤖 [AutoAnalysis] Sending transcript to CRO Bot for meeting: ${meetingTitle} (ID: ${meetingId})`);
 
       // Import webhook service
-      const { WebhookService } = await import('./webhookService');
-      const webhookService = WebhookService.getInstance();
+      const { webhookService } = await import('./webhookService');
 
       // Send to CRO Bot
       const result = await webhookService.sendToCROBot(meeting, transcriptContent);
@@ -494,22 +499,23 @@ export class AutoAnalysisService {
       if (response.ok) {
         console.log(`✅ [AutoAnalysis] Successfully sent CRO Bot URL to GoHighLevel for meeting ${meeting.id}`);
         
-        // Update meeting webhook logs
-        const currentLogs = (meeting.webhookLogs as any) || {};
-        currentLogs.ghlCroBot = {
+        // Log GHL webhook send in webhookLogs table
+        const { webhookLogs } = await import('../../shared/schema');
+        await db.insert(webhookLogs).values({
+          meetingId: meeting.id,
+          webhookUrl: ghlWebhookUrl,
           status: 'sent',
-          sentAt: new Date().toISOString(),
-          chatUrl,
-          response: {
-            status: response.status,
-            statusText: response.statusText
-          }
-        };
-
-        await db
-          .update(meetings)
-          .set({ webhookLogs: currentLogs })
-          .where(eq(meetings.id, meeting.id));
+          requestPayload: payload,
+          responseStatus: response.status,
+          responseData: { 
+            statusText: response.statusText,
+            chatUrl,
+            platform: 'GHL_CRO_BOT'
+          },
+          error: null,
+          retryCount: 0,
+          sentAt: new Date()
+        });
       } else {
         console.error(`❌ [AutoAnalysis] Failed to send to GoHighLevel: ${response.status} ${response.statusText}`);
       }
