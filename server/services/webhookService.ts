@@ -333,7 +333,7 @@ export class WebhookService {
     }
     
     // Use sendToCROBot method which handles both CRO Bot and GHL forwarding
-    const result = await this.sendToCROBot(meeting);
+    const result = await this.sendToCROBot(meeting, host);
     
     if (result.success && result.webhookLogId) {
       // Get the webhook log to return
@@ -374,7 +374,7 @@ export class WebhookService {
     });
     
     // Use sendToCROBot method which handles both CRO Bot and GHL forwarding
-    const result = await this.sendToCROBot(meeting);
+    const result = await this.sendToCROBot(meeting, host);
     
     if (result.success && result.webhookLogId) {
       // Get the updated webhook log to return
@@ -397,7 +397,7 @@ export class WebhookService {
   /**
    * Send meeting transcript to CRO Bot
    */
-  async sendToCROBot(meeting: Meeting): Promise<{
+  async sendToCROBot(meeting: Meeting, host?: string): Promise<{
     success: boolean;
     chatUrl?: string;
     error?: string;
@@ -413,8 +413,10 @@ export class WebhookService {
       // Format the payload
       const payload = await this.formatMeetingPayload(meeting, transcript);
 
-      // Get CRO Bot webhook URL
-      const croWebhookUrl = config.webhooks.croBotWebhookUrl;
+      // Get CRO Bot webhook URL based on environment
+      const croWebhookUrl = this.getWebhookUrl(host);
+      console.log(`[WebhookService] Using CRO Bot URL for environment: ${croWebhookUrl}`);
+      
       if (!croWebhookUrl) {
         throw new Error('CRO_BOT_WEBHOOK_URL not configured');
       }
