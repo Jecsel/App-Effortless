@@ -323,7 +323,7 @@ export class WebhookService {
   }
   
   /**
-   * Send meeting transcript to webhook
+   * Send meeting transcript to webhook (uses sendToCROBot which includes GHL forwarding)
    */
   async sendMeetingToWebhook(meetingId: number, host?: string): Promise<WebhookLog> {
     // Get meeting and transcript
@@ -337,81 +337,24 @@ export class WebhookService {
       throw new Error(`Transcript for meeting ${meetingId} not found`);
     }
     
-    // Format the payload
-    const payload = await this.formatMeetingPayload(meeting, transcript);
+    // Use sendToCROBot method which handles both CRO Bot and GHL forwarding
+    const transcriptContent = transcript.rawText || transcript.content || '';
+    const result = await this.sendToCROBot(meeting, transcriptContent);
     
-    // Determine the webhook URL based on the host
-    const webhookUrl = this.getWebhookUrl(host);
-    
-    // Create initial log entry
-    const webhookLog = await storage.createWebhookLog({
-      meetingId: meetingId,
-      webhookUrl: webhookUrl,
-      requestPayload: payload,
-      status: 'pending',
-      retryCount: 0
-    } as InsertWebhookLog);
-    
-    try {
-      // Send the webhook
-      const startTime = new Date();
-      // Use longer timeout for development environment
-      const isDev = this.isDevelopmentHost(host);
-      const timeout = isDev ? 60000 : 30000; // 60s for dev, 30s for prod
-      console.log(`[WebhookService] Sending webhook with ${timeout/1000}s timeout to:`, webhookUrl);
-      
-      const response = await axios.post<WebhookResponse>(webhookUrl, payload, {
-        timeout: timeout,
-        headers: {
-          'Content-Type': 'application/json'
-        }
-      });
-      
-      // Update log with successful response
-      const updatedLog = await storage.updateWebhookLog(webhookLog.id, {
-        status: 'success',
-        statusCode: response.status,
-        responseData: response.data,
-        sentAt: startTime,
-        responseReceivedAt: new Date(),
-        updatedAt: new Date()
-      });
-      
-      console.log(`[WebhookService] Successfully sent meeting ${meetingId} to webhook. Conversation ID: ${response.data.conversationId}, Chat URL: ${response.data.chatUrl}`);
-      return updatedLog || webhookLog;
-      
-    } catch (error: any) {
-      // Determine error type for better messaging
-      let errorMessage = error.response?.data?.error || error.message || 'Unknown error';
-      const statusCode = error.response?.status;
-      
-      // Provide more specific error messages
-      if (error.code === 'ECONNABORTED' || errorMessage.includes('timeout')) {
-        const isDev = this.isDevelopmentHost(host);
-        errorMessage = `Request timeout after ${isDev ? 60 : 30} seconds. The CRO Bot may be processing the request slowly.`;
-        console.error('[WebhookService] Timeout sending to webhook:', webhookUrl);
-      } else if (error.code === 'ENOTFOUND' || error.code === 'ECONNREFUSED') {
-        errorMessage = `Cannot connect to CRO Bot at ${webhookUrl}. Please check if the service is running.`;
-        console.error('[WebhookService] Connection failed to webhook:', webhookUrl);
-      } else {
-        console.error(`[WebhookService] Failed to send meeting ${meetingId} to webhook:`, errorMessage);
+    if (result.success && result.webhookLogId) {
+      // Get the webhook log to return
+      const webhookLog = await storage.getWebhookLogById(result.webhookLogId);
+      if (webhookLog) {
+        return webhookLog;
       }
-      
-      const updatedLog = await storage.updateWebhookLog(webhookLog.id, {
-        status: 'failed',
-        statusCode: statusCode,
-        errorMessage: errorMessage,
-        responseData: error.response?.data,
-        sentAt: new Date(),
-        updatedAt: new Date()
-      });
-      
-      throw new Error(`Failed to send webhook: ${errorMessage}`);
     }
+    
+    // If sendToCROBot failed or we couldn't get the log, throw error
+    throw new Error(result.error || 'Failed to send webhook');
   }
   
   /**
-   * Retry a failed webhook
+   * Retry a failed webhook (uses sendToCROBot which includes GHL forwarding)
    */
   async retryWebhook(webhookLogId: number, host?: string): Promise<WebhookLog> {
     const webhookLog = await storage.getWebhookLogById(webhookLogId);
@@ -419,8 +362,20 @@ export class WebhookService {
       throw new Error(`Webhook log ${webhookLogId} not found`);
     }
     
-    if (webhookLog.status === 'success') {
+    if (webhookLog.status === 'success' || webhookLog.status === 'sent') {
       throw new Error('Cannot retry successful webhook');
+    }
+    
+    // Get the meeting to retry
+    const meeting = await storage.getMeetingById(webhookLog.meetingId);
+    if (!meeting) {
+      throw new Error(`Meeting ${webhookLog.meetingId} not found`);
+    }
+    
+    // Get transcript
+    const transcript = await storage.getTranscriptByMeetingId(meeting.id);
+    if (!transcript) {
+      throw new Error(`Transcript for meeting ${meeting.id} not found`);
     }
     
     // Update retry count
@@ -430,56 +385,26 @@ export class WebhookService {
       updatedAt: new Date()
     });
     
-    try {
-      // Resend the webhook
-      const startTime = new Date();
-      // Determine the webhook URL based on the host (may differ from original)
-      const webhookUrl = this.getWebhookUrl(host);
-      // Use longer timeout for development environment
-      const isDev = this.isDevelopmentHost(host);
-      const timeout = isDev ? 60000 : 30000; // 60s for dev, 30s for prod
-      console.log(`[WebhookService] Retrying webhook with ${timeout/1000}s timeout to:`, webhookUrl);
-      
-      const response = await axios.post<WebhookResponse>(
-        webhookUrl,
-        webhookLog.requestPayload,
-        {
-          timeout: timeout,
-          headers: {
-            'Content-Type': 'application/json'
-          }
-        }
-      );
-      
-      // Update log with successful response
-      const updatedLog = await storage.updateWebhookLog(webhookLogId, {
-        status: 'success',
-        statusCode: response.status,
-        responseData: response.data,
-        sentAt: startTime,
-        responseReceivedAt: new Date(),
-        updatedAt: new Date()
-      });
-      
-      console.log(`[WebhookService] Successfully retried webhook ${webhookLogId}. Conversation ID: ${response.data.conversationId}, Chat URL: ${response.data.chatUrl}`);
-      return updatedLog || webhookLog;
-      
-    } catch (error: any) {
-      // Update log with error
-      const errorMessage = error.response?.data?.error || error.message || 'Unknown error';
-      const statusCode = error.response?.status;
-      
-      const updatedLog = await storage.updateWebhookLog(webhookLogId, {
-        status: 'failed',
-        statusCode: statusCode,
-        errorMessage: errorMessage,
-        responseData: error.response?.data,
-        updatedAt: new Date()
-      });
-      
-      console.error(`[WebhookService] Failed to retry webhook ${webhookLogId}:`, errorMessage);
-      throw new Error(`Failed to retry webhook: ${errorMessage}`);
+    // Use sendToCROBot method which handles both CRO Bot and GHL forwarding
+    const transcriptContent = transcript.rawText || transcript.content || '';
+    const result = await this.sendToCROBot(meeting, transcriptContent);
+    
+    if (result.success && result.webhookLogId) {
+      // Get the updated webhook log to return
+      const updatedLog = await storage.getWebhookLogById(result.webhookLogId);
+      if (updatedLog) {
+        return updatedLog;
+      }
     }
+    
+    // If sendToCROBot failed, update the original log
+    await storage.updateWebhookLog(webhookLogId, {
+      status: 'failed',
+      errorMessage: result.error || 'Failed to retry webhook',
+      updatedAt: new Date()
+    });
+    
+    throw new Error(result.error || 'Failed to retry webhook');
   }
 
   /**
