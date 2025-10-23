@@ -326,20 +326,14 @@ export class WebhookService {
    * Send meeting transcript to webhook (uses sendToCROBot which includes GHL forwarding)
    */
   async sendMeetingToWebhook(meetingId: number, host?: string): Promise<WebhookLog> {
-    // Get meeting and transcript
+    // Get meeting
     const meeting = await storage.getMeetingById(meetingId);
     if (!meeting) {
       throw new Error(`Meeting ${meetingId} not found`);
     }
     
-    const transcript = await storage.getTranscriptByMeetingId(meetingId);
-    if (!transcript) {
-      throw new Error(`Transcript for meeting ${meetingId} not found`);
-    }
-    
     // Use sendToCROBot method which handles both CRO Bot and GHL forwarding
-    const transcriptContent = transcript.rawText || transcript.content || '';
-    const result = await this.sendToCROBot(meeting, transcriptContent);
+    const result = await this.sendToCROBot(meeting);
     
     if (result.success && result.webhookLogId) {
       // Get the webhook log to return
@@ -372,12 +366,6 @@ export class WebhookService {
       throw new Error(`Meeting ${webhookLog.meetingId} not found`);
     }
     
-    // Get transcript
-    const transcript = await storage.getTranscriptByMeetingId(meeting.id);
-    if (!transcript) {
-      throw new Error(`Transcript for meeting ${meeting.id} not found`);
-    }
-    
     // Update retry count
     await storage.updateWebhookLog(webhookLogId, {
       retryCount: (webhookLog.retryCount || 0) + 1,
@@ -386,8 +374,7 @@ export class WebhookService {
     });
     
     // Use sendToCROBot method which handles both CRO Bot and GHL forwarding
-    const transcriptContent = transcript.rawText || transcript.content || '';
-    const result = await this.sendToCROBot(meeting, transcriptContent);
+    const result = await this.sendToCROBot(meeting);
     
     if (result.success && result.webhookLogId) {
       // Get the updated webhook log to return
@@ -410,7 +397,7 @@ export class WebhookService {
   /**
    * Send meeting transcript to CRO Bot
    */
-  async sendToCROBot(meeting: Meeting, transcriptContent: string): Promise<{
+  async sendToCROBot(meeting: Meeting): Promise<{
     success: boolean;
     chatUrl?: string;
     error?: string;
