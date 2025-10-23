@@ -86,6 +86,15 @@ export const config = {
     tradievaAutomationEnabled: process.env.TRADIEVA_AUTOMATION_ENABLED !== 'false',
   },
 
+  // Webhook URLs
+  webhooks: {
+    // CRO Bot webhook URL for sending transcripts
+    croBotWebhookUrl: process.env.CRO_BOT_WEBHOOK_URL,
+    
+    // GoHighLevel webhook URL for sending CRO Bot chat URLs
+    ghlCroWebhookUrl: process.env.GHL_CRO_WEBHOOK_URL,
+  },
+
   // API keys validation - flexible database URLs
   requiredSecrets: [
     "ZOOM_ACCOUNT_ID",

@@ -506,15 +506,18 @@ export class AutoAnalysisService {
           webhookUrl: ghlWebhookUrl,
           status: 'sent',
           requestPayload: payload,
-          responseStatus: response.status,
+          statusCode: response.status,
           responseData: { 
             statusText: response.statusText,
             chatUrl,
             platform: 'GHL_CRO_BOT'
           },
-          error: null,
+          errorMessage: null,
           retryCount: 0,
-          sentAt: new Date()
+          sentAt: new Date(),
+          responseReceivedAt: new Date(),
+          createdAt: new Date(),
+          updatedAt: new Date()
         });
       } else {
         console.error(`❌ [AutoAnalysis] Failed to send to GoHighLevel: ${response.status} ${response.statusText}`);

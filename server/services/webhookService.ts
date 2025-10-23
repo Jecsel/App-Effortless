@@ -481,6 +481,199 @@ export class WebhookService {
       throw new Error(`Failed to retry webhook: ${errorMessage}`);
     }
   }
+
+  /**
+   * Send meeting transcript to CRO Bot
+   */
+  async sendToCROBot(meeting: Meeting, transcriptContent: string): Promise<{
+    success: boolean;
+    chatUrl?: string;
+    error?: string;
+    webhookLogId?: number;
+  }> {
+    try {
+      // Get transcript
+      const transcript = await storage.getTranscriptByMeetingId(meeting.id);
+      if (!transcript) {
+        throw new Error(`Transcript for meeting ${meeting.id} not found`);
+      }
+
+      // Format the payload
+      const payload = await this.formatMeetingPayload(meeting, transcript);
+
+      // Get CRO Bot webhook URL
+      const croWebhookUrl = config.webhooks.croBotWebhookUrl;
+      if (!croWebhookUrl) {
+        throw new Error('CRO_BOT_WEBHOOK_URL not configured');
+      }
+
+      // Create initial log entry
+      const webhookLog = await storage.createWebhookLog({
+        meetingId: meeting.id,
+        webhookUrl: croWebhookUrl,
+        requestPayload: payload,
+        status: 'pending',
+        retryCount: 0
+      } as InsertWebhookLog);
+
+      console.log(`[WebhookService] Sending to CRO Bot:`, {
+        meetingId: meeting.id,
+        meetingTitle: meeting.title,
+        webhookUrl: croWebhookUrl
+      });
+
+      // Send to CRO Bot
+      const response = await axios.post<WebhookResponse>(croWebhookUrl, payload, {
+        timeout: 60000, // 60 seconds timeout for CRO Bot processing
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+
+      // Update log with successful response
+      const updatedLog = await storage.updateWebhookLog(webhookLog.id, {
+        status: 'sent',
+        statusCode: response.status,
+        responseData: response.data,
+        sentAt: new Date(),
+        responseReceivedAt: new Date(),
+        updatedAt: new Date()
+      });
+
+      const chatUrl = response.data.chatUrl;
+      console.log(`✅ [WebhookService] CRO Bot success for meeting ${meeting.id}. Chat URL: ${chatUrl}`);
+
+      // If successful and we have a chat URL, forward to GoHighLevel
+      if (chatUrl && config.webhooks.ghlCroWebhookUrl) {
+        console.log(`📤 [WebhookService] Forwarding CRO Bot URL to GoHighLevel...`);
+        await this.sendCROBotUrlToGHL(meeting, chatUrl);
+      }
+
+      return {
+        success: true,
+        chatUrl: chatUrl,
+        webhookLogId: webhookLog.id
+      };
+
+    } catch (error: any) {
+      console.error(`[WebhookService] Error sending to CRO Bot:`, error.message);
+      
+      // Update log with error if we have one
+      if (error.webhookLogId) {
+        await storage.updateWebhookLog(error.webhookLogId, {
+          status: 'failed',
+          statusCode: error.response?.status,
+          errorMessage: error.message,
+          responseData: error.response?.data,
+          updatedAt: new Date()
+        });
+      }
+
+      return {
+        success: false,
+        error: error.message
+      };
+    }
+  }
+
+  /**
+   * Send CRO Bot chat URL to GoHighLevel webhook
+   */
+  private async sendCROBotUrlToGHL(meeting: Meeting, chatUrl: string): Promise<void> {
+    try {
+      const ghlWebhookUrl = config.webhooks.ghlCroWebhookUrl;
+      if (!ghlWebhookUrl) {
+        console.log(`[WebhookService] GHL_CRO_WEBHOOK_URL not configured, skipping GHL notification`);
+        return;
+      }
+
+      // Get client information from meeting
+      let clientName = 'Unknown';
+      let clientEmail = 'unknown@example.com';
+      let clientPhone = '+1-000-000-0000';
+      let ghlContactId = '';
+
+      // Try to get participant info
+      const participants = meeting.participants as Array<{name: string; email?: string}>;
+      if (participants && participants.length > 0) {
+        const participant = participants[0];
+        if (participant.name) clientName = participant.name;
+        if (participant.email) clientEmail = participant.email;
+      }
+
+      // Try to get GHL contact info
+      if (meeting.ghlContactId) {
+        const ghlContact = await storage.getGhlContactById(meeting.ghlContactId);
+        if (ghlContact) {
+          ghlContactId = ghlContact.ghlContactId;
+          if (ghlContact.firstName || ghlContact.lastName) {
+            clientName = `${ghlContact.firstName || ''} ${ghlContact.lastName || ''}`.trim();
+          }
+          if (ghlContact.email) clientEmail = ghlContact.email;
+          if (ghlContact.phone) clientPhone = ghlContact.phone;
+        }
+      }
+
+      // Prepare webhook payload (similar to EVA analysis URL structure)
+      const payload = {
+        url: chatUrl,
+        token: `cro_${meeting.id}`,
+        mode: 'cro_bot',
+        expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(), // 30 days
+        updated_date: new Date().toISOString(),
+        full_name: clientName,
+        first_name: clientName.split(' ')[0] || '',
+        last_name: clientName.split(' ').slice(1).join(' ') || '',
+        client_name: clientName,
+        email: clientEmail,
+        phone: clientPhone,
+        ghl_contact_id: ghlContactId,
+        id: ghlContactId || `meeting_${meeting.id}`,
+        meeting_id: meeting.id,
+        meeting_title: meeting.title,
+        meeting_start_time: meeting.startTime?.toISOString(),
+        meeting_duration: meeting.duration || 0,
+        meeting_participants: participants || [],
+        platform: 'CRO_BOT',
+        webhook_triggered_at: new Date().toISOString(),
+        source: 'cro_bot_chat_created'
+      };
+
+      // Send to GoHighLevel webhook
+      const response = await axios.post(ghlWebhookUrl, payload, {
+        timeout: 30000,
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': 'EVA-Platform/1.0'
+        }
+      });
+
+      if (response.status === 200 || response.status === 201) {
+        console.log(`✅ [WebhookService] Successfully sent CRO Bot URL to GoHighLevel for meeting ${meeting.id}`);
+        
+        // Log GHL webhook send
+        await storage.createWebhookLog({
+          meetingId: meeting.id,
+          webhookUrl: ghlWebhookUrl,
+          requestPayload: payload,
+          status: 'sent',
+          statusCode: response.status,
+          responseData: { 
+            statusText: response.statusText,
+            chatUrl,
+            platform: 'GHL_CRO_BOT'
+          },
+          sentAt: new Date(),
+          responseReceivedAt: new Date(),
+          retryCount: 0
+        } as InsertWebhookLog);
+      } else {
+        console.error(`❌ [WebhookService] Failed to send to GoHighLevel: ${response.status} ${response.statusText}`);
+      }
+    } catch (error: any) {
+      console.error(`[WebhookService] Error sending CRO Bot URL to GoHighLevel:`, error.message);
+    }
+  }
 }
 
 // Export singleton instance
