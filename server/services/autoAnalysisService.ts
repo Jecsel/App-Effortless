@@ -10,6 +10,7 @@ import {
 } from '../../shared/schema';
 import { eq } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
+import { config } from '../config/environment';
 
 interface AutoAnalysisJob {
   id: string;
@@ -24,11 +25,11 @@ export class AutoAnalysisService {
   private static instance: AutoAnalysisService;
   private jobs: Map<number, AutoAnalysisJob> = new Map(); // Keyed by meetingId for deduplication
   
-  // Feature flag - enabled by default
-  private autoAnalysisEnabled = process.env.AUTO_ANALYSIS_ENABLED !== 'false';
+  // Feature flag from centralized config
+  private autoAnalysisEnabled = config.features.autoAnalysisEnabled;
 
   private constructor() {
-    console.log('🚀 Auto-Analysis Service initialized (enabled by default)');
+    console.log(`🚀 Auto-Analysis Service initialized (enabled: ${this.autoAnalysisEnabled})`);
   }
 
   static getInstance(): AutoAnalysisService {
@@ -124,7 +125,7 @@ export class AutoAnalysisService {
 
       // Skip TradieVA sessions if new automation system is enabled
       // This prevents duplicate processing between old and new systems
-      if (process.env.TRADIEVA_AUTOMATION_ENABLED !== 'false') {
+      if (config.features.tradievaAutomationEnabled) {
         // Check if this is a TradieVA Strategy Session
         const { ZoomAutomationIntegration } = await import('./zoomAutomationIntegration');
         if (ZoomAutomationIntegration.isTradiVASession(meeting.title)) {

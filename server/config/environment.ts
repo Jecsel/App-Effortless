@@ -74,6 +74,18 @@ export const config = {
   // Port configuration
   port: parseInt(process.env.PORT || "5000", 10),
 
+  // Feature flags
+  features: {
+    // Auto-analysis: Automatically analyze meetings when transcripts are downloaded
+    // Default: enabled (true)
+    // Set to 'false' to disable automatic analysis
+    autoAnalysisEnabled: process.env.AUTO_ANALYSIS_ENABLED !== 'false',
+    
+    // TradieVA automation: Handle TradieVA sessions through BullMQ automation
+    // Default: enabled (true)
+    tradievaAutomationEnabled: process.env.TRADIEVA_AUTOMATION_ENABLED !== 'false',
+  },
+
   // API keys validation - flexible database URLs
   requiredSecrets: [
     "ZOOM_ACCOUNT_ID",
