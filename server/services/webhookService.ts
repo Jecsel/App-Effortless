@@ -584,20 +584,31 @@ export class WebhookService {
       let clientPhone = '+1-000-000-0000';
       let ghlContactId = '';
 
-      // Try to get participant info
+      // PRIORITY 0: Extract client name from meeting title (most reliable for client names)
+      const extractedClientName = this.extractClientNameFromTitle(meeting.title);
+      if (extractedClientName) {
+        clientName = extractedClientName;
+        console.log(`[WebhookService] sendCROBotUrlToGHL: Using extracted client name from title: "${extractedClientName}"`);
+      }
+
+      // Try to get participant info (for email and other details, but not override name if we have title name)
       const participants = meeting.participants as Array<{name: string; email?: string}>;
       if (participants && participants.length > 0) {
         const participant = participants[0];
-        if (participant.name) clientName = participant.name;
+        // Only use participant name if we didn't extract one from title
+        if (clientName === 'Unknown' && participant.name) {
+          clientName = participant.name;
+        }
         if (participant.email) clientEmail = participant.email;
       }
 
-      // Try to get GHL contact info
+      // Try to get GHL contact info (for email/phone but not name if we have title name)
       if (meeting.ghlContactId) {
         const ghlContact = await storage.getGhlContactById(meeting.ghlContactId);
         if (ghlContact) {
           ghlContactId = ghlContact.ghlContactId;
-          if (ghlContact.firstName || ghlContact.lastName) {
+          // Only use contact name if we didn't extract one from title
+          if (clientName === 'Unknown' && (ghlContact.firstName || ghlContact.lastName)) {
             clientName = `${ghlContact.firstName || ''} ${ghlContact.lastName || ''}`.trim();
           }
           if (ghlContact.email) clientEmail = ghlContact.email;
