@@ -173,70 +173,7 @@ export class AutoMatcher {
       }
     }
 
-    // Strategy 2A: Direct title-to-name matching (85% confidence - bypasses calendar API issues)
-    if (meeting.title) {
-      try {
-        const directTitleMatch = await this.findContactByDirectTitleMatch(meeting.title);
-        if (directTitleMatch) {
-          const success = await this.createMeetingLink(
-            meeting.id,
-            directTitleMatch.id,
-            'participant',
-            85,
-            'title_direct'
-          );
-          
-          if (success) {
-            SharedAnalysisLogger.info(`📝 Direct title match found: "${meeting.title}" -> ${directTitleMatch.firstName} ${directTitleMatch.lastName} (85% confidence)`);
-            return {
-              success: true,
-              contactId: directTitleMatch.id,
-              confidenceScore: 85,
-              matchMethod: 'title_direct'
-            };
-          }
-        }
-      } catch (error) {
-        SharedAnalysisLogger.error(`❌ Error in direct title matching for "${meeting.title}":`, error?.message || error);
-      }
-    }
-
-    // Strategy 2B: Title + Calendar matching (85% confidence - high reliability)
-    if (meeting.title && meeting.startTime) {
-      try {
-        const titleMatch = await ghlService.findContactByTitleMatch(
-          meeting.title,
-          new Date(meeting.startTime),
-          new Date(meeting.endTime || meeting.startTime)
-        );
-        
-        if (titleMatch.success && titleMatch.contact) {
-          const success = await this.createMeetingLink(
-            meeting.id,
-            parseInt(titleMatch.contact.id),
-            'participant',
-            titleMatch.confidence,
-            'title_calendar'
-          );
-          
-          if (success) {
-            SharedAnalysisLogger.info(`📅 Title+Calendar match found: ${meeting.title} -> ${titleMatch.contact.email} (${titleMatch.confidence}% confidence)`);
-            return {
-              success: true,
-              contactId: parseInt(titleMatch.contact.id),
-              confidenceScore: titleMatch.confidence,
-              matchMethod: 'title_calendar'
-            };
-          }
-        } else if (titleMatch && titleMatch.message && !titleMatch.message.includes('No matching calendar appointments')) {
-          SharedAnalysisLogger.info(`📅 Title matching attempted for "${meeting.title}": ${titleMatch.message}`);
-        }
-      } catch (error) {
-        SharedAnalysisLogger.error(`❌ Error in title+calendar matching for "${meeting.title}":`, error?.message || error);
-      }
-    }
-
-    // Strategy 3: Phone matching (85% confidence - tertiary)
+    // Strategy 2: Phone matching (85% confidence - secondary)
     for (const participant of meeting.participants) {
       if (participant.phone && participant.phone.length >= 10) {
         try {
@@ -266,7 +203,7 @@ export class AutoMatcher {
       }
     }
 
-    // Strategy 4: Name matching (70% confidence - final fallback)
+    // Strategy 3: Participant name matching (75% confidence - uses actual participant data)
     for (const participant of meeting.participants) {
       if (participant.name && participant.name.length >= 3) {
         try {
@@ -276,27 +213,109 @@ export class AutoMatcher {
               meeting.id,
               nameMatch.id,
               'participant',
-              70,
-              'name'
+              75,  // Higher confidence than title matching since it's from actual participant data
+              'participant_name'
             );
             
             if (success) {
+              SharedAnalysisLogger.info(`👤 Participant name match found: "${participant.name}" -> ${nameMatch.firstName} ${nameMatch.lastName} (75% confidence)`);
               return {
                 success: true,
                 contactId: nameMatch.id,
-                confidenceScore: 70,
-                matchMethod: 'name'
+                confidenceScore: 75,
+                matchMethod: 'participant_name'
               };
             }
           }
         } catch (error) {
-          SharedAnalysisLogger.error(`Error matching name ${participant.name}:`, error);
+          SharedAnalysisLogger.error(`Error matching participant name ${participant.name}:`, error);
           continue;
         }
       }
     }
 
-    return { success: false, error: 'No matching contacts found using email, title+calendar, phone, or name strategies' };
+    // Strategy 4: Direct title-to-name matching (65% confidence - lower priority than participant data)
+    if (meeting.title) {
+      try {
+        const directTitleMatch = await this.findContactByDirectTitleMatch(meeting.title);
+        if (directTitleMatch) {
+          // Check if the name from title conflicts with participant names
+          const titleName = `${directTitleMatch.firstName || ''} ${directTitleMatch.lastName || ''}`.trim().toLowerCase();
+          let conflictWithParticipants = false;
+          
+          for (const participant of meeting.participants) {
+            if (participant.name) {
+              const participantNameLower = participant.name.toLowerCase();
+              // If participant name is substantially different from title name, skip title matching
+              if (participantNameLower.length > 3 && !participantNameLower.includes(titleName) && !titleName.includes(participantNameLower)) {
+                SharedAnalysisLogger.info(`⚠️ Title name "${titleName}" conflicts with participant "${participant.name}", skipping title match`);
+                conflictWithParticipants = true;
+                break;
+              }
+            }
+          }
+          
+          if (!conflictWithParticipants) {
+            const success = await this.createMeetingLink(
+              meeting.id,
+              directTitleMatch.id,
+              'participant',
+              65,  // Lower confidence since title may be unreliable
+              'title_direct'
+            );
+            
+            if (success) {
+              SharedAnalysisLogger.info(`📝 Direct title match found: "${meeting.title}" -> ${directTitleMatch.firstName} ${directTitleMatch.lastName} (65% confidence)`);
+              return {
+                success: true,
+                contactId: directTitleMatch.id,
+                confidenceScore: 65,
+                matchMethod: 'title_direct'
+              };
+            }
+          }
+        }
+      } catch (error) {
+        SharedAnalysisLogger.error(`❌ Error in direct title matching for "${meeting.title}":`, error?.message || error);
+      }
+    }
+
+    // Strategy 5: Title + Calendar matching (70% confidence - calendar validation helps)
+    if (meeting.title && meeting.startTime) {
+      try {
+        const titleMatch = await ghlService.findContactByTitleMatch(
+          meeting.title,
+          new Date(meeting.startTime),
+          new Date(meeting.endTime || meeting.startTime)
+        );
+        
+        if (titleMatch.success && titleMatch.contact) {
+          const success = await this.createMeetingLink(
+            meeting.id,
+            parseInt(titleMatch.contact.id),
+            'participant',
+            Math.min(titleMatch.confidence, 70),  // Cap at 70% for title-based matching
+            'title_calendar'
+          );
+          
+          if (success) {
+            SharedAnalysisLogger.info(`📅 Title+Calendar match found: ${meeting.title} -> ${titleMatch.contact.email} (${Math.min(titleMatch.confidence, 70)}% confidence)`);
+            return {
+              success: true,
+              contactId: parseInt(titleMatch.contact.id),
+              confidenceScore: Math.min(titleMatch.confidence, 70),
+              matchMethod: 'title_calendar'
+            };
+          }
+        } else if (titleMatch && titleMatch.message && !titleMatch.message.includes('No matching calendar appointments')) {
+          SharedAnalysisLogger.info(`📅 Title matching attempted for "${meeting.title}": ${titleMatch.message}`);
+        }
+      } catch (error) {
+        SharedAnalysisLogger.error(`❌ Error in title+calendar matching for "${meeting.title}":`, error?.message || error);
+      }
+    }
+
+    return { success: false, error: 'No matching contacts found using email, phone, participant names, or title strategies' };
   }
 
   /**
