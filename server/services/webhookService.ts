@@ -60,6 +60,13 @@ export class WebhookService {
     let clientMobile = '+1-000-000-0000'; // Default phone
     let ghlContactId: string | undefined;
     
+    // PRIORITY 0: Extract client name from meeting title (most reliable for client names)
+    const extractedClientName = this.extractClientNameFromTitle(meeting.title);
+    if (extractedClientName) {
+      clientName = extractedClientName;
+      console.log(`[WebhookService] Extracted client name from title: "${extractedClientName}"`);
+    }
+    
     console.log(`[WebhookService] Starting client identification for meeting ${meeting.id}`);
     
     // AUTO-MATCH CHECK: If no meeting_client_links exist, try auto-matching first
@@ -96,8 +103,8 @@ export class WebhookService {
       console.error(`[WebhookService] Error checking for client links:`, error);
     }
     
-    // PRIORITY 1: Use meetingClientLinks table to find the best matching contact
-    // This is the same approach used by the interactive workflow
+    // PRIORITY 1: Use meetingClientLinks table for contact ID and contact details (but NOT for name if we have title name)
+    // Keep the title-extracted name as primary source for client names
     try {
       const { db } = await import('../db');
       const { eq, desc, sql } = await import('drizzle-orm');
@@ -127,7 +134,13 @@ export class WebhookService {
         });
         
         ghlContactId = contact.ghlContactId;
-        clientName = `${contact.firstName || ''} ${contact.lastName || ''}`.trim() || 'Unknown';
+        
+        // Only use contact name if we didn't extract one from the title
+        if (clientName === 'Unknown' && (contact.firstName || contact.lastName)) {
+          clientName = `${contact.firstName || ''} ${contact.lastName || ''}`.trim() || 'Unknown';
+          console.log(`[WebhookService] Using contact name as fallback: "${clientName}"`);
+        }
+        
         if (contact.email) {
           clientEmail = contact.email;
         }
@@ -488,6 +501,70 @@ export class WebhookService {
         error: error.message
       };
     }
+  }
+
+  /**
+   * Extract client name from meeting title using common patterns
+   */
+  private extractClientNameFromTitle(title: string): string | null {
+    if (!title) return null;
+    
+    // Common patterns for extracting client names from meeting titles
+    const patterns = [
+      // "Michael Hill Client | Recruitment Interview" -> "Michael Hill"
+      /^(.+?)\s+Client\s*\|/i,
+      
+      // "TradieVA Strategy Session - Michael Hill" -> "Michael Hill"
+      /TradieVA.*?[-–]\s*(.+?)$/i,
+      
+      // "TradieVA Kick-off / JD creation - Michael Hill" -> "Michael Hill"
+      /[-–]\s*([^-–]+?)$/i,
+      
+      // "Michael Leslie - Talent Strategy Session" -> "Michael Leslie"
+      /^(.+?)\s*[-–]\s*(?:Talent|Strategy|Interview|Session|Meeting)/i,
+      
+      // "John Michael Bait-It TradieVA interview" -> "John Michael Bait-It"
+      /^(.+?)\s+TradieVA\s+/i,
+      
+      // "5. TradieVA - Bottleneck Breakthrough - Michael Carroll" -> "Michael Carroll"
+      /\d+\.\s*TradieVA.*?[-–]\s*[^-–]+?[-–]\s*(.+?)$/i,
+      
+      // "Tradie VA Interview (US) - Michael Spencer" -> "Michael Spencer"
+      /Tradie\s*VA\s+Interview.*?[-–]\s*(.+?)$/i,
+      
+      // "(Website)" or "(not synced)" patterns - clean these up
+      /^(.+?)\s*\([^)]+\)\s*$/,
+    ];
+    
+    for (const pattern of patterns) {
+      const match = title.match(pattern);
+      if (match && match[1]) {
+        // Clean up the extracted name
+        let name = match[1].trim();
+        
+        // Remove any trailing parenthetical content
+        name = name.replace(/\s*\([^)]+\)\s*$/, '').trim();
+        
+        // Remove common prefixes like numbers
+        name = name.replace(/^\d+\.\s*/, '').trim();
+        
+        // Skip if it looks like a generic title component
+        const skipWords = ['TradieVA', 'Tradie VA', 'Interview', 'Session', 'Meeting', 'Strategy', 'Kick-off'];
+        if (skipWords.some(word => name.toLowerCase() === word.toLowerCase())) {
+          continue;
+        }
+        
+        // Return the cleaned name if it seems valid
+        if (name.length > 2 && name.split(' ').length <= 5) {
+          console.log(`[WebhookService] Extracted name "${name}" from title "${title}" using pattern ${pattern}`);
+          return name;
+        }
+      }
+    }
+    
+    // If no pattern matched, return null
+    console.log(`[WebhookService] Could not extract client name from title: "${title}"`);
+    return null;
   }
 
   /**
