@@ -100,3 +100,6 @@ args = "npm run dev"
 waitForPort = 5000
 
 [agent]
+
+[objectStorage]
+defaultBucketID = "replit-objstore-80a28566-3ff4-459c-9021-e8d61b01aec2"

@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZoomScript Analytics - Sales Call Intelligence</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        'roboto': ['Roboto', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#1976D2',
+                        'primary-dark': '#1565C0',
+                        secondary: '#424242',
+                        surface: '#FAFAFA',
+                        success: '#4CAF50',
+                        warning: '#FF9800',
+                        error: '#F44336',
+                    },
+                    boxShadow: {
+                        'material-1': '0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.24)',
+                        'material-2': '0 3px 6px rgba(0,0,0,0.16), 0 3px 6px rgba(0,0,0,0.23)',
+                        'material-3': '0 10px 20px rgba(0,0,0,0.19), 0 6px 6px rgba(0,0,0,0.23)',
+                    }
+                }
+            }
+        };
+    </script>
+</head>
+<body class="font-roboto bg-surface text-gray-900">
+    <!-- @COMPONENT: AppHeader -->
+    <header class="bg-white shadow-material-1 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-4">
+                    <div class="flex items-center space-x-2">
+                        <div class="w-8 h-8 bg-primary rounded flex items-center justify-center">
+                            <span class="material-icons text-white text-sm">analytics</span>
+                        </div>
+                        <h1 class="text-xl font-medium text-gray-900">ZoomScript Analytics</h1>
+                    </div>
+                    <nav class="hidden md:flex space-x-8">
+                        <a href="#dashboard" class="text-primary font-medium border-b-2 border-primary pb-4">Dashboard</a>
+                        <a href="#meetings" class="text-gray-700 hover:text-primary transition-colors pb-4">Meetings</a>
+                        <a href="#analytics" class="text-gray-700 hover:text-primary transition-colors pb-4">Analytics</a>
+                        <a href="#setup" class="text-gray-700 hover:text-primary transition-colors pb-4">Setup</a>
+                    </nav>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <!-- @STATE: user:object -->
+                    <div class="flex items-center space-x-2" data-bind="user">
+                        <img src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=32&h=32" alt="User avatar" class="w-8 h-8 rounded-full" data-mock-image="true" />
+                        <span class="text-sm text-gray-700" data-mock="true">John Sales</span>
+                    </div>
+                    <button class="material-icons text-gray-600 hover:text-gray-900" data-event="click:handleLogout">
+                        logout
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+    <!-- @END_COMPONENT: AppHeader -->
+
+    <!-- @COMPONENT: MainContent -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- Dashboard Overview -->
+        <!-- @COMPONENT: DashboardStats -->
+        <section class="mb-8">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div class="bg-white rounded-lg shadow-material-1 p-6">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0">
+                            <div class="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
+                                <span class="material-icons text-primary text-sm">call</span>
+                            </div>
+                        </div>
+                        <div class="ml-4">
+                            <p class="text-sm font-medium text-gray-500">Total Calls</p>
+                            <p class="text-2xl font-semibold text-gray-900" data-bind="stats.totalCalls" data-mock="true">247</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow-material-1 p-6">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0">
+                            <div class="w-8 h-8 bg-success/10 rounded-lg flex items-center justify-center">
+                                <span class="material-icons text-success text-sm">trending_up</span>
+                            </div>
+                        </div>
+                        <div class="ml-4">
+                            <p class="text-sm font-medium text-gray-500">Avg. Talk Ratio</p>
+                            <p class="text-2xl font-semibold text-gray-900" data-bind="stats.avgTalkRatio" data-mock="true">68%</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow-material-1 p-6">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0">
+                            <div class="w-8 h-8 bg-warning/10 rounded-lg flex items-center justify-center">
+                                <span class="material-icons text-warning text-sm">sentiment_satisfied</span>
+                            </div>
+                        </div>
+                        <div class="ml-4">
+                            <p class="text-sm font-medium text-gray-500">Avg. Sentiment</p>
+                            <p class="text-2xl font-semibold text-gray-900" data-bind="stats.avgSentiment" data-mock="true">7.2</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow-material-1 p-6">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0">
+                            <div class="w-8 h-8 bg-error/10 rounded-lg flex items-center justify-center">
+                                <span class="material-icons text-error text-sm">schedule</span>
+                            </div>
+                        </div>
+                        <div class="ml-4">
+                            <p class="text-sm font-medium text-gray-500">Avg. Duration</p>
+                            <p class="text-2xl font-semibold text-gray-900" data-bind="stats.avgDuration" data-mock="true">34m</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <!-- @END_COMPONENT: DashboardStats -->
+
+        <!-- Recent Meetings Section -->
+        <!-- @COMPONENT: RecentMeetings -->
+        <section class="mb-8">
+            <div class="bg-white rounded-lg shadow-material-1">
+                <div class="px-6 py-4 border-b border-gray-200">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-lg font-medium text-gray-900">Recent Meetings</h2>
+                        <div class="flex items-center space-x-4">
+                            <div class="relative">
+                                <input type="text" placeholder="Search meetings..." class="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-sm" data-event="input:handleSearch" />
+                                <span class="material-icons absolute left-3 top-2.5 text-gray-400 text-sm">search</span>
+                            </div>
+                            <select class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-sm" data-event="change:handleFilter">
+                                <option value="all">All Types</option>
+                                <option value="sales">Sales Calls</option>
+                                <option value="demo">Product Demos</option>
+                                <option value="internal">Internal Meetings</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="overflow-x-auto">
+                    <!-- @MAP: meetings.map(meeting => ( -->
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Meeting</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date & Time</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Duration</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Participants</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+                            <tr class="hover:bg-gray-50" data-mock="true">
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="flex items-center">
+                                        <div class="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center mr-3">
+                                            <span class="material-icons text-primary text-sm">videocam</span>
+                                        </div>
+                                        <div>
+                                            <div class="text-sm font-medium text-gray-900">Sales Discovery Call - Acme Corp</div>
+                                            <div class="text-sm text-gray-500">ID: 12345678901</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="text-sm text-gray-900">Dec 15, 2024</div>
+                                    <div class="text-sm text-gray-500">2:30 PM EST</div>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">45m 23s</td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="flex -space-x-2">
+                                        <!-- Professional headshot of a businessman in a suit -->
+                                        <img class="inline-block h-8 w-8 rounded-full ring-2 ring-white" src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=32&h=32" alt="Participant 1" data-mock-image="true" />
+                                        <!-- Professional headshot of a businesswoman -->
+                                        <img class="inline-block h-8 w-8 rounded-full ring-2 ring-white" src="https://pixabay.com/get/gd5cbf214eddddb7283da8eafcd15a9f944e6419f60aa712bfb8437859d54cbe7c5eafc8650008db7cf45ea9abb7b21e16e2ccc342cd9c9ad722f32a862d8dd1b_1280.jpg" alt="Participant 2" data-mock-image="true" />
+                                        <div class="inline-flex items-center justify-center h-8 w-8 rounded-full bg-gray-500 ring-2 ring-white">
+                                            <span class="text-xs font-medium text-white">+2</span>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success/10 text-success">
+                                        Analyzed
+                                    </span>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
+                                    <button class="text-primary hover:text-primary-dark" data-event="click:viewTranscript">View</button>
+                                    <button class="text-gray-600 hover:text-gray-900" data-event="click:downloadTranscript">Download</button>
+                                </td>
+                            </tr>
+                            
+                            <tr class="hover:bg-gray-50" data-mock="true">
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="flex items-center">
+                                        <div class="w-8 h-8 bg-warning/10 rounded-lg flex items-center justify-center mr-3">
+                                            <span class="material-icons text-warning text-sm">videocam</span>
+                                        </div>
+                                        <div>
+                                            <div class="text-sm font-medium text-gray-900">Product Demo - TechStart Inc</div>
+                                            <div class="text-sm text-gray-500">ID: 12345678902</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="text-sm text-gray-900">Dec 14, 2024</div>
+                                    <div class="text-sm text-gray-500">10:00 AM EST</div>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">32m 15s</td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="flex -space-x-2">
+                                        <!-- Professional headshot of a young professional -->
+                                        <img class="inline-block h-8 w-8 rounded-full ring-2 ring-white" src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=32&h=32" alt="Participant 1" data-mock-image="true" />
+                                        <!-- Professional headshot of a female executive -->
+                                        <img class="inline-block h-8 w-8 rounded-full ring-2 ring-white" src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=32&h=32" alt="Participant 2" data-mock-image="true" />
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-warning/10 text-warning">
+                                        Processing
+                                    </span>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
+                                    <button class="text-gray-400 cursor-not-allowed">View</button>
+                                    <button class="text-gray-400 cursor-not-allowed">Download</button>
+                                </td>
+                            </tr>
+                            
+                            <tr class="hover:bg-gray-50" data-mock="true">
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="flex items-center">
+                                        <div class="w-8 h-8 bg-success/10 rounded-lg flex items-center justify-center mr-3">
+                                            <span class="material-icons text-success text-sm">videocam</span>
+                                        </div>
+                                        <div>
+                                            <div class="text-sm font-medium text-gray-900">Follow-up Call - GlobalTech Solutions</div>
+                                            <div class="text-sm text-gray-500">ID: 12345678903</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="text-sm text-gray-900">Dec 13, 2024</div>
+                                    <div class="text-sm text-gray-500">3:45 PM EST</div>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">28m 42s</td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <div class="flex -space-x-2">
+                                        <!-- Professional headshot of a middle-aged businessman -->
+                                        <img class="inline-block h-8 w-8 rounded-full ring-2 ring-white" src="https://images.unsplash.com/photo-1560250097-0b93528c311a?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=32&h=32" alt="Participant 1" data-mock-image="true" />
+                                        <!-- Professional headshot of a businesswoman with glasses -->
+                                        <img class="inline-block h-8 w-8 rounded-full ring-2 ring-white" src="https://images.unsplash.com/photo-1551836022-deb4988cc6c0?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=32&h=32" alt="Participant 2" data-mock-image="true" />
+                                        <div class="inline-flex items-center justify-center h-8 w-8 rounded-full bg-gray-500 ring-2 ring-white">
+                                            <span class="text-xs font-medium text-white">+1</span>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success/10 text-success">
+                                        Analyzed
+                                    </span>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
+                                    <button class="text-primary hover:text-primary-dark" data-event="click:viewTranscript">View</button>
+                                    <button class="text-gray-600 hover:text-gray-900" data-event="click:downloadTranscript">Download</button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <!-- @END_MAP )) -->
+                </div>
+                
+                <div class="px-6 py-4 border-t border-gray-200">
+                    <div class="flex items-center justify-between">
+                        <p class="text-sm text-gray-700" data-mock="true">Showing <span class="font-medium">1</span> to <span class="font-medium">3</span> of <span class="font-medium">24</span> meetings</p>
+                        <div class="flex space-x-2">
+                            <button class="px-3 py-1 border border-gray-300 rounded text-sm text-gray-500 cursor-not-allowed">Previous</button>
+                            <button class="px-3 py-1 bg-primary text-white rounded text-sm">1</button>
+                            <button class="px-3 py-1 border border-gray-300 rounded text-sm text-gray-700 hover:bg-gray-50">2</button>
+                            <button class="px-3 py-1 border border-gray-300 rounded text-sm text-gray-700 hover:bg-gray-50">3</button>
+                            <button class="px-3 py-1 border border-gray-300 rounded text-sm text-gray-700 hover:bg-gray-50">Next</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <!-- @END_COMPONENT: RecentMeetings -->
+
+        <!-- Call Analytics Section -->
+        <!-- @COMPONENT: CallAnalytics -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+            <!-- Talk Time Analysis -->
+            <div class="bg-white rounded-lg shadow-material-1 p-6">
+                <div class="flex items-center justify-between mb-6">
+                    <h3 class="text-lg font-medium text-gray-900">Talk Time Analysis</h3>
+                    <select class="px-3 py-1 border border-gray-300 rounded text-sm" data-event="change:handlePeriodChange">
+                        <option value="week">Last 7 Days</option>
+                        <option value="month">Last 30 Days</option>
+                        <option value="quarter">Last 90 Days</option>
+                    </select>
+                </div>
+                
+                <!-- Simple Bar Chart Representation -->
+                <div class="space-y-4" data-mock="true">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm text-gray-600">You</span>
+                        <div class="flex-1 mx-4">
+                            <div class="w-full bg-gray-200 rounded-full h-2">
+                                <div class="bg-primary h-2 rounded-full" style="width: 35%"></div>
+                            </div>
+                        </div>
+                        <span class="text-sm font-medium text-gray-900">35%</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm text-gray-600">Customer</span>
+                        <div class="flex-1 mx-4">
+                            <div class="w-full bg-gray-200 rounded-full h-2">
+                                <div class="bg-success h-2 rounded-full" style="width: 65%"></div>
+                            </div>
+                        </div>
+                        <span class="text-sm font-medium text-gray-900">65%</span>
+                    </div>
+                </div>
+                
+                <div class="mt-6 p-4 bg-gray-50 rounded-lg">
+                    <div class="flex items-center">
+                        <span class="material-icons text-success mr-2">thumb_up</span>
+                        <div>
+                            <p class="text-sm font-medium text-gray-900">Great listening ratio!</p>
+                            <p class="text-xs text-gray-600">Customers spoke 65% of the time on average</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Sentiment Trends -->
+            <div class="bg-white rounded-lg shadow-material-1 p-6">
+                <div class="flex items-center justify-between mb-6">
+                    <h3 class="text-lg font-medium text-gray-900">Sentiment Trends</h3>
+                    <div class="flex space-x-2">
+                        <div class="flex items-center">
+                            <div class="w-3 h-3 bg-success rounded-full mr-2"></div>
+                            <span class="text-xs text-gray-600">Positive</span>
+                        </div>
+                        <div class="flex items-center">
+                            <div class="w-3 h-3 bg-warning rounded-full mr-2"></div>
+                            <span class="text-xs text-gray-600">Neutral</span>
+                        </div>
+                        <div class="flex items-center">
+                            <div class="w-3 h-3 bg-error rounded-full mr-2"></div>
+                            <span class="text-xs text-gray-600">Negative</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Simple Line Chart Representation -->
+                <div class="h-40 flex items-end justify-between space-x-2" data-mock="true">
+                    <div class="flex flex-col items-center">
+                        <div class="w-6 bg-success rounded-t" style="height: 60px;"></div>
+                        <span class="text-xs text-gray-600 mt-2">Mon</span>
+                    </div>
+                    <div class="flex flex-col items-center">
+                        <div class="w-6 bg-success rounded-t" style="height: 80px;"></div>
+                        <span class="text-xs text-gray-600 mt-2">Tue</span>
+                    </div>
+                    <div class="flex flex-col items-center">
+                        <div class="w-6 bg-warning rounded-t" style="height: 45px;"></div>
+                        <span class="text-xs text-gray-600 mt-2">Wed</span>
+                    </div>
+                    <div class="flex flex-col items-center">
+                        <div class="w-6 bg-success rounded-t" style="height: 95px;"></div>
+                        <span class="text-xs text-gray-600 mt-2">Thu</span>
+                    </div>
+                    <div class="flex flex-col items-center">
+                        <div class="w-6 bg-success rounded-t" style="height: 70px;"></div>
+                        <span class="text-xs text-gray-600 mt-2">Fri</span>
+                    </div>
+                </div>
+                
+                <div class="mt-6 grid grid-cols-3 gap-4">
+                    <div class="text-center">
+                        <p class="text-lg font-semibold text-success" data-bind="sentiment.positive" data-mock="true">72%</p>
+                        <p class="text-xs text-gray-600">Positive</p>
+                    </div>
+                    <div class="text-center">
+                        <p class="text-lg font-semibold text-warning" data-bind="sentiment.neutral" data-mock="true">21%</p>
+                        <p class="text-xs text-gray-600">Neutral</p>
+                    </div>
+                    <div class="text-center">
+                        <p class="text-lg font-semibold text-error" data-bind="sentiment.negative" data-mock="true">7%</p>
+                        <p class="text-xs text-gray-600">Negative</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <!-- @END_COMPONENT: CallAnalytics -->
+
+        <!-- Key Phrases & Insights -->
+        <!-- @COMPONENT: KeyInsights -->
+        <section class="mb-8">
+            <div class="bg-white rounded-lg shadow-material-1 p-6">
+                <h3 class="text-lg font-medium text-gray-900 mb-6">Key Insights & Phrases</h3>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <!-- Top Keywords -->
+                    <div>
+                        <h4 class="text-sm font-medium text-gray-900 mb-4">Most Mentioned Keywords</h4>
+                        <div class="space-y-3" data-mock="true">
+                            <div class="flex items-center justify-between">
+                                <span class="text-sm text-gray-700">pricing</span>
+                                <div class="flex items-center space-x-2">
+                                    <div class="w-20 bg-gray-200 rounded-full h-2">
+                                        <div class="bg-primary h-2 rounded-full" style="width: 85%"></div>
+                                    </div>
+                                    <span class="text-xs text-gray-600">23</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-sm text-gray-700">integration</span>
+                                <div class="flex items-center space-x-2">
+                                    <div class="w-20 bg-gray-200 rounded-full h-2">
+                                        <div class="bg-primary h-2 rounded-full" style="width: 70%"></div>
+                                    </div>
+                                    <span class="text-xs text-gray-600">18</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-sm text-gray-700">security</span>
+                                <div class="flex items-center space-x-2">
+                                    <div class="w-20 bg-gray-200 rounded-full h-2">
+                                        <div class="bg-primary h-2 rounded-full" style="width: 60%"></div>
+                                    </div>
+                                    <span class="text-xs text-gray-600">15</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-sm text-gray-700">timeline</span>
+                                <div class="flex items-center space-x-2">
+                                    <div class="w-20 bg-gray-200 rounded-full h-2">
+                                        <div class="bg-primary h-2 rounded-full" style="width: 45%"></div>
+                                    </div>
+                                    <span class="text-xs text-gray-600">12</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-sm text-gray-700">support</span>
+                                <div class="flex items-center space-x-2">
+                                    <div class="w-20 bg-gray-200 rounded-full h-2">
+                                        <div class="bg-primary h-2 rounded-full" style="width: 35%"></div>
+                                    </div>
+                                    <span class="text-xs text-gray-600">9</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Action Items -->
+                    <div>
+                        <h4 class="text-sm font-medium text-gray-900 mb-4">Suggested Action Items</h4>
+                        <div class="space-y-3" data-mock="true">
+                            <div class="flex items-start space-x-3">
+                                <div class="w-2 h-2 bg-error rounded-full mt-2 flex-shrink-0"></div>
+                                <div>
+                                    <p class="text-sm text-gray-900">Follow up on pricing concerns raised by Acme Corp</p>
+                                    <p class="text-xs text-gray-500">Mentioned in 3 recent calls</p>
+                                </div>
+                            </div>
+                            <div class="flex items-start space-x-3">
+                                <div class="w-2 h-2 bg-warning rounded-full mt-2 flex-shrink-0"></div>
+                                <div>
+                                    <p class="text-sm text-gray-900">Prepare integration documentation for TechStart Inc</p>
+                                    <p class="text-xs text-gray-500">Technical questions asked repeatedly</p>
+                                </div>
+                            </div>
+                            <div class="flex items-start space-x-3">
+                                <div class="w-2 h-2 bg-success rounded-full mt-2 flex-shrink-0"></div>
+                                <div>
+                                    <p class="text-sm text-gray-900">Security compliance demo scheduled</p>
+                                    <p class="text-xs text-gray-500">High interest shown in security features</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <!-- @END_COMPONENT: KeyInsights -->
+
+    </main>
+    <!-- @END_COMPONENT: MainContent -->
+
+    <!-- @COMPONENT: TranscriptModal -->
+    <!-- Modal for viewing full transcript -->
+    <div id="transcriptModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50" data-event="click:closeModal">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg shadow-material-3 max-w-4xl w-full max-h-[90vh] overflow-hidden" data-event="click:stopPropagation">
+                <div class="flex items-center justify-between p-6 border-b border-gray-200">
+                    <div>
+                        <h3 class="text-lg font-medium text-gray-900" data-bind="selectedMeeting.title" data-mock="true">Sales Discovery Call - Acme Corp</h3>
+                        <p class="text-sm text-gray-500" data-bind="selectedMeeting.date" data-mock="true">December 15, 2024 at 2:30 PM EST</p>
+                    </div>
+                    <button class="material-icons text-gray-400 hover:text-gray-600" data-event="click:closeModal">
+                        close
+                    </button>
+                </div>
+                
+                <div class="p-6 overflow-y-auto" style="max-height: calc(90vh - 120px);">
+                    <!-- Transcript content -->
+                    <div class="space-y-4" data-mock="true">
+                        <div class="flex space-x-4">
+                            <div class="flex-shrink-0">
+                                <div class="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
+                                    <span class="text-white text-xs font-medium">JS</span>
+                                </div>
+                            </div>
+                            <div class="flex-1">
+                                <div class="flex items-center space-x-2 mb-1">
+                                    <span class="text-sm font-medium text-gray-900">John Sales</span>
+                                    <span class="text-xs text-gray-500">00:00:15</span>
+                                </div>
+                                <p class="text-sm text-gray-700">Hi everyone, thanks for joining today's call. I'm excited to learn more about Acme Corp and how we might be able to help with your current challenges.</p>
+                            </div>
+                        </div>
+                        
+                        <div class="flex space-x-4">
+                            <div class="flex-shrink-0">
+                                <div class="w-8 h-8 bg-gray-500 rounded-full flex items-center justify-center">
+                                    <span class="text-white text-xs font-medium">SM</span>
+                                </div>
+                            </div>
+                            <div class="flex-1">
+                                <div class="flex items-center space-x-2 mb-1">
+                                    <span class="text-sm font-medium text-gray-900">Sarah Manager</span>
+                                    <span class="text-xs text-gray-500">00:00:32</span>
+                                </div>
+                                <p class="text-sm text-gray-700">Thanks John. We're really struggling with our current workflow management. Our team is spending too much time on manual processes and we need something that can integrate with our existing systems.</p>
+                            </div>
+                        </div>
+                        
+                        <div class="flex space-x-4">
+                            <div class="flex-shrink-0">
+                                <div class="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
+                                    <span class="text-white text-xs font-medium">JS</span>
+                                </div>
+                            </div>
+                            <div class="flex-1">
+                                <div class="flex items-center space-x-2 mb-1">
+                                    <span class="text-sm font-medium text-gray-900">John Sales</span>
+                                    <span class="text-xs text-gray-500">00:01:05</span>
+                                </div>
+                                <p class="text-sm text-gray-700">That's exactly what our platform is designed to solve. Can you tell me more about your current systems and what specific integrations you're looking for?</p>
+                            </div>
+                        </div>
+                        
+                        <!-- Continue with more transcript entries... -->
+                        <div class="text-center py-4">
+                            <span class="text-sm text-gray-500">Transcript continues...</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="px-6 py-4 border-t border-gray-200 bg-gray-50">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center space-x-4 text-sm text-gray-600">
+                            <span>Duration: 45m 23s</span>
+                            <span>•</span>
+                            <span>4 Participants</span>
+                            <span>•</span>
+                            <span>Talk Ratio: 35% You / 65% Customer</span>
+                        </div>
+                        <div class="flex space-x-2">
+                            <button class="px-4 py-2 text-sm text-gray-700 hover:text-gray-900" data-event="click:downloadTranscript">
+                                Download
+                            </button>
+                            <button class="px-4 py-2 bg-primary text-white text-sm rounded hover:bg-primary-dark" data-event="click:analyzeMore">
+                                Analyze Further
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: TranscriptModal -->
+
+    <!-- @COMPONENT: SetupGuideModal -->
+    <!-- Setup Guide Modal -->
+    <div id="setupModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg shadow-material-3 max-w-2xl w-full max-h-[90vh] overflow-hidden">
+                <div class="flex items-center justify-between p-6 border-b border-gray-200">
+                    <h3 class="text-lg font-medium text-gray-900">Zoom API Setup Guide</h3>
+                    <button class="material-icons text-gray-400 hover:text-gray-600">close</button>
+                </div>
+                
+                <div class="p-6 overflow-y-auto" style="max-height: calc(90vh - 120px);">
+                    <div class="space-y-6">
+                        <!-- Step 1 -->
+                        <div class="flex space-x-4">
+                            <div class="flex-shrink-0">
+                                <div class="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
+                                    <span class="text-white text-sm font-medium">1</span>
+                                </div>
+                            </div>
+                            <div class="flex-1">
+                                <h4 class="text-sm font-medium text-gray-900 mb-2">Create a Zoom App</h4>
+                                <p class="text-sm text-gray-600 mb-3">Visit the Zoom Marketplace and create a new Server-to-Server OAuth app.</p>
+                                <div class="bg-gray-50 rounded p-3">
+                                    <code class="text-xs text-gray-800">https://marketplace.zoom.us/develop/create</code>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Step 2 -->
+                        <div class="flex space-x-4">
+                            <div class="flex-shrink-0">
+                                <div class="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
+                                    <span class="text-white text-sm font-medium">2</span>
+                                </div>
+                            </div>
+                            <div class="flex-1">
+                                <h4 class="text-sm font-medium text-gray-900 mb-2">Configure App Credentials</h4>
+                                <p class="text-sm text-gray-600 mb-3">Copy your Account ID, Client ID, and Client Secret from the app credentials section.</p>
+                                <div class="grid grid-cols-1 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-medium text-gray-700 mb-1">Account ID</label>
+                                        <input type="password" class="w-full px-3 py-2 border border-gray-300 rounded text-sm" placeholder="Enter your Zoom Account ID" />
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-medium text-gray-700 mb-1">Client ID</label>
+                                        <input type="password" class="w-full px-3 py-2 border border-gray-300 rounded text-sm" placeholder="Enter your Zoom Client ID" />
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-medium text-gray-700 mb-1">Client Secret</label>
+                                        <input type="password" class="w-full px-3 py-2 border border-gray-300 rounded text-sm" placeholder="Enter your Zoom Client Secret" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Step 3 -->
+                        <div class="flex space-x-4">
+                            <div class="flex-shrink-0">
+                                <div class="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
+                                    <span class="text-white text-sm font-medium">3</span>
+                                </div>
+                            </div>
+                            <div class="flex-1">
+                                <h4 class="text-sm font-medium text-gray-900 mb-2">Enable Required Scopes</h4>
+                                <p class="text-sm text-gray-600 mb-3">Add these scopes in your Zoom app settings:</p>
+                                <ul class="text-sm text-gray-600 space-y-1">
+                                    <li class="flex items-center">
+                                        <span class="material-icons text-success text-sm mr-2">check_circle</span>
+                                        meeting:read:admin
+                                    </li>
+                                    <li class="flex items-center">
+                                        <span class="material-icons text-success text-sm mr-2">check_circle</span>
+                                        recording:read:admin
+                                    </li>
+                                    <li class="flex items-center">
+                                        <span class="material-icons text-success text-sm mr-2">check_circle</span>
+                                        user:read:admin
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="px-6 py-4 border-t border-gray-200 bg-gray-50 flex justify-end space-x-3">
+                    <button class="px-4 py-2 text-sm text-gray-700 hover:text-gray-900">Cancel</button>
+                    <button class="px-4 py-2 bg-primary text-white text-sm rounded hover:bg-primary-dark" data-event="click:testConnection">
+                        Test Connection
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: SetupGuideModal -->
+
+    <!-- @COMPONENT: LoadingStates -->
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-white bg-opacity-75 hidden z-40">
+        <div class="flex items-center justify-center min-h-screen">
+            <div class="text-center">
+                <div class="inline-block animate-spin rounded-full h-12 w-12 border-4 border-primary border-t-transparent"></div>
+                <p class="mt-4 text-sm text-gray-600" data-bind="loadingMessage" data-mock="true">Retrieving meeting transcripts...</p>
+            </div>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: LoadingStates -->
+
+    <!-- @COMPONENT: ErrorToast -->
+    <!-- Error Toast -->
+    <div id="errorToast" class="fixed top-4 right-4 bg-error text-white px-6 py-4 rounded-lg shadow-material-2 hidden z-50">
+        <div class="flex items-center">
+            <span class="material-icons mr-3">error</span>
+            <div>
+                <p class="font-medium">Connection Error</p>
+                <p class="text-sm opacity-90" data-bind="errorMessage" data-mock="true">Unable to connect to Zoom API. Please check your credentials.</p>
+            </div>
+            <button class="ml-4 material-icons hover:opacity-75" data-event="click:dismissError">
+                close
+            </button>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: ErrorToast -->
+
+    <!-- Mobile Navigation -->
+    <!-- @COMPONENT: MobileNav -->
+    <div class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-40">
+        <div class="grid grid-cols-4 gap-1">
+            <button class="flex flex-col items-center py-2 px-1 text-primary">
+                <span class="material-icons text-sm">dashboard</span>
+                <span class="text-xs mt-1">Dashboard</span>
+            </button>
+            <button class="flex flex-col items-center py-2 px-1 text-gray-600">
+                <span class="material-icons text-sm">list</span>
+                <span class="text-xs mt-1">Meetings</span>
+            </button>
+            <button class="flex flex-col items-center py-2 px-1 text-gray-600">
+                <span class="material-icons text-sm">analytics</span>
+                <span class="text-xs mt-1">Analytics</span>
+            </button>
+            <button class="flex flex-col items-center py-2 px-1 text-gray-600">
+                <span class="material-icons text-sm">settings</span>
+                <span class="text-xs mt-1">Setup</span>
+            </button>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: MobileNav -->
+
+    <script>
+        // TODO: Implement business logic, API calls, and state management
+        (function() {
+            // Modal handling
+            function toggleModal(modalId, show = null) {
+                const modal = document.getElementById(modalId);
+                if (modal) {
+                    if (show === null) {
+                        modal.classList.toggle('hidden');
+                    } else {
+                        modal.classList.toggle('hidden', !show);
+                    }
+                }
+            }
+
+            // Event listeners for demo interactions
+            document.addEventListener('click', function(e) {
+                // Transcript modal
+                if (e.target.getAttribute('data-event') === 'click:viewTranscript') {
+                    e.preventDefault();
+                    toggleModal('transcriptModal', true);
+                }
+                
+                // Close modals
+                if (e.target.getAttribute('data-event') === 'click:closeModal' || 
+                    e.target.textContent === 'close') {
+                    e.preventDefault();
+                    toggleModal('transcriptModal', false);
+                    toggleModal('setupModal', false);
+                }
+
+                // Setup modal
+                if (e.target.textContent === 'Setup' || 
+                    e.target.getAttribute('data-event') === 'click:showSetup') {
+                    e.preventDefault();
+                    toggleModal('setupModal', true);
+                }
+
+                // Loading state demo
+                if (e.target.getAttribute('data-event') === 'click:testConnection') {
+                    e.preventDefault();
+                    const loadingOverlay = document.getElementById('loadingOverlay');
+                    const errorToast = document.getElementById('errorToast');
+                    
+                    loadingOverlay.classList.remove('hidden');
+                    
+                    setTimeout(() => {
+                        loadingOverlay.classList.add('hidden');
+                        errorToast.classList.remove('hidden');
+                        
+                        setTimeout(() => {
+                            errorToast.classList.add('hidden');
+                        }, 5000);
+                    }, 2000);
+                }
+
+                // Error toast dismiss
+                if (e.target.getAttribute('data-event') === 'click:dismissError') {
+                    e.preventDefault();
+                    document.getElementById('errorToast').classList.add('hidden');
+                }
+
+                // Prevent modal close when clicking inside
+                if (e.target.getAttribute('data-event') === 'click:stopPropagation') {
+                    e.stopPropagation();
+                }
+            });
+
+            // Search and filter demos
+            document.addEventListener('input', function(e) {
+                if (e.target.getAttribute('data-event') === 'input:handleSearch') {
+                    // TODO: Implement search functionality
+                    console.log('Search:', e.target.value);
+                }
+            });
+
+            document.addEventListener('change', function(e) {
+                if (e.target.getAttribute('data-event') === 'change:handleFilter' ||
+                    e.target.getAttribute('data-event') === 'change:handlePeriodChange') {
+                    // TODO: Implement filter functionality
+                    console.log('Filter:', e.target.value);
+                }
+            });
+
+            // Mobile responsiveness adjustment
+            function adjustForMobile() {
+                const isMobile = window.innerWidth < 768;
+                const mainContent = document.querySelector('main');
+                if (mainContent) {
+                    mainContent.style.paddingBottom = isMobile ? '80px' : '32px';
+                }
+            }
+
+            window.addEventListener('resize', adjustForMobile);
+            adjustForMobile();
+        })();
+    </script>
+</body>
+</html>
